@@ -18394,8 +18394,17 @@ function chkTextosV2Pendente(estado){
      marcado "sobrescrever".
    Repetível: rodar de novo com a mesma planilha não muda nada nem duplica nada. `dry` calcula tudo sem gravar.
    ========================================================================= */
-const CHK_ATU_ALIAS_PERGUNTA = [["(com ART/RRT)", "(com ART)"]];
-const CHK_ATU_ALIAS_MOTIVO = [["Projeto sem ART/RRT de profissional habilitado", "Projeto sem ART de profissional habilitado"]];
+const CHK_ATU_ALIAS_PERGUNTA = [["(com ART/RRT)", "(com ART)"],
+  ["estão firmes, com torque conferido e marcado, e com distâncias", "estão firmes e sem folga, e com distâncias"],
+  ["em quantidade, espaçamento, posição e torque conforme o projeto", "em quantidade, espaçamento e posição conforme o projeto"]];
+const CHK_ATU_ALIAS_MOTIVO = [["Projeto sem ART/RRT de profissional habilitado", "Projeto sem ART de profissional habilitado"],
+  ["Grampos frouxos, sem torque adequado", "Grampos frouxos ou com folga"],
+  ["Zona livre de queda não verificada", "Zona livre de queda não pôde ser medida em campo"]];
+/* Motivos que saem dos modelos (26/10/2026: a inspeção não confere torque com torquímetro; fica só "frouxo"). Saem do modelo
+   quando a planilha não os traz mais, e das linhas onde não estão marcados. Onde estão marcados ficam, e a prévia lista a linha
+   para a pessoa desmarcar (o app não muda resposta sozinho). */
+const CHK_ATU_MOTIVOS_RETIRADOS = ["Torque não verificado", "Torque divergente do projeto", "Torque sem marcação de testemunho", "Aperto não verificado com torquímetro calibrado"];
+function chkAtuRetirado(motivo){ return CHK_ATU_MOTIVOS_RETIRADOS.indexOf(String(motivo || "").trim()) >= 0; }
 function chkAtuNorm(txt, alias){
   let r = String(txt == null ? "" : txt).trim();
   alias.forEach(par=>{ r = r.split(par[0]).join(par[1]); });
@@ -18408,7 +18417,7 @@ function chkAtuPior(motivos){
   return m;
 }
 function chkAtuNovoRel(){
-  return { campos:{}, camposLinhas:{}, prio:{ motivo:{}, pergunta:{} }, secoesNovas:0, itensNovos:[], itensSoNoApp:[], motivosNovos:[], motivosSoNoApp:[], motivosRenomeados:[],
+  return { campos:{}, camposLinhas:{}, prio:{ motivo:{}, pergunta:{} }, secoesNovas:0, itensNovos:[], itensSoNoApp:[], motivosNovos:[], motivosSoNoApp:[], motivosRenomeados:[], motivosRetirados:[], retiradosMarcados:[], textosRevisados:[],
     linhas:{ total:0, finalizadas:0, alteradas:0 }, marcacoesRenomeadas:0, fotosRenomeadas:0, divergentes:[], antes:null, depois:null };
 }
 function chkAtuIdLivre(prefixo, usados){ let n = 0; while(usados.indexOf(prefixo + n) >= 0) n++; return prefixo + n; }
@@ -18473,7 +18482,11 @@ function chkAtuMontarSecoes(modelo, secoesPl, rel, v2){
         mo.prioridade = np;
         novos.push(mo);
       });
-      (it.motivosPadrao || []).forEach(x=>{ if(!usadosM.has(x)){ novos.push(x); rel.motivosSoNoApp.push({ pergunta: it.descricao, motivo: x.motivo, prioridade: x.prioridade || null }); } });
+      (it.motivosPadrao || []).forEach(x=>{
+        if(usadosM.has(x)) return;
+        if(chkAtuRetirado(x.motivo)){ rel.motivosRetirados.push({ pergunta: it.descricao, motivo: x.motivo }); return; }
+        novos.push(x); rel.motivosSoNoApp.push({ pergunta: it.descricao, motivo: x.motivo, prioridade: x.prioridade || null });
+      });
       it.motivosPadrao = novos;
       const pior = chkAtuPior(novos) || (chkPrioridadeValida(pi.prioridade) ? pi.prioridade : null);
       if(pior){ if(existe) trocaPrio("pergunta", prioAntes, pior); it.prioridade = pior; }
@@ -18499,9 +18512,11 @@ function chkAtuLinha(linha, novo, ant, rel, opc, dry){
     mudou++; rel.camposLinhas[campo] = (rel.camposLinhas[campo] || 0) + 1;
     if(!dry) obj[k] = v;
   };
+  const execDe = (itemId)=> (linha.itens || []).find(e=> e.itemId === itemId) || null;
   (linha.modeloSnapshot || []).forEach(ss=>{
     const ns = (novo.secoes || []).find(x=> x.id === ss.id); if(!ns) return;
     const as = (ant.secoes || []).find(x=> x.id === ss.id) || null;
+    const mudouAntes = mudou;
     set(ss, "contexto", ns.contexto || "", "Contexto da seção", { secao: ss.titulo }, as ? (as.contexto || "") : undefined);
     (ss.itens || []).forEach(si=>{
       const ni = (ns.itens || []).find(x=> x.id === si.id); if(!ni) return;
@@ -18526,7 +18541,16 @@ function chkAtuLinha(linha, novo, ant, rel, opc, dry){
         set(sm, "acao", nm.acao || "", "Ação recomendada", c2, a1 ? (a1.acao || "") : undefined);
         set(sm, "prioridade", nm.prioridade, "Prioridade do motivo", c2, a1 ? a1.prioridade : undefined);
       });
+      const fica = (si.motivosPadrao || []).filter(x=>{
+        if(!chkAtuRetirado(x.motivo) || (ni.motivosPadrao || []).some(n=> n.motivo === x.motivo)) return true;
+        const e = execDe(si.id);
+        if(e && (e.motivosSelecionados || []).indexOf(x.motivo) >= 0){ rel.retiradosMarcados.push({ linha: linha.nome || linha.id, pergunta: String(ni.descricao || "").slice(0, 90), motivo: x.motivo }); return true; }
+        mudou++; rel.camposLinhas["Motivo retirado"] = (rel.camposLinhas["Motivo retirado"] || 0) + 1;
+        return false;
+      });
+      if(!dry && Array.isArray(si.motivosPadrao) && fica.length !== si.motivosPadrao.length) si.motivosPadrao = fica;
     });
+    if(mudou > mudouAntes && lclTextoEditado(linha, ss.id)) rel.textosRevisados.push({ linha: linha.nome || linha.id, secao: ss.titulo || "" });
   });
   // o rótulo novo vale também nas marcações (motivosSelecionados) e nas fotos ligadas ao motivo
   (linha.itens || []).forEach(e=>{
@@ -18596,6 +18620,9 @@ function chkAtuRelHtml(rel){
       ${li(`Marcações de motivo renomeado trocadas: ${rel.marcacoesRenomeadas}; fotos ligadas a esse motivo: ${rel.fotosRenomeadas}`)}
     </ul>
     ${rel.itensNovos.length ? `<div style="margin-top:6px"><b>Perguntas novas</b> (entram só no modelo; as linhas existentes não recebem)</div>${lista(rel.itensNovos, x=> li(escapeHtml(x.secao + " · " + x.pergunta.slice(0, 110)) + ` (${x.motivos} motivos)`))}` : ""}
+    ${rel.motivosRetirados.length ? `<div style="margin-top:6px"><b>Motivos retirados do modelo</b> (e das linhas onde não estão marcados)</div>${lista(rel.motivosRetirados, x=> li(escapeHtml(x.motivo + " — " + x.pergunta.slice(0, 70))))}` : ""}
+    ${rel.retiradosMarcados.length ? `<div style="margin-top:6px;color:#8a2b0e"><b>Motivo retirado, mas marcado na linha</b> (fica até você desmarcar na linha):</div>${lista(rel.retiradosMarcados, x=> li(escapeHtml(x.linha + " · " + x.motivo + " · " + x.pergunta)))}` : ""}
+    ${rel.textosRevisados.length ? `<div style="margin-top:6px;color:#8a2b0e"><b>Seções com texto revisado ou editado no laudo</b> (o texto escrito por cima não muda sozinho; revise ou volte ao automático):</div>${lista(rel.textosRevisados, x=> li(escapeHtml(x.linha + " · " + x.secao)))}` : ""}
     ${rel.motivosSoNoApp.length ? `<div style="margin-top:6px"><b>Motivos só no app</b> (ficam como estão)</div>${lista(rel.motivosSoNoApp, x=> li(escapeHtml(x.motivo + " — " + x.pergunta.slice(0, 70))))}` : ""}
     ${rel.itensSoNoApp.length ? `<div style="margin-top:6px"><b>Perguntas só no app</b> (ficam como estão)</div>${lista(rel.itensSoNoApp, x=> li(escapeHtml(x.pergunta.slice(0, 110))))}` : ""}
     ${rel.divergentes.length ? `<div style="margin-top:6px;color:#8a2b0e"><b>${rel.divergentes.length} campo(s) de linha estavam diferentes do modelo anterior</b> (edição manual ou modelo mudado depois da linha criada):</div>${lista(rel.divergentes.slice(0, 12), x=> li(escapeHtml(x.linha + " · " + x.campo + " · " + (x.pergunta || x.secao || "") + (x.motivo ? " · " + x.motivo : ""))))}${rel.divergentes.length > 12 ? `<div class="lcl-dica">… e mais ${rel.divergentes.length - 12}.</div>` : ""}` : ""}
