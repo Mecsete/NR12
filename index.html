@@ -3549,7 +3549,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "03/12/2026 17:59";
+const APP_BUILD = "03/12/2026 18:57";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -13415,6 +13415,7 @@ function formRiscoSHtml(){
     <div class="field">
       <label>Foto</label>
       ${checklistFotoHtml('foto', 'Foto do risco', r.foto)}
+      ${fotosEquipBotaoHtml()}
     </div>
     <div class="field">
       ${outrasFotosHtml('Outras fotos do risco', r.fotosOutras)}
@@ -13457,6 +13458,137 @@ function checklistFotoHtml(field, label, foto){
       ? `<button class="icon-btn" onclick="event.stopPropagation();App.tirarFotoDraftGaleria('${field}')" title="Escolher da galeria">${ic('gallery')}</button>`
       : `<button class="icon-btn" onclick="event.stopPropagation();App.tirarFotoDraft('${field}')" title="Trocar foto (câmera)">${ic('camera')}</button><button class="icon-btn" onclick="event.stopPropagation();App.tirarFotoDraftGaleria('${field}')" title="Trocar foto (galeria)">${ic('gallery')}</button><button class="icon-btn" onclick="event.stopPropagation();App.removerFotoDraft('${field}')">${ic('close')}</button>`}
   </div>`;
+}
+/* =========================================================================
+   FOTO DO RISCO A PARTIR DAS FOTOS DO EQUIPAMENTO (03/12/2026)
+
+   Pedido de campo: ao criar um risco (inclusive pela Revisão do Laudo),
+   aproveitar qualquer foto já ligada ao equipamento — geral, plaqueta,
+   extras e as fotos dos outros riscos dele — com recorte e zoom.
+
+   O recorte SEMPRE tem a proporção da foto original: o quadro é a própria
+   foto, e o zoom só escolhe um pedaço menor dela com o mesmo formato. A foto
+   do risco sai com as mesmas medidas da original, e o laudo não fica
+   irregular.
+
+   SEGURANÇA DOS DADOS: a foto de origem nunca é alterada. O recorte vira uma
+   foto NOVA, gravada só no rascunho do risco (__draftEntity.foto), pelo mesmo
+   caminho da câmera — só entra no projeto quando a pessoa toca em Salvar. Sem
+   zoom, a própria foto é reaproveitada, sem recomprimir.
+   ========================================================================= */
+const RECORTE_ZOOM_MAX = 5;
+let __fotoEquip = null;   // { lista:[{src,rot}], rolagem }
+let __recorte = null;     // { src, w, h, z, cx, cy } — cx/cy: centro do recorte, de 0 a 1
+function maquinaDaTarefaSimples(tarefaId){
+  return todasMaquinasSimples().find(m=> (m.tarefas||[]).some(t=> t.id === tarefaId)) || null;
+}
+/* Todas as fotos ligadas ao equipamento, sem repetir a mesma foto. As do
+   próprio risco em edição ficam de fora. Só leitura. */
+function fotosDoEquipamentoParaRisco(maquina, riscoIdAtual){
+  const out = [], vistos = new Set();
+  const add = (src, rot)=>{ if(!laudoFotoValida(src) || vistos.has(src)) return; vistos.add(src); out.push({ src, rot }); };
+  if(!maquina) return out;
+  add(maquina.fotoGeral, "Equipamento · geral");
+  add(maquina.fotoPlaqueta, "Equipamento · plaqueta");
+  (maquina.fotosOutras||[]).forEach((f,i)=> add(f, "Equipamento · extra " + (i+1)));
+  (maquina.tarefas||[]).forEach(t=> (t.riscos||[]).forEach(r=>{
+    if(!r || r.id === riscoIdAtual) return;
+    const nome = nomeRiscoNaTela(r) || "Risco sem nome";
+    add(r.foto, nome);
+    (r.fotosOutras||[]).forEach(f=> add(f, nome + " · extra"));
+  }));
+  return out;
+}
+/* Zoom entre 1 e o máximo; o centro anda só até a borda da foto (o recorte
+   nunca sai da imagem, então nunca aparece faixa vazia). */
+function recorteLimitar(z, cx, cy){
+  z = Math.min(RECORTE_ZOOM_MAX, Math.max(1, Number(z) || 1));
+  const m = 1 / (2*z);
+  const lim = v=> Math.min(1-m, Math.max(m, Number.isFinite(Number(v)) ? Number(v) : 0.5));
+  return { z, cx: lim(cx), cy: lim(cy) };
+}
+/* Retângulo da foto original que vira a foto do risco. Largura/altura =
+   original/zoom: a proporção é a da original por construção. */
+function recorteRetangulo(w, h, z, cx, cy){
+  const r = recorteLimitar(z, cx, cy);
+  const sw = w / r.z, sh = h / r.z;
+  return { sx: (r.cx - 1/(2*r.z)) * w, sy: (r.cy - 1/(2*r.z)) * h, sw, sh };
+}
+function fotosEquipBotaoHtml(){
+  if(__draftTipo !== "riscoS" || !__draftParent || !__draftParent.tarefaSId) return "";
+  const n = fotosDoEquipamentoParaRisco(maquinaDaTarefaSimples(__draftParent.tarefaSId), __draftEntity && __draftEntity.id).length;
+  if(!n) return "";
+  return `<button type="button" class="btn btn-ghost btn-sm btn-block" style="margin-top:6px;border:1px solid var(--line)" onclick="App.abrirFotosDoEquipamento()">${ic('gallery')} Usar foto do equipamento (${n})</button>`;
+}
+function fotoEquipSheetHtml(){
+  const lista = (__fotoEquip && __fotoEquip.lista) || [];
+  return `<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.fotoEquipVoltar()"><div class="modal-card">
+    <h3>Fotos deste equipamento</h3>
+    <div class="field-hint" style="margin-bottom:10px">Toque numa foto para recortar e usar como foto do risco. A foto original não muda.</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px">
+      ${lista.map((f,i)=>`<button type="button" onclick="App.fotoEquipEscolher(${i})" title="${escapeHtml(f.rot)}" style="border:0;padding:0;background:none;cursor:pointer;display:block;min-width:0;text-align:left">
+        <img data-mini data-imgref="${imgReg(f.src)}" alt="" style="display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--bg-soft);pointer-events:none">
+        <span style="display:block;font-size:11px;color:var(--ink-dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(f.rot)}</span>
+      </button>`).join("")}
+    </div>
+    <div class="modal-actions" style="margin-top:14px"><button class="btn btn-secondary" onclick="App.fotoEquipVoltar()">Voltar</button></div>
+  </div></div>`;
+}
+function recorteHtml(){
+  const r = __recorte;
+  return `<div class="sheet-overlay center" id="overlayInner"><div class="modal-card" style="max-width:760px">
+    <h3>Recortar a foto do risco</h3>
+    <div class="field-hint" style="margin-bottom:8px">Arraste para posicionar e use o zoom (ou dois dedos) para aproximar. O recorte mantém a proporção da foto original.</div>
+    <div id="recorteVisor" style="position:relative;width:min(100%, calc(58vh * ${r.w} / ${r.h}));aspect-ratio:${r.w} / ${r.h};margin:0 auto;overflow:hidden;border-radius:10px;background:#111;touch-action:none;cursor:grab;user-select:none">
+      <img id="recorteImg" alt="" draggable="false" style="position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;pointer-events:none;user-select:none">
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
+      <button type="button" class="btn btn-ghost btn-sm" style="min-width:40px;border:1px solid var(--line)" onclick="App.recorteZoomPasso(-1)" title="Menos zoom">−</button>
+      <input id="recorteZoom" type="range" min="1" max="${RECORTE_ZOOM_MAX}" step="0.01" value="${r.z}" style="flex:1" oninput="App.recorteZoom(this.value)">
+      <button type="button" class="btn btn-ghost btn-sm" style="min-width:40px;border:1px solid var(--line)" onclick="App.recorteZoomPasso(1)" title="Mais zoom">+</button>
+      <span id="recorteZoomRot" style="font-size:12px;font-weight:700;min-width:40px;text-align:right"></span>
+    </div>
+    <div class="modal-actions" style="margin-top:14px">
+      <button class="btn btn-secondary" onclick="App.recorteVoltar()">Voltar</button>
+      <button class="btn btn-ghost" onclick="App.recorteCentralizar()">Foto inteira</button>
+      <button class="btn btn-primary" onclick="App.recorteUsar()">${ic('check')} Usar esta foto</button>
+    </div>
+  </div></div>`;
+}
+function recorteDesenhar(){
+  const r = __recorte; if(!r) return;
+  const img = document.getElementById("recorteImg");
+  if(img){
+    const x0 = r.cx - 1/(2*r.z), y0 = r.cy - 1/(2*r.z);
+    img.style.transform = `translate(${(-x0*r.z*100).toFixed(4)}%, ${(-y0*r.z*100).toFixed(4)}%) scale(${r.z})`;
+  }
+  const s = document.getElementById("recorteZoom"); if(s && Number(s.value) !== r.z) s.value = r.z;
+  const t = document.getElementById("recorteZoomRot"); if(t) t.textContent = r.z.toFixed(1).replace(".", ",") + "×";
+}
+function recorteAjustar(z, cx, cy){ if(!__recorte) return; Object.assign(__recorte, recorteLimitar(z, cx, cy)); recorteDesenhar(); }
+/* Arrastar move o recorte; dois dedos (ou a roda do mouse) dão zoom. */
+function recorteLigarEventos(){
+  const v = document.getElementById("recorteVisor"); if(!v) return;
+  const pts = new Map(); let pinca = null;
+  const tam = ()=>{ const b = v.getBoundingClientRect(); return { w: b.width || 1, h: b.height || 1 }; };
+  v.addEventListener("pointerdown", e=>{
+    try{ v.setPointerCapture(e.pointerId); }catch(x){}
+    pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if(pts.size === 2 && __recorte){ const [a,b] = Array.from(pts.values()); pinca = { d: Math.hypot(a.x-b.x, a.y-b.y) || 1, z: __recorte.z }; }
+    v.style.cursor = "grabbing"; e.preventDefault();
+  });
+  v.addEventListener("pointermove", e=>{
+    if(!__recorte || !pts.has(e.pointerId)) return;
+    const ant = pts.get(e.pointerId), novo = { x:e.clientX, y:e.clientY };
+    pts.set(e.pointerId, novo);
+    if(pts.size >= 2 && pinca){ const [a,b] = Array.from(pts.values()); recorteAjustar(pinca.z * (Math.hypot(a.x-b.x, a.y-b.y) || 1) / pinca.d, __recorte.cx, __recorte.cy); return; }
+    const r = __recorte, t = tam();
+    recorteAjustar(r.z, r.cx - (novo.x-ant.x)/(t.w*r.z), r.cy - (novo.y-ant.y)/(t.h*r.z));
+  });
+  const fim = e=>{ pts.delete(e.pointerId); if(pts.size < 2) pinca = null; if(!pts.size) v.style.cursor = "grab"; };
+  v.addEventListener("pointerup", fim);
+  v.addEventListener("pointercancel", fim);
+  v.addEventListener("wheel", e=>{ if(!__recorte) return; e.preventDefault(); recorteAjustar(__recorte.z * Math.exp(-e.deltaY*0.0015), __recorte.cx, __recorte.cy); }, { passive:false });
 }
 function __draftIsExisting(){
   if(__draftTipo!=="riscoS" || !__draftParent || !__draftParent.tarefaSId) return false;
@@ -26840,6 +26972,7 @@ function laudoAbaRevisao(){
   ${nIAPendente? `<div class="laudo-acoes" style="margin-top:8px">
       <button class="btn btn-secondary laudo-btn-aplicar-ia" onclick="App.laudoAplicarIANaArea()" title="Aplica a sugestão da IA só nos campos que ainda aguardam decisão, em todas as linhas do filtro de área/equipamento/tarefa. Pede confirmação antes.">${ic('check')} Aplicar sugestões da IA nos pendentes (${nIAPendente})</button>
     </div>` : ""}
+  <div style="display:flex;justify-content:flex-end;margin:8px 0 0"><button class="btn btn-secondary btn-sm" onclick="App.laudoNovoRiscoEscolher()">${ic('plus')} Novo risco</button></div>
   <div class="laudo-barra">
     <div class="search-wrap">
       <input type="text" id="buscaInput" class="search-input" placeholder="Buscar por máquina, tarefa ou risco…" value="${escapeHtml(__buscaAtual)}" oninput="App.onBuscaChange(this.value)">
@@ -32703,6 +32836,92 @@ Devolver agora?`)) return;
     toast(`${n} item(ns) movido(s)`);
   },
 
+  /* ---------- Foto do risco a partir das fotos do equipamento (03/12/2026) ---------- */
+  abrirFotosDoEquipamento(){
+    if(__draftTipo !== "riscoS" || !__draftParent || !__draftEntity) return;
+    const lista = fotosDoEquipamentoParaRisco(maquinaDaTarefaSimples(__draftParent.tarefaSId), __draftEntity.id);
+    if(!lista.length){ toast("Este equipamento ainda não tem fotos", false); return; }
+    const card = document.querySelector("#overlayRoot .modal-card");
+    __fotoEquip = { lista, rolagem: card ? card.scrollTop : 0 };
+    abrirOverlay(fotoEquipSheetHtml());
+  },
+  fotoEquipVoltar(){
+    const rol = __fotoEquip ? __fotoEquip.rolagem : 0;
+    __fotoEquip = null; __recorte = null;
+    if(!__draftEntity){ App.fecharModal(); return; }
+    renderModalEntidade();
+    const card = document.querySelector("#overlayRoot .modal-card"); if(card && rol) card.scrollTop = rol;
+  },
+  async fotoEquipEscolher(i){
+    const f = __fotoEquip && __fotoEquip.lista[i]; if(!f) return;
+    /* Lê a foto num objeto à parte: o projeto não é tocado. */
+    let src = f.src;
+    try{ if(ehFotoRefPersist(src)){ const tmp = { f: src }; await garantirFotosDe(tmp); src = tmp.f; } }catch(e){}
+    if(!ehFotoDataUrlPersist(src)){ toast("Esta foto ainda não está neste aparelho — sincronize e tente de novo", false); return; }
+    const img = new Image();
+    try{ await new Promise((ok, erro)=>{ img.onload = ok; img.onerror = erro; img.src = src; }); }
+    catch(e){ toast("Não foi possível abrir esta foto", false); return; }
+    const w = img.naturalWidth || img.width, hh = img.naturalHeight || img.height;
+    if(!w || !hh){ toast("Não foi possível abrir esta foto", false); return; }
+    __recorte = { src, w, h: hh, z:1, cx:0.5, cy:0.5 };
+    abrirOverlay(recorteHtml());
+    const el = document.getElementById("recorteImg"); if(el) el.src = src;
+    recorteDesenhar();
+    recorteLigarEventos();
+  },
+  recorteZoom(v){ if(__recorte) recorteAjustar(Number(v), __recorte.cx, __recorte.cy); },
+  recorteZoomPasso(s){ if(__recorte) recorteAjustar(__recorte.z * (s > 0 ? 1.25 : 0.8), __recorte.cx, __recorte.cy); },
+  recorteCentralizar(){ if(__recorte) recorteAjustar(1, 0.5, 0.5); },
+  recorteVoltar(){
+    __recorte = null;
+    if(!__fotoEquip){ App.fotoEquipVoltar(); return; }
+    abrirOverlay(fotoEquipSheetHtml());
+  },
+  async recorteUsar(){
+    const r = __recorte; if(!r || !__draftEntity) return;
+    let data = r.src;
+    if(r.z > 1.001){
+      try{
+        const img = new Image();
+        await new Promise((ok, erro)=>{ img.onload = ok; img.onerror = erro; img.src = r.src; });
+        const q = recorteRetangulo(r.w, r.h, r.z, r.cx, r.cy);
+        const c = document.createElement("canvas"); c.width = r.w; c.height = r.h;
+        const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+        g.drawImage(img, q.sx, q.sy, q.sw, q.sh, 0, 0, r.w, r.h);
+        data = c.toDataURL("image/jpeg", 0.82);
+      }catch(e){ toast("Não foi possível recortar esta foto — tente de novo", false); return; }
+    }
+    if(__draftEntity.foto && __draftEntity.foto !== data && !confirm("Este risco já tem uma foto principal. Trocar pela foto escolhida?")) return;
+    __draftEntity.foto = data;
+    gravarDraftPersistente(); // a foto sobrevive mesmo se o app for encerrado antes do Salvar
+    const rol = __fotoEquip ? __fotoEquip.rolagem : 0;
+    __recorte = null; __fotoEquip = null;
+    renderModalEntidade();
+    const card = document.querySelector("#overlayRoot .modal-card"); if(card && rol) card.scrollTop = rol;
+    toast("Foto do risco definida — toque em Salvar para gravar");
+  },
+  /* Novo risco pela Revisão do Laudo. Pelo menu do cartão: direto na mesma
+     tarefa. Pelo botão da barra: escolhe área, equipamento e tarefa (com
+     "+ Novo" em cada nível), já posicionado pelos filtros da tela. */
+  laudoNovoRisco(rid){
+    const item = laudoItemPorId(rid); if(!item) return;
+    if(item.proj && recusarSeArquivado(item.proj.id)) return;
+    laudoSincronizarAtuais(item);
+    App.abrirModalRiscoS(null, item.tarefa.id, ()=>{ render(); toast("Risco criado"); });
+  },
+  laudoNovoRiscoEscolher(){
+    const todos = laudoItensDoEscopo();
+    const ref = laudoItensFiltradosPorEscolha(todos)[0] || todos[0];
+    if(!ref){ toast("Escolha uma área na aba Áreas primeiro", false); return; }
+    if(ref.proj && recusarSeArquivado(ref.proj.id)) return;
+    STATE.ui.projetoSId = ref.proj.id;
+    const fA = !!STATE.ui.laudoFiltroArea, fM = !!STATE.ui.laudoFiltroMaq, fT = !!STATE.ui.laudoFiltroTar;
+    const preset = { areaId: (fA||fM||fT) ? ref.area.id : "", maquinaId: (fM||fT) ? ref.maquina.id : "", tarefaId: fT ? ref.tarefa.id : "" };
+    abrirCascata(["area","maquina","tarefa"], preset, "Novo risco", "Continuar", (escolha)=>{
+      App.abrirModalRiscoS(null, escolha.tarefaId, ()=>{ render(); toast("Risco criado"); });
+    });
+  },
+
   /* ---------- Módulo Simplificado: adicionar risco rápido (de qualquer tela) ---------- */
   abrirQuickAddRisco(){
     const preset = { areaId: STATE.ui.areaSId||"", maquinaId: STATE.ui.maquinaSId||"", tarefaId: STATE.ui.tarefaSId||"" };
@@ -33231,6 +33450,7 @@ Devolver agora?`)) return;
     laudoSincronizarAtuais(item);
     const nomeRisco = nomeRiscoNaTela(item.risco);
     abrirMenuAcoes(nomeRisco||"Risco", "", [
+      {label:"Novo risco nesta tarefa", icon:"plus", onclick:`App.laudoNovoRisco('${rid}')`},
       {label:"Visualizar / editar o risco", icon:"edit", onclick:`App.abrirModalRiscoS('${rid}','${tarefaId}')`},
       {label:"Editar a tarefa", icon:"edit", onclick:`App.laudoEditarTarefa('${rid}')`},
       {label:"Editar a máquina/ativo", icon:"edit", onclick:`App.laudoEditarEquipamento('${rid}')`},

@@ -5141,7 +5141,7 @@ chk("pontos de restauracao: o ciclo de 2 min so le a lista quando precisa",
 chk("pontos de restauracao: o que eles guardam nao mudou",
     "const novo = { ts: Date.now(), motivo, resumo: resumoContagemEstado(STATE), dados: dadosEnxutos };" in novo)
 chk("miniaturas: so em quadros marcados, nunca no modulo de impressao",
-    novo.count("<img data-mini ") == 8
+    novo.count("<img data-mini ") == 9  # 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
     and "data-mini" not in novo[novo.find("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO"):novo.find("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO")])
 chk("miniaturas: vivem so na memoria da aba (nada no banco nem na nuvem)",
     "const __miniCache = new Map();" in novo
@@ -6259,11 +6259,28 @@ _abaN = novo[novo.index("function laudoAbaAreas(){"):novo.index("/* ---------- A
 _abaO = orig[orig.index("function laudoAbaAreas(){"):orig.index("/* ---------- Aba: Exportar ---------- */")]
 chk("a aba Areas so ganhou a linha do resumo, logo abaixo do cabecalho do projeto",
     _abaN.count("${laudoResumoAreasProjetoHtml(areas)}") == 1
-    and _abaN.replace("        ${laudoResumoAreasProjetoHtml(areas)}\n", "") == _abaO)
+    and _abaN.replace("        ${laudoResumoAreasProjetoHtml(areas)}\n", "") == _abaO.replace("        ${laudoResumoAreasProjetoHtml(areas)}\n", ""))
 chk("o resumo e so leitura e usa a mesma conta da area; selo, barra e contagem intocados",
     all(_corpoDe(novo, f).split(chr(10)+"}"+chr(10))[0] == _corpoDe(orig, f).split(chr(10)+"}"+chr(10))[0] for f in ["laudoStatusTextosArea", "laudoStatusSeloHtml", "laudoStatusBarraHtml", "laudoStatusTextoResumo", "laudoStatusSoma"])
     and "laudoStatusTextosArea(a)" in _corpoDe(novo, "laudoResumoAreasProjeto")
     and all(x not in _corpoDe(novo, f) for f in ["laudoClasseArea", "laudoResumoAreasProjeto", "laudoResumoAreasProjetoHtml"] for x in ["STATE", "getLaudo", "marcarAlterado", "laudoSet"]))
+
+print("\n=== 220. LAUDO: NOVO RISCO PELA REVISAO E FOTO DO EQUIPAMENTO COM RECORTE (03/12/2026) ===")
+_ini8 = novo.index("FOTO DO RISCO A PARTIR DAS FOTOS DO EQUIPAMENTO (03/12/2026)")
+_bloco8 = novo[_ini8:novo.index("function __draftIsExisting(){", _ini8)]
+_met8 = novo[novo.index("  /* ---------- Foto do risco a partir das fotos do equipamento (03/12/2026) ---------- */"):novo.index("  /* ---------- Módulo Simplificado: adicionar risco rápido (de qualquer tela) ---------- */")]
+chk("bloco novo so le o projeto: nenhuma gravacao em STATE, nenhum laudoSet, nenhuma foto de origem alterada",
+    "STATE" not in _bloco8 and "laudoSet" not in _bloco8 and "marcarAlterado" not in _bloco8
+    and "laudoGravarFoto" not in _bloco8 + _met8 and "liberarFotosDe" not in _bloco8 + _met8)
+chk("o recorte grava so no rascunho do risco; o unico STATE tocado e o ponteiro de projeto da tela",
+    _met8.count("__draftEntity.foto = data;") == 1
+    and _met8.replace("STATE.ui.projetoSId = ref.proj.id;", "").replace("STATE.ui.laudoFiltro", "").count("STATE") == 0
+    and "const tmp = { f: src }; await garantirFotosDe(tmp);" in _met8)
+chk("cadastro do risco so ganhou o botao; menu do cartao e Revisao so ganharam a entrada nova",
+    _corpoDe(novo, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "") == _corpoDe(orig, "formRiscoSHtml")
+    and novo.count('{label:"Novo risco nesta tarefa", icon:"plus", onclick:`App.laudoNovoRisco(\'${rid}\')`},') == 1
+    and novo.count("App.laudoNovoRiscoEscolher()") == 1
+    and all((_corpoDe(novo, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] == (_corpoDe(orig, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] for f in ["checklistFotoHtml", "outrasFotosHtml", "renderModalEntidade", "abrirModalEntidade", "garantirFotosDe", "laudoFotosDoItem"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

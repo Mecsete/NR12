@@ -64,6 +64,21 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 03/12/2026 18:57
+
+**Laudo: criar risco pela Revisão, com foto do próprio equipamento recortada.**
+
+- Na Revisão do Laudo há o botão "Novo risco" (escolhe área, equipamento e
+  tarefa, já posicionado pelos filtros da tela) e, no menu de cada cartão,
+  "Novo risco nesta tarefa".
+- No cadastro do risco, o botão "Usar foto do equipamento" mostra todas as
+  fotos já ligadas ao equipamento (geral, plaqueta, extras e as fotos dos
+  outros riscos dele). Ao tocar numa foto, abre o recorte: arrastar posiciona
+  e o zoom aproxima (também com dois dedos).
+- O recorte mantém sempre a proporção da foto original, para a foto do risco
+  sair no mesmo formato das outras no laudo. A foto original não muda; o
+  recorte vira uma foto nova do risco e só é gravado ao tocar em Salvar.
+
 ## 03/12/2026 17:59
 
 **Laudo: resumo das áreas no cabeçalho de cada projeto.**

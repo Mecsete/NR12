@@ -15414,6 +15414,74 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 03/12/2026: novo risco pela Revisao e foto do equipamento com recorte */
+  {
+    console.log("\n[t216] foto do risco a partir do equipamento, com recorte na proporcao original");
+    const cxF = vm.createContext({ String, Object, Array, Math, JSON, Number, Set });
+    vm.runInContext('const FOTO_REF_PREFIXO = "idbfoto:"; function ehFotoDataUrlPersist(v){ return typeof v === "string" && v.startsWith("data:image"); } function ehFotoRefPersist(v){ return typeof v === "string" && v.startsWith(FOTO_REF_PREFIXO); } function nomeRiscoNaTela(r){ return r.nome || ""; }', cxF);
+    vm.runInContext(constante("RECORTE_ZOOM_MAX"), cxF);
+    ["__ehFotoOuRef","laudoFotoValida","fotosDoEquipamentoParaRisco","recorteLimitar","recorteRetangulo"].forEach(n=> vm.runInContext(funcao(n), cxF));
+    const F = n => cxF[n];
+    const maq = () => ({ fotoGeral:"idbfoto:g", fotoPlaqueta:null, fotosOutras:["data:image/jpeg;base64,AAA", "lixo"], tarefas:[
+      { riscos:[ { id:"r1", nome:"Esmagamento", foto:"idbfoto:r1", fotosOutras:["idbfoto:g"] }, { id:"r2", nome:"", foto:"idbfoto:r2", fotosOutras:[] } ] },
+      { riscos:[ { id:"r3", nome:"Corte", foto:null, fotosOutras:["idbfoto:r3x"] } ] } ] });
+    t("junta geral, plaqueta, extras e fotos dos outros riscos; sem repetir e sem foto invalida", ()=>{
+      const l = F("fotosDoEquipamentoParaRisco")(maq(), "nenhum");
+      eq(l.map(x=>x.src).join(","), "idbfoto:g,data:image/jpeg;base64,AAA,idbfoto:r1,idbfoto:r2,idbfoto:r3x");
+      eq(l[0].rot, "Equipamento · geral");
+      eq(l[2].rot, "Esmagamento");
+      eq(l[3].rot, "Risco sem nome");
+      eq(l[4].rot, "Corte · extra");
+    });
+    t("as fotos do proprio risco em edicao ficam de fora; equipamento sem foto da lista vazia", ()=>{
+      const l = F("fotosDoEquipamentoParaRisco")(maq(), "r1");
+      ok(l.every(x=> x.src !== "idbfoto:r1"), "a foto do proprio risco nao pode aparecer");
+      eq(F("fotosDoEquipamentoParaRisco")(null, "x").length, 0);
+      eq(F("fotosDoEquipamentoParaRisco")({ tarefas:[] }, "x").length, 0);
+    });
+    t("e so leitura: a maquina nao muda", ()=>{
+      const m = maq(), antes = JSON.stringify(m);
+      F("fotosDoEquipamentoParaRisco")(m, "r2");
+      eq(JSON.stringify(m), antes);
+    });
+    t("o recorte tem SEMPRE a proporcao da foto original", ()=>{
+      [[1920,1440],[1440,1920],[1600,900]].forEach(([w,h])=>{
+        [1, 1.37, 2, 3.9, 5, 9].forEach(z=>{
+          const q = F("recorteRetangulo")(w, h, z, 0.3, 0.8);
+          ok(Math.abs(q.sw/q.sh - w/h) < 1e-9, "proporcao " + w + "x" + h + " z=" + z);
+        });
+      });
+    });
+    t("o recorte nunca sai da foto, e o zoom fica entre 1 e o maximo", ()=>{
+      [[0,0],[1,1],[0.5,0.5],[-3,7],[0.99,0.01]].forEach(([cx,cy])=>{
+        [1, 2, 5].forEach(z=>{
+          const q = F("recorteRetangulo")(1000, 750, z, cx, cy);
+          ok(q.sx >= -1e-9 && q.sy >= -1e-9 && q.sx + q.sw <= 1000 + 1e-9 && q.sy + q.sh <= 750 + 1e-9, "fora da foto: " + JSON.stringify(q));
+        });
+      });
+      eq(F("recorteLimitar")(0.2, 0.5, 0.5).z, 1);
+      eq(F("recorteLimitar")(99, 0.5, 0.5).z, 5);
+      const q1 = F("recorteRetangulo")(1000, 750, 1, 0.1, 0.9);
+      eq(q1.sx, 0); eq(q1.sy, 0); eq(q1.sw, 1000); eq(q1.sh, 750);
+      const q2 = F("recorteRetangulo")(1000, 750, 2, 0.5, 0.5);
+      eq(q2.sx, 250); eq(q2.sy, 187.5); eq(q2.sw, 500); eq(q2.sh, 375);
+    });
+    t("o recorte grava so no rascunho do risco; a foto de origem e lida num objeto a parte", ()=>{
+      const i = HTML.indexOf("  async recorteUsar(){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+      ok(corpo.indexOf("__draftEntity.foto = data;") > 0 && corpo.indexOf("gravarDraftPersistente();") > 0);
+      ok(corpo.indexOf("STATE") < 0 && corpo.indexOf("marcarAlterado") < 0, "nao pode gravar no projeto antes do Salvar");
+      ok(corpo.indexOf('if(r.z > 1.001){') > 0, "sem zoom reaproveita a propria foto");
+      ok(corpo.indexOf("c.width = r.w; c.height = r.h;") > 0, "a foto nova tem as medidas da original");
+      ok(HTML.indexOf("try{ if(ehFotoRefPersist(src)){ const tmp = { f: src }; await garantirFotosDe(tmp); src = tmp.f; } }catch(e){}") > 0);
+    });
+    t("entradas: botao no cadastro do risco, item no menu do cartao e botao Novo risco na Revisao", ()=>{
+      ok(HTML.indexOf("      ${checklistFotoHtml('foto', 'Foto do risco', r.foto)}\n      ${fotosEquipBotaoHtml()}\n") > 0);
+      ok(HTML.indexOf('{label:"Novo risco nesta tarefa", icon:"plus", onclick:`App.laudoNovoRisco(\'${rid}\')`},') > 0);
+      const iR = HTML.indexOf("function laudoAbaRevisao(){");
+      ok(HTML.slice(iR, HTML.indexOf("\nfunction ", iR + 10)).indexOf("App.laudoNovoRiscoEscolher()") > 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();
