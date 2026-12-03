@@ -64,6 +64,16 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 03/12/2026 19:03
+
+**Laudo: o seletor de tarefas da Revisão não repete o mesmo nome.**
+
+- Antes, a lista mostrava uma linha por tarefa cadastrada: "Limpeza e
+  higienização" de 9 equipamentos aparecia 9 vezes. Agora cada nome aparece uma
+  vez, com o número de equipamentos ao lado, e escolher o nome mostra os riscos
+  dessa tarefa em todos os equipamentos.
+- Com um equipamento escolhido, a lista continua só com as tarefas dele.
+
 ## 03/12/2026 18:57
 
 **Laudo: criar risco pela Revisão, com foto do próprio equipamento recortada.**

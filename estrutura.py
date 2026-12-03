@@ -6277,10 +6277,19 @@ chk("o recorte grava so no rascunho do risco; o unico STATE tocado e o ponteiro 
     and _met8.replace("STATE.ui.projetoSId = ref.proj.id;", "").replace("STATE.ui.laudoFiltro", "").count("STATE") == 0
     and "const tmp = { f: src }; await garantirFotosDe(tmp);" in _met8)
 chk("cadastro do risco so ganhou o botao; menu do cartao e Revisao so ganharam a entrada nova",
-    _corpoDe(novo, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "") == _corpoDe(orig, "formRiscoSHtml")
+    _corpoDe(novo, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "") == _corpoDe(orig, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "")
     and novo.count('{label:"Novo risco nesta tarefa", icon:"plus", onclick:`App.laudoNovoRisco(\'${rid}\')`},') == 1
     and novo.count("App.laudoNovoRiscoEscolher()") == 1
     and all((_corpoDe(novo, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] == (_corpoDe(orig, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] for f in ["checklistFotoHtml", "outrasFotosHtml", "renderModalEntidade", "abrirModalEntidade", "garantirFotosDe", "laudoFotosDoItem"]))
+
+print("\n=== 221. LAUDO: SELETOR DE TAREFAS AGRUPADO PELO NOME (03/12/2026) ===")
+chk("filtro aceita a chave do nome e o id antigo; area e equipamento intocados",
+    "if(ft) l = l.filter(it=> it.tarefa.id === ft || laudoTarefaChave(it.tarefa) === ft);" in _corpoDe(novo, "laudoItensFiltradosPorEscolha")
+    and _corpoDe(novo, "laudoItensFiltradosPorEscolha").replace(" || laudoTarefaChave(it.tarefa) === ft", "") == _corpoDe(orig, "laudoItensFiltradosPorEscolha")
+    and (_corpoDe(novo, "laudoOpcoesEquipamento")+chr(10)).split(chr(10)+"}"+chr(10))[0] == (_corpoDe(orig, "laudoOpcoesEquipamento")+chr(10)).split(chr(10)+"}"+chr(10))[0]
+    and _corpoDe(novo, "laudoOpcoesArea") == _corpoDe(orig, "laudoOpcoesArea"))
+chk("opcoes de tarefa so leem (nada gravado)",
+    all(x not in _corpoDe(novo, "laudoOpcoesTarefa") + _corpoDe(novo, "laudoTarefaChave") for x in ["STATE.ui.laudoFiltroTar =", "marcarAlterado", "laudoSet", "atualizadoEm"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

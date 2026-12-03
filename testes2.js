@@ -15482,6 +15482,50 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 03/12/2026: seletor de tarefas da Revisao agrupado pelo nome */
+  {
+    console.log("\n[t217] Revisao: seletor de tarefas sem nome repetido");
+    const cxT = vm.createContext({ String, Object, Array, Math, JSON, Set, Map, STATE:{ ui:{} } });
+    vm.runInContext('const OUTRO = "Outro"; function valOuOutro(v, o){ return v === OUTRO ? o : v; }', cxT);
+    ["laudoTarefaChave","laudoOpcoesTarefa","laudoItensFiltradosPorEscolha"].forEach(n=> vm.runInContext(funcao(n), cxT));
+    const it = (a, m, tid, nome, rid)=> ({ area:{id:a}, maquina:{id:m}, tarefa:{ id:tid, tarefa:nome, tarefaOutro:"" }, risco:{ id:rid } });
+    const itens = [
+      it("a1","m1","t1","Limpeza e higienização","r1"), it("a1","m1","t1","Limpeza e higienização","r2"),
+      it("a1","m2","t2","Limpeza e higienização","r3"), it("a1","m3","t3","limpeza  e Higienização ","r4"),
+      it("a2","m4","t4","Manutenção","r5"), it("a1","m2","t5","Operação normal","r6"),
+    ];
+    const ui = cxT.STATE.ui;
+    t("cada nome aparece uma vez, com o numero de equipamentos", ()=>{
+      ui.laudoFiltroArea = ""; ui.laudoFiltroMaq = "";
+      const op = cxT.laudoOpcoesTarefa(itens);
+      eq(op.map(o=>o.nome).join("|"), "Limpeza e higienização|Manutenção|Operação normal");
+      eq(op[0].nEquip, 3, "mesmo nome com espaco e maiuscula diferente e a mesma tarefa");
+      eq(op[1].nEquip, 1);
+    });
+    t("escolher o nome filtra a tarefa em todos os equipamentos", ()=>{
+      ui.laudoFiltroTar = cxT.laudoOpcoesTarefa(itens)[0].id;
+      eq(cxT.laudoItensFiltradosPorEscolha(itens).map(x=>x.risco.id).join(","), "r1,r2,r3,r4");
+      ui.laudoFiltroMaq = "m2";
+      eq(cxT.laudoItensFiltradosPorEscolha(itens).map(x=>x.risco.id).join(","), "r3");
+      ui.laudoFiltroMaq = ""; ui.laudoFiltroTar = "";
+    });
+    t("com equipamento escolhido, so as tarefas dele; area tambem limita", ()=>{
+      ui.laudoFiltroMaq = "m2";
+      eq(cxT.laudoOpcoesTarefa(itens).map(o=>o.nome+":"+o.nEquip).join("|"), "Limpeza e higienização:1|Operação normal:1");
+      ui.laudoFiltroMaq = ""; ui.laudoFiltroArea = "a2";
+      eq(cxT.laudoOpcoesTarefa(itens).map(o=>o.nome).join("|"), "Manutenção");
+      ui.laudoFiltroArea = "";
+    });
+    t("id de tarefa salvo antes desta versao continua filtrando", ()=>{
+      ui.laudoFiltroTar = "t2";
+      eq(cxT.laudoItensFiltradosPorEscolha(itens).map(x=>x.risco.id).join(","), "r3");
+      ui.laudoFiltroTar = "";
+    });
+    t("o seletor mostra o numero de equipamentos so quando ha mais de um", ()=>{
+      ok(HTML.indexOf('${escapeHtml(o.nome)}${o.nEquip>1? " ("+o.nEquip+" equipamentos)" : ""}</option>') > 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

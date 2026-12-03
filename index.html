@@ -3549,7 +3549,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "03/12/2026 18:57";
+const APP_BUILD = "03/12/2026 19:03";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -26846,7 +26846,7 @@ function laudoItensFiltradosPorEscolha(itens){
   let l = itens;
   if(fa) l = l.filter(it=> it.area.id === fa);
   if(fm) l = l.filter(it=> it.maquina.id === fm);
-  if(ft) l = l.filter(it=> it.tarefa.id === ft);
+  if(ft) l = l.filter(it=> it.tarefa.id === ft || laudoTarefaChave(it.tarefa) === ft);
   return l;
 }
 function laudoListaAtual(){
@@ -26875,18 +26875,29 @@ function laudoOpcoesEquipamento(itens){
   });
   return out.sort((a,b)=> a.nome.localeCompare(b.nome,"pt-BR"));
 }
+/* TAREFAS PELO NOME (03/12/2026). O seletor listava uma linha por tarefa
+   CADASTRADA: a mesma "Limpeza e higienização" de 9 equipamentos aparecia 9
+   vezes, sem dizer de qual equipamento era cada uma. Agora é uma linha por
+   NOME, com o número de equipamentos, e escolher o nome filtra todas as
+   tarefas com ele. A chave começa com "t:" e não colide com id de tarefa,
+   que continua aceito pelo filtro (escolha salva antes desta versão). */
+function laudoTarefaChave(t){
+  return "t:" + String(valOuOutro(t.tarefa, t.tarefaOutro) || "Tarefa sem nome").trim().replace(/\s+/g, " ").toLowerCase();
+}
 function laudoOpcoesTarefa(itens){
   const fa = STATE.ui.laudoFiltroArea || "";
   const fm = STATE.ui.laudoFiltroMaq || "";
-  const vistos = new Set(), out = [];
+  const grupos = new Map();
   itens.forEach(it=>{
     if(fa && it.area.id !== fa) return;
     if(fm && it.maquina.id !== fm) return;
-    if(vistos.has(it.tarefa.id)) return;
-    vistos.add(it.tarefa.id);
-    out.push({ id:it.tarefa.id, nome:valOuOutro(it.tarefa.tarefa, it.tarefa.tarefaOutro)||"Tarefa sem nome" });
+    const k = laudoTarefaChave(it.tarefa);
+    let g = grupos.get(k);
+    if(!g){ g = { id:k, nome:valOuOutro(it.tarefa.tarefa, it.tarefa.tarefaOutro)||"Tarefa sem nome", maquinas:new Set() }; grupos.set(k, g); }
+    g.maquinas.add(it.maquina.id);
   });
-  return out.sort((a,b)=> a.nome.localeCompare(b.nome,"pt-BR"));
+  return Array.from(grupos.values()).map(g=>({ id:g.id, nome:g.nome, nEquip:g.maquinas.size }))
+    .sort((a,b)=> a.nome.localeCompare(b.nome,"pt-BR"));
 }
 function laudoAbaRevisao(){
   const todos = laudoItensDoEscopo();
@@ -26993,7 +27004,7 @@ function laudoAbaRevisao(){
     <div class="field" style="margin-bottom:0">
       <select class="sp-select-sm" onchange="App.laudoSetFiltroTarefa(this.value)">
         <option value="">Todas as tarefas (${opTarefa.length})</option>
-        ${opTarefa.map(o=>`<option value="${o.id}" ${STATE.ui.laudoFiltroTar===o.id?'selected':''}>${escapeHtml(o.nome)}</option>`).join("")}
+        ${opTarefa.map(o=>`<option value="${escapeHtml(o.id)}" ${STATE.ui.laudoFiltroTar===o.id?'selected':''}>${escapeHtml(o.nome)}${o.nEquip>1? " ("+o.nEquip+" equipamentos)" : ""}</option>`).join("")}
       </select>
     </div>
   </div>
@@ -32916,7 +32927,7 @@ Devolver agora?`)) return;
     if(ref.proj && recusarSeArquivado(ref.proj.id)) return;
     STATE.ui.projetoSId = ref.proj.id;
     const fA = !!STATE.ui.laudoFiltroArea, fM = !!STATE.ui.laudoFiltroMaq, fT = !!STATE.ui.laudoFiltroTar;
-    const preset = { areaId: (fA||fM||fT) ? ref.area.id : "", maquinaId: (fM||fT) ? ref.maquina.id : "", tarefaId: fT ? ref.tarefa.id : "" };
+    const preset = { areaId: (fA||fM) ? ref.area.id : "", maquinaId: fM ? ref.maquina.id : "", tarefaId: (fM && fT) ? ref.tarefa.id : "" };
     abrirCascata(["area","maquina","tarefa"], preset, "Novo risco", "Continuar", (escolha)=>{
       App.abrirModalRiscoS(null, escolha.tarefaId, ()=>{ render(); toast("Risco criado"); });
     });
