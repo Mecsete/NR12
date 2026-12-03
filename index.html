@@ -596,6 +596,13 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .laudo-viewer-nav button:disabled{opacity:.3;}
 .laudo-viewer-nav button svg{width:17px;height:17px;}
 .laudo-viewer-nav .lv-girar{flex:0 0 auto;min-width:64px;}
+.laudo-viewer-tira{display:flex;gap:6px;overflow-x:auto;padding:8px 14px 0;flex-shrink:0;scrollbar-width:thin;}
+.laudo-viewer-tira button{position:relative;flex:0 0 auto;width:72px;height:54px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.08);opacity:.55;cursor:pointer;}
+.laudo-viewer-tira button:first-child{margin-left:auto;}
+.laudo-viewer-tira button:last-child{margin-right:auto;}
+.laudo-viewer-tira button.ativa{border-color:#fff;opacity:1;}
+.laudo-viewer-tira img{width:100%;height:100%;object-fit:cover;display:block;}
+.laudo-viewer-tira em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:8px;font-style:normal;font-weight:800;text-align:center;line-height:1.5;}
 /* ===== Computador: mais largura e duas colunas ===== */
 .screen.screen-laudo{max-width:1560px;}
 .laudo-barra{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px;}
@@ -675,6 +682,8 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
   .laudo-galeria{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));}
   .sheet{max-width:760px;border-radius:18px;}
   .laudo-viewer-img img{image-rendering:-webkit-optimize-contrast;}
+  .laudo-viewer-tira button{width:104px;height:78px;}
+  .laudo-viewer-tira em{font-size:10px;}
 }
 @media (min-width:1360px){
   .screen.screen-laudo .laudo-grid{grid-template-columns:1fr 1fr 1fr;}
@@ -3549,7 +3558,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "03/12/2026 19:08";
+const APP_BUILD = "03/12/2026 19:21";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -27374,12 +27383,18 @@ function screenSimplesLaudo(){
    leitura de plaqueta pela IA) carrega antes. */
 function laudoFotoValida(v){ return __ehFotoOuRef(v) ? v : null; }
 function laudoMiniatura(item, tipo){
+  /* 03/12/2026: "risco2" = segunda foto do risco (some quando não há); tocar
+     na miniatura abre AQUELA foto direto em tela cheia, com as demais
+     embaixo para navegar — sem passar pela folha da galeria. */
+  const fotosRisco = [item.risco.foto].concat(item.risco.fotosOutras||[]).map(laudoFotoValida).filter(Boolean);
   const foto = tipo==="equipamento"
     ? (laudoFotoValida(item.maquina.fotoGeral) || laudoFotoValida(item.maquina.fotoPlaqueta) || laudoFotoValida((item.maquina.fotosOutras||[])[0]))
-    : (laudoFotoValida(item.risco.foto) || laudoFotoValida((item.risco.fotosOutras||[])[0]));
-  const rot = tipo==="equipamento" ? "EQUIP." : "RISCO";
+    : (tipo==="risco2" ? fotosRisco[1] : fotosRisco[0]);
+  if(tipo==="risco2" && !foto) return "";
+  const rot = tipo==="equipamento" ? "EQUIP." : (tipo==="risco2" ? "RISCO 2" : "RISCO");
   if(!foto) return `<span class="laudo-th vazia" title="Sem foto de ${tipo}">${ic('camera')}<em>${rot}</em></span>`;
-  return `<span class="laudo-th" onclick="event.stopPropagation();App.laudoAbrirGaleria('${item.risco.id}')" title="Ver fotos desta linha">
+  const i = Math.max(0, laudoFotosDoItem(item).findIndex(f=> f.src === foto));
+  return `<span class="laudo-th" onclick="event.stopPropagation();App.laudoAbrirFotoNoIndice('${item.risco.id}',${i})" title="Abrir esta foto em tela cheia">
       <img data-mini data-imgref="${imgReg(foto)}"><em>${rot}</em></span>`;
 }
 /* ---------- Plaqueta de identificação do equipamento ---------- */
@@ -27787,6 +27802,7 @@ function screenSimplesLaudoItem(){
       <div class="laudo-topo-thumbs">
         ${laudoMiniatura(item, "equipamento")}
         ${laudoMiniatura(item, "risco")}
+        ${laudoMiniatura(item, "risco2")}
       </div>
       <div class="laudo-topo-txt">
         <span class="lt-area" title="${escapeHtml(trilha)}">${escapeHtml(trilha)}</span>
@@ -27859,6 +27875,7 @@ function laudoViewerHtml(idx){
       <button class="lb-close" style="position:static" onclick="App.laudoFecharViewer()">${ic('close')}</button>
     </div>
     <div class="laudo-viewer-img"><img data-imgref="${imgReg(f.src)}" alt="${escapeHtml(f.rot)}"></div>
+    ${n>1? `<div class="laudo-viewer-tira">${__laudoGaleria.map((g,i)=>`<button class="${i===idx?'ativa':''}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(g.rot)}" aria-label="${escapeHtml(g.rot)}"><img data-mini data-imgref="${imgReg(g.src)}" alt=""><em>${g.onde==="maquina"?"EQUIP.":"RISCO"}</em></button>`).join("")}</div>`:""}
     <div class="laudo-viewer-nav">
       ${n>1? `<button ${idx<=0?'disabled':''} onclick="App.laudoVerFotoGaleria(${idx-1})" aria-label="Anterior">${ic('back')}</button>`:""}
       <button class="lv-girar" onclick="App.laudoRotacionarFoto(${idx},-90)" title="Girar 90° à esquerda (salva sozinho)" aria-label="Girar à esquerda">${LAUDO_ICONE_GIRAR_ESQ}</button>
@@ -33953,15 +33970,28 @@ Devolver agora?`)) return;
     const item = laudoItemPorId(rid); if(!item) return;
     abrirOverlay(laudoSheetGaleriaHtml(item));
   },
+  /* 03/12/2026: abre a foto tocada direto em tela cheia (sem a folha da galeria). */
+  laudoAbrirFotoNoIndice(rid, i){
+    const item = laudoItemPorId(rid); if(!item) return;
+    __laudoGaleria = laudoFotosDoItem(item);
+    __laudoGaleriaItemId = item.risco.id;
+    if(!__laudoGaleria.length) return;
+    App.laudoVerFotoGaleria(Math.min(Math.max(0, Number(i)||0), __laudoGaleria.length-1));
+  },
   laudoVerFotoGaleria(idx){
     if(idx < 0 || idx >= __laudoGaleria.length) return;
     const antigo = document.getElementById("laudoViewer");
+    const rolagem = antigo && antigo.querySelector(".laudo-viewer-tira") ? antigo.querySelector(".laudo-viewer-tira").scrollLeft : 0;
     if(antigo) antigo.remove();
     const div = document.createElement("div");
     div.innerHTML = laudoViewerHtml(idx);
     const el = div.firstElementChild;
     if(!el) return;
     document.body.appendChild(el);
+    try{
+      const tira = el.querySelector(".laudo-viewer-tira"), ativa = tira && tira.querySelector(".ativa");
+      if(tira){ tira.scrollLeft = rolagem; if(ativa && ativa.scrollIntoView) ativa.scrollIntoView({ block:"nearest", inline:"nearest" }); }
+    }catch(e){}
     hidratarImagens();
   },
   laudoFecharViewer(){ const el = document.getElementById("laudoViewer"); if(el) el.remove(); },

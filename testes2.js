@@ -783,7 +783,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     const h = C.laudoMiniatura(C.linhasEscopoSimples()[0], "equipamento");
     ok(h.indexOf("data-imgref") > 0, "sem imagem");
     ok(h.indexOf("EQUIP.") > 0, "sem rótulo");
-    ok(h.indexOf("laudoAbrirGaleria") > 0, "não abre a galeria");
+    ok(h.indexOf("laudoAbrirFotoNoIndice('r1',0)") > 0, "não abre a foto direto");  /* 03/12/2026: antes abria a folha da galeria */
     ok(h.indexOf("event.stopPropagation()") > 0, "abriria a linha junto");
   });
   t("miniatura do risco usa a foto do risco", ()=>{
@@ -15549,6 +15549,44 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(corpo.indexOf("const tmp = { f: src }; await garantirFotosDe(tmp);") > 0);
       ok(corpo.indexOf("compartilharOuBaixarBlob(") > 0);
       ok(corpo.indexOf("marcarAlterado") < 0 && corpo.indexOf("STATE") < 0, "baixar nao grava nada");
+    });
+  }
+
+  /* 03/12/2026: 2 fotos do risco no cabecalho e foto direto em tela cheia */
+  {
+    console.log("\n[t219] laudo: 2 fotos do risco e foto direto em tela cheia");
+    /* item montado a parte: nao depende do estado deixado pelos blocos anteriores */
+    const it = { maquina:{ id:"mX", fotoGeral:"data:image/jpeg;base64,GGGG" }, tarefa:{ id:"tX" }, area:{ id:"aX" },
+                 risco:{ id:"r1", foto:"data:image/jpeg;base64,RRRR", fotosOutras:[] } };
+    t("risco2 some quando o risco tem uma foto so", ()=>{
+      it.risco.fotosOutras = [];
+      eq(C.laudoMiniatura(it, "risco2"), "");
+    });
+    t("risco2 mostra a segunda foto e abre no indice certo", ()=>{
+      it.risco.fotosOutras = ["data:image/jpeg;base64,BBBB"];
+      const lista = C.laudoFotosDoItem(it);
+      const i2 = lista.findIndex(f=> f.src === "data:image/jpeg;base64,BBBB");
+      ok(i2 > 0, "segunda foto fora da lista");
+      const h = C.laudoMiniatura(it, "risco2");
+      ok(h.indexOf("RISCO 2") > 0, "sem rotulo");
+      ok(h.indexOf("laudoAbrirFotoNoIndice('r1'," + i2 + ")") > 0, "indice errado");
+      const h1 = C.laudoMiniatura(it, "risco");
+      const i1 = lista.findIndex(f=> f.src === it.risco.foto);
+      ok(h1.indexOf("laudoAbrirFotoNoIndice('r1'," + i1 + ")") > 0, "risco principal no indice errado");
+    });
+    t("visualizador traz a faixa de miniaturas com a atual destacada", ()=>{
+      C.laudoSheetGaleriaHtml(it);
+      const n = C.laudoFotosDoItem(it).length;
+      const h = C.laudoViewerHtml(1);
+      ok(h.indexOf("laudo-viewer-tira") > 0, "sem faixa");
+      eq((h.match(/<button class="ativa"/g)||[]).length, 1, "destaque errado");
+      ok(h.indexOf('<button class="ativa" onclick="App.laudoVerFotoGaleria(1)"') > 0, "destacou a foto errada");
+      for(let i=0;i<n;i++) ok(h.indexOf("App.laudoVerFotoGaleria(" + i + ")") > 0, "falta a miniatura " + i);
+    });
+    t("abrir direto nao grava nada no projeto", ()=>{
+      const i = HTML.indexOf("  laudoAbrirFotoNoIndice(rid, i){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+      ok(corpo.indexOf("__laudoGaleria = laudoFotosDoItem(item);") > 0);
+      ok(corpo.indexOf("marcarAlterado") < 0 && corpo.indexOf("STATE") < 0);
     });
   }
 

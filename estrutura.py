@@ -5141,7 +5141,7 @@ chk("pontos de restauracao: o ciclo de 2 min so le a lista quando precisa",
 chk("pontos de restauracao: o que eles guardam nao mudou",
     "const novo = { ts: Date.now(), motivo, resumo: resumoContagemEstado(STATE), dados: dadosEnxutos };" in novo)
 chk("miniaturas: so em quadros marcados, nunca no modulo de impressao",
-    novo.count("<img data-mini ") == 9  # 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
+    novo.count("<img data-mini ") == 10  # 03/12/2026 (2): +1, faixa de miniaturas do visualizador do laudo; 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
     and "data-mini" not in novo[novo.find("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO"):novo.find("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO")])
 chk("miniaturas: vivem so na memoria da aba (nada no banco nem na nuvem)",
     "const __miniCache = new Map();" in novo
@@ -6299,7 +6299,23 @@ chk("baixar so le a foto num objeto a parte; nada e gravado no projeto",
 chk("teclado do visualizador e um listener novo; o atalho da revisao ficou igual",
     novo.count('const v = document.getElementById("laudoViewer"); if(!v) return;') == 1
     and novo.count('if(document.getElementById("overlayInner") || document.getElementById("laudoViewer")) return;') == 1
-    and _corpoDe(novo, "laudoViewerHtml").replace(' data-idx="${idx}"', "").replace("      <button class=\"lv-girar\" onclick=\"App.laudoBaixarFoto(${idx})\" title=\"Baixar a foto\" aria-label=\"Baixar a foto\">${ic('download')}</button>\n", "") == _corpoDe(orig, "laudoViewerHtml"))
+    and novo.count('onclick="App.laudoBaixarFoto(${idx})" title="Baixar a foto"') == 1 and novo.count('id="laudoViewer" data-idx="${idx}"') == 1)
+
+print("\n=== 223. LAUDO: 2 FOTOS DO RISCO E FOTO DIRETO EM TELA CHEIA (03/12/2026) ===")
+_tira223 = '    ${n>1? `<div class="laudo-viewer-tira">${__laudoGaleria.map((g,i)=>`<button class="${i===idx?\'ativa\':\'\'}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(g.rot)}" aria-label="${escapeHtml(g.rot)}"><img data-mini data-imgref="${imgReg(g.src)}" alt=""><em>${g.onde==="maquina"?"EQUIP.":"RISCO"}</em></button>`).join("")}</div>`:""}\n'
+chk("visualizador: so ganhou a faixa de miniaturas (resto igual ao original)",
+    _corpoDe(novo, "laudoViewerHtml").replace(_tira223, "") == _corpoDe(orig, "laudoViewerHtml"))
+_miniN = (_corpoDe(novo, "laudoMiniatura")+chr(10)).split(chr(10)+"}"+chr(10))[0]
+chk("miniatura abre a foto tocada; risco2 some quando nao ha segunda foto",
+    "App.laudoAbrirFotoNoIndice('${item.risco.id}',${i})" in _miniN
+    and 'if(tipo==="risco2" && !foto) return "";' in _miniN
+    and "laudoAbrirGaleria" not in _miniN)
+_abr = novo[novo.index("  laudoAbrirFotoNoIndice(rid, i){"):novo.index("  laudoVerFotoGaleria(idx){")]
+chk("abrir direto so le as fotos; nada e gravado no projeto",
+    all(x not in _abr for x in ["marcarAlterado", "laudoGravarFoto", "atualizadoEm", "render()", "STATE"]))
+chk("cabecalho do item mostra a segunda foto do risco; botao da galeria ficou",
+    novo.count('${laudoMiniatura(item, "risco2")}') == 1
+    and novo.count("App.laudoAbrirGaleria('${item.risco.id}')") == orig.count("App.laudoAbrirGaleria('${item.risco.id}')") - 1)
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

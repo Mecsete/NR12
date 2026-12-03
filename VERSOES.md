@@ -64,6 +64,19 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 03/12/2026 19:21
+
+**Laudo: segunda foto do risco no cabeçalho e fotos abrindo direto em tela cheia.**
+
+- Na tela "Revisar textos" de cada linha, o cabeçalho mostra também a segunda
+  foto do risco (RISCO 2), quando ela existe.
+- Tocar numa miniatura (no cabeçalho ou nos cartões da Revisão) abre aquela
+  foto direto em tela cheia, sem passar pela folha da galeria.
+- No visualizador, as miniaturas de todas as fotos da linha ficam embaixo;
+  tocar numa delas troca a foto. A atual fica destacada.
+- O botão da galeria (com o número de fotos) continua abrindo a folha da
+  galeria, como antes.
+
 ## 03/12/2026 19:08
 
 **Laudo: baixar a foto e trocar de foto pelo teclado no visualizador.**
