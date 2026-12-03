@@ -64,6 +64,21 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 03/12/2026 19:59
+
+**Laudo: copiar um risco para vários equipamentos de uma vez.**
+
+- No menu do cartão (⋮) da Revisão, a opção "Copiar para vários equipamentos"
+  abre a lista dos equipamentos das áreas do laudo, separados por área, com
+  uma caixa para marcar cada um (e uma no título da área para marcar todos).
+- As outras áreas do projeto ficam escondidas atrás do botão "Mostrar outras
+  áreas do projeto".
+- O risco vai com fotos, HRN e medidas. Se o equipamento já tem uma tarefa com
+  o mesmo nome, o risco entra nela; senão, a tarefa é copiada junto. A lista
+  mostra qual dos dois casos vale para cada equipamento.
+- As fotos não são duplicadas (a cópia usa a mesma foto) e os textos do laudo
+  das cópias voltam para "aguardando sua decisão", como no Copiar risco.
+
 ## 03/12/2026 19:45
 
 **Laudo: "Novo risco" mostra só as áreas em questão.**

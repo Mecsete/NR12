@@ -15606,6 +15606,45 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 03/12/2026: copiar o risco para varios equipamentos */
+  {
+    console.log("\n[t221] laudo: copiar o risco para varios equipamentos");
+    [ "uid", "agoraSync", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "__laudoCopiaViraSugestao", "__prepararItemCopiado", "prepararCopiaDuplicada" ]
+      .forEach(n=>{ if(typeof C[n] !== "function") vm.runInContext(funcao(n), C); });
+    if(typeof C.CAMPOS_MARCA_LOCAL_COPIA === "undefined") { try{ vm.runInContext(constante("CAMPOS_MARCA_LOCAL_COPIA"), C); }catch(e){} }
+    const FOTO = "data:image/jpeg;base64,FFFF";
+    const tarefaOrig = { id:"tO", tarefa:"Limpeza", laudoIA:{ tarefaSug:"x", tarefaFin:"Texto aprovado", tarefaSt:"ok" }, riscos:[] };
+    const riscoOrig = { id:"rO", nome:"Aprisionamento", foto:FOTO, fotosOutras:[FOTO], laudoIA:{ riscoSug:"a", riscoFin:"Aprovado", riscoSt:"ok" } };
+    tarefaOrig.riscos.push(riscoOrig);
+    const mO = { id:"mO", nome:"Origem", tarefas:[tarefaOrig] };
+    const mA = { id:"mA", nome:"Com tarefa", tarefas:[{ id:"tA", tarefa:"  limpeza ", riscos:[{ id:"rA", nome:"Outro" }] }] };
+    const mB = { id:"mB", nome:"Sem tarefa", tarefas:[] };
+    const mC = { id:"mC", nome:"Nao marcada", tarefas:[] };
+    const proj = { id:"pX", areas:[ { id:"a1", maquinas:[mO, mA] }, { id:"a2", maquinas:[mB, mC] } ] };
+    const item = { proj, area:proj.areas[0], maquina:mO, tarefa:tarefaOrig, risco:riscoOrig };
+    const res = C.laudoCopiarRiscoParaMaquinas(item, ["mA", "mB", "mO"]);
+    t("copia so para os marcados e nunca para o proprio equipamento", ()=>{
+      eq(res.riscos, 2); eq(mO.tarefas.length, 1); eq(tarefaOrig.riscos.length, 1); eq(mC.tarefas.length, 0);
+    });
+    t("tarefa de mesmo nome e reaproveitada; sem ela, a tarefa e copiada so com o risco", ()=>{
+      eq(mA.tarefas.length, 1); eq(mA.tarefas[0].riscos.length, 2);
+      eq(res.tarefasNovas, 1); eq(mB.tarefas.length, 1); eq(mB.tarefas[0].riscos.length, 1);
+      ok(mB.tarefas[0].id !== "tO", "tarefa com id repetido");
+      eq(mB.tarefas[0].tarefa, "Limpeza");
+    });
+    t("copia tem id novo, mesmas fotos e textos voltam para sugestao", ()=>{
+      const c1 = mA.tarefas[0].riscos[1], c2 = mB.tarefas[0].riscos[0];
+      ok(c1.id !== "rO" && c2.id !== "rO" && c1.id !== c2.id, "ids repetidos");
+      eq(c1.foto, FOTO); eq(c1.fotosOutras[0], FOTO);
+      eq(c1.laudoIA.riscoSt, "pend"); eq(c1.laudoIA.riscoFin, "");
+      eq(mB.tarefas[0].laudoIA.tarefaSt, "pend");
+      ok(c1 !== riscoOrig && c1.fotosOutras !== riscoOrig.fotosOutras, "copia presa ao original");
+    });
+    t("original intacto", ()=>{
+      eq(riscoOrig.laudoIA.riscoSt, "ok"); eq(riscoOrig.laudoIA.riscoFin, "Aprovado"); eq(tarefaOrig.laudoIA.tarefaSt, "ok");
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

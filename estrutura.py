@@ -6324,6 +6324,21 @@ chk("cascata: filtro de areas e opcional; sem a lista, mostra todas como antes",
 chk("so o Novo risco do laudo passa a lista de areas",
     novo.count("abrirCascata(") == orig.count("abrirCascata("))
 
+print("\n=== 225. LAUDO: COPIAR O RISCO PARA VARIOS EQUIPAMENTOS (03/12/2026) ===")
+_cm = novo[novo.index("function laudoCopiarRiscoParaMaquinas("):novo.index("function laudoCopiaMultiHtml(")]
+chk("copia passa por prepararCopiaDuplicada (ids novos, textos voltam a sugestao) e compartilha as fotos",
+    _cm.count('prepararCopiaDuplicada(clonarCompartilhandoFotos(') == 2
+    and "m.id === item.maquina.id) return;" in _cm
+    and "laudoTarefaChave(x) === chave" in _cm)
+_ex = novo[novo.index("  laudoCopiaMultiExecutar(){"):novo.index("  laudoAbrirItem(id){")]
+chk("executar confere projeto arquivado e so marca alterado quando copiou",
+    "recusarSeArquivado(item.proj.id)" in _ex and _ex.index("if(!res.riscos)") < _ex.index("marcarAlterado();"))
+chk("menu do cartao ganhou a opcao; Copiar risco ficou igual",
+    novo.count("App.laudoCopiaMultiAbrir('${rid}')") == 1
+    and novo.split("  laudoCopiarRisco(rid){")[1].split(chr(10)+"  },")[0] == orig.split("  laudoCopiarRisco(rid){")[1].split(chr(10)+"  },")[0])
+chk("outras areas so aparecem depois de abrir o botao",
+    "${c.outras ? outras.map(blocoArea).join(\"\") : \"\"}" in novo)
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 
