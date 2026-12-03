@@ -64,6 +64,16 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 03/12/2026 17:59
+
+**Laudo: resumo das áreas no cabeçalho de cada projeto.**
+
+- Na lista de áreas do Laudo, embaixo do nome de cada projeto, aparece o total
+  de áreas e quantas estão aplicadas, a revisar e sem texto.
+- A área entra na mesma classe do selo dela na lista: com algum texto a
+  revisar conta como "a revisar"; sem nada a revisar mas com texto faltando,
+  "sem texto"; com tudo aplicado, "aplicada". As contas sempre fecham com o total.
+
 ## 11/11/2026 10:19
 
 **Laudo: data e hora da última aplicação e da última importação em cada área.**

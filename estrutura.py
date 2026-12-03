@@ -6248,11 +6248,22 @@ chk("so a importacao, a lista 'Ja decidido' e as mensagens mudaram; leitura da p
 print("\n=== 218. LAUDO: ULTIMA APLICACAO E ULTIMA IMPORTACAO POR AREA (11/11/2026) ===")
 chk("laudoSet so ganhou o carimbo da aplicacao, nas tres saidas; o resto identico",
     _corpoDe(novo, "laudoSet").count(" laudoMarcarAplicacao(l, patch, agora);") == 3
-    and _corpoDe(novo, "laudoSet").replace(" laudoMarcarAplicacao(l, patch, agora);", "") == _corpoDe(orig, "laudoSet"))
+    and _corpoDe(novo, "laudoSet").replace(" laudoMarcarAplicacao(l, patch, agora);", "") == _corpoDe(orig, "laudoSet").replace(" laudoMarcarAplicacao(l, patch, agora);", ""))
 chk("importacao carimba nos dois caminhos que gravam sugestao; contagem e status da area intocados",
     _corpoDe(novo, "importarTextosLaudo").count("laudoMarcarImportacao(item, campo);") == 2
     and _corpoDe(novo, "laudoStatusTextosArea") == _corpoDe(orig, "laudoStatusTextosArea")
     and "STATE.ui" not in _corpoDe(novo, "laudoDatasArea") and "getLaudo" not in _corpoDe(novo, "laudoDatasArea"))
+
+print("\n=== 219. LAUDO: RESUMO DAS AREAS NO CABECALHO DO PROJETO (03/12/2026) ===")
+_abaN = novo[novo.index("function laudoAbaAreas(){"):novo.index("/* ---------- Aba: Exportar ---------- */")]
+_abaO = orig[orig.index("function laudoAbaAreas(){"):orig.index("/* ---------- Aba: Exportar ---------- */")]
+chk("a aba Areas so ganhou a linha do resumo, logo abaixo do cabecalho do projeto",
+    _abaN.count("${laudoResumoAreasProjetoHtml(areas)}") == 1
+    and _abaN.replace("        ${laudoResumoAreasProjetoHtml(areas)}\n", "") == _abaO)
+chk("o resumo e so leitura e usa a mesma conta da area; selo, barra e contagem intocados",
+    all(_corpoDe(novo, f).split(chr(10)+"}"+chr(10))[0] == _corpoDe(orig, f).split(chr(10)+"}"+chr(10))[0] for f in ["laudoStatusTextosArea", "laudoStatusSeloHtml", "laudoStatusBarraHtml", "laudoStatusTextoResumo", "laudoStatusSoma"])
+    and "laudoStatusTextosArea(a)" in _corpoDe(novo, "laudoResumoAreasProjeto")
+    and all(x not in _corpoDe(novo, f) for f in ["laudoClasseArea", "laudoResumoAreasProjeto", "laudoResumoAreasProjetoHtml"] for x in ["STATE", "getLaudo", "marcarAlterado", "laudoSet"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

@@ -3549,7 +3549,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "11/11/2026 10:19";
+const APP_BUILD = "03/12/2026 17:59";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -27025,6 +27025,31 @@ function laudoStatusSeloHtml(st){
   else { rot = "Aplicado"; cor = LAUDO_ST_COR.ok; fundo = LAUDO_ST_FUNDO.ok; }
   return `<span title="${escapeHtml(laudoStatusTextoResumo(st))}" style="white-space:nowrap;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;color:${cor};background:${fundo}">${rot}</span>`;
 }
+/* RESUMO DAS AREAS NO CABECALHO DE CADA PROJETO (03/12/2026). A area cai
+   numa so classe, pela MESMA regra do selo dela na lista: tem texto a revisar
+   -> "a revisar"; senao, falta texto -> "sem texto"; senao "aplicada". Assim
+   o numero do cabecalho bate com os selos que aparecem logo abaixo. So leitura. */
+function laudoClasseArea(st){
+  if(st.rev > 0) return "rev";
+  if(st.sem > 0 || !st.total) return "sem";
+  return "ok";
+}
+function laudoResumoAreasProjeto(areas){
+  const r = { total:0, ok:0, rev:0, sem:0 };
+  (areas || []).forEach(a=>{ r.total++; r[laudoClasseArea(laudoStatusTextosArea(a))]++; });
+  return r;
+}
+function laudoResumoAreasProjetoHtml(areas){
+  const r = laudoResumoAreasProjeto(areas);
+  if(!r.total) return "";
+  const pilula = (n, rot, cor, fundo)=> `<span style="white-space:nowrap;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;color:${cor};background:${fundo}">${n} ${rot}</span>`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 8px">`
+    + pilula(r.total, r.total===1 ? "área" : "áreas", "var(--ink)", "var(--bg-soft)")
+    + pilula(r.ok, r.ok===1 ? "aplicada" : "aplicadas", LAUDO_ST_COR.ok, LAUDO_ST_FUNDO.ok)
+    + pilula(r.rev, "a revisar", LAUDO_ST_COR.pend, LAUDO_ST_FUNDO.pend)
+    + pilula(r.sem, "sem texto", LAUDO_ST_COR[""], LAUDO_ST_FUNDO[""])
+    + `</div>`;
+}
 /* ---------- Aba: Áreas (escopo do laudo, em ordem alfabética) ---------- */
 function laudoAbaAreas(){
   const sel = new Set(getAreasSelecionadasExport());
@@ -27054,6 +27079,7 @@ function laudoAbaAreas(){
           </div>
           <span class="stat-pill">${nSel}/${areas.length}</span>
         </div>
+        ${laudoResumoAreasProjetoHtml(areas)}
         ${areas.length>0? `<div style="display:flex;gap:8px;margin-bottom:8px">
           <button class="btn btn-ghost btn-sm" style="flex:1" onclick="App.selecionarAreasDoProjetoExport('${p.id}')">Todas deste projeto</button>
           <button class="btn btn-ghost btn-sm" style="flex:1" onclick="App.desmarcarAreasDoProjetoExport('${p.id}')">Nenhuma</button>

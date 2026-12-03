@@ -15367,6 +15367,53 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ctx.formatarDataHoraBR = _stubFmt;
   }
 
+  /* 03/12/2026: resumo das areas no cabecalho de cada projeto do Laudo */
+  {
+    console.log("\n[t215] Laudo: resumo das areas no cabecalho do projeto");
+    const cxR = vm.createContext({ String, Object, Array, Math, JSON });
+    vm.runInContext("function escapeHtml(x){ return String(x); }", cxR);
+    vm.runInContext(constante("LAUDO_ST_ROTULO") + constante("LAUDO_ST_COR") + constante("LAUDO_ST_FUNDO") + constante("LAUDO_AREA_COR"), cxR);
+    ["laudoStatusTextosArea","laudoStatusSoma","laudoStatusTextoResumo","laudoStatusSeloHtml","laudoClasseArea","laudoResumoAreasProjeto","laudoResumoAreasProjetoHtml"].forEach(n=> vm.runInContext(funcao(n), cxR));
+    const F = n => cxR[n];
+    const aplicada = () => ({ maquinas:[ { laudoIA:{ escopoFin:"e", escopoSt:"ok" }, tarefas:[ { laudoIA:{ tarefaFin:"t", tarefaSt:"edit" }, riscos:[ { laudoIA:{ nomeFin:"n", nomeSt:"ok", riscoFin:"r", riscoSt:"ok" } } ] } ] } ] });
+    const revisar  = () => ({ maquinas:[ { laudoIA:{ escopoSug:"e", escopoSt:"pend" }, tarefas:[] } ] });
+    const semTexto = () => ({ maquinas:[ { laudoIA:{ escopoFin:"e", escopoSt:"ok" }, tarefas:[ { riscos:[] } ] } ] });
+    const vazia    = () => ({ maquinas:[] });
+    t("cada area cai numa so classe, na mesma regra do selo", ()=>{
+      eq(F("laudoClasseArea")(F("laudoStatusTextosArea")(aplicada())), "ok");
+      eq(F("laudoClasseArea")(F("laudoStatusTextosArea")(revisar())), "rev");
+      eq(F("laudoClasseArea")(F("laudoStatusTextosArea")(semTexto())), "sem");
+      eq(F("laudoClasseArea")(F("laudoStatusTextosArea")(vazia())), "sem");
+      eq(F("laudoClasseArea")({ total:10, ok:5, rev:1, sem:4 }), "rev", "revisar vence sem texto, como no selo");
+      [aplicada(), revisar(), semTexto()].forEach(a=>{
+        const st = F("laudoStatusTextosArea")(a), selo = F("laudoStatusSeloHtml")(st), c = F("laudoClasseArea")(st);
+        ok((c==="ok") === (selo.indexOf(">Aplicado<") > 0) && (c==="rev") === (selo.indexOf(" a revisar</span>") > 0), "classe e selo discordam");
+      });
+    });
+    t("as contas fecham com o total e o dado nao e alterado", ()=>{
+      const areas = [aplicada(), revisar(), revisar(), semTexto(), vazia()];
+      const antes = JSON.stringify(areas);
+      const r = F("laudoResumoAreasProjeto")(areas);
+      eq(r.total, 5); eq(r.ok, 1); eq(r.rev, 2); eq(r.sem, 2);
+      eq(r.ok + r.rev + r.sem, r.total);
+      eq(JSON.stringify(areas), antes);
+      eq(F("laudoResumoAreasProjeto")([]).total, 0);
+      eq(F("laudoResumoAreasProjeto")(null).total, 0);
+    });
+    t("o cabecalho mostra total, aplicadas, a revisar e sem texto; projeto sem areas nao mostra nada", ()=>{
+      const h = F("laudoResumoAreasProjetoHtml")([aplicada(), revisar(), revisar(), semTexto()]);
+      ["4 áreas<", "1 aplicada<", "2 a revisar<", "1 sem texto<"].forEach(x=> ok(h.indexOf(x) > 0, "faltou: " + x + " em " + h));
+      ok(h.indexOf("4 áreas") < h.indexOf("1 aplicada") && h.indexOf("1 aplicada") < h.indexOf("2 a revisar"), "ordem");
+      ok(h.indexOf("#2E7D32") > 0 && h.indexOf("#B26A00") > 0, "cores dos selos");
+      const z = F("laudoResumoAreasProjetoHtml")([revisar()]);
+      ok(z.indexOf("1 área<") > 0 && z.indexOf("0 aplicadas<") > 0 && z.indexOf("0 sem texto<") > 0, "zeros aparecem: " + z);
+      eq(F("laudoResumoAreasProjetoHtml")([]), "");
+    });
+    t("a linha fica logo abaixo do nome do projeto, antes dos botoes", ()=>{
+      ok(HTML.indexOf('<span class="stat-pill">${nSel}/${areas.length}</span>\n        </div>\n        ${laudoResumoAreasProjetoHtml(areas)}\n        ${areas.length>0? `<div style="display:flex;gap:8px;margin-bottom:8px">') > 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();
