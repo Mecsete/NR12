@@ -64,6 +64,17 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 03/12/2026 19:45
+
+**Laudo: "Novo risco" mostra só as áreas em questão.**
+
+- Ao criar um risco pela Revisão, a lista de áreas traz só as áreas do laudo
+  (as marcadas na aba Áreas) daquele projeto. Com o filtro de área ligado,
+  aparece só a área filtrada.
+- Se sobrar uma área só, ela já vem escolhida.
+- As outras telas que usam a mesma janela (mover, duplicar, adicionar risco)
+  continuam mostrando todas as áreas, como antes.
+
 ## 03/12/2026 19:21
 
 **Laudo: segunda foto do risco no cabeçalho e fotos abrindo direto em tela cheia.**

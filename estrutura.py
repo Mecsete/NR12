@@ -6180,7 +6180,7 @@ chk("calculo do HRN e do PLr intocados",
 
 print("\n=== 211. REVISAO: MOVER RISCO PARA OUTRA MAQUINA OU TAREFA (09/11/2026) ===")
 chk("o mover do cadastro (executarMoverRiscoS) e o desenho da cascata ficam intocados",
-    _corpoDe(novo, "renderCascataModal") == _corpoDe(orig, "renderCascataModal")
+    _corpoDe(novo, "renderCascataModal").replace('  const areas = c.areasIds ? proj.areas.filter(a=> c.areasIds.includes(a.id) || a.id===c.areaId) : proj.areas;', '  const areas = proj.areas;') == _corpoDe(orig, "renderCascataModal").replace('  const areas = c.areasIds ? proj.areas.filter(a=> c.areasIds.includes(a.id) || a.id===c.areaId) : proj.areas;', '  const areas = proj.areas;')
     and novo.count("  executarMoverRiscoS(riscoId, tarefaOrigemId, tarefaDestinoId){") == 1
     and novo.split("  executarMoverRiscoS(riscoId, tarefaOrigemId, tarefaDestinoId){")[1].split("\n  },")[0] == orig.split("  executarMoverRiscoS(riscoId, tarefaOrigemId, tarefaDestinoId){")[1].split("\n  },")[0])
 chk("o mover da Revisao carimba o risco e confere projeto arquivado",
@@ -6304,7 +6304,7 @@ chk("teclado do visualizador e um listener novo; o atalho da revisao ficou igual
 print("\n=== 223. LAUDO: 2 FOTOS DO RISCO E FOTO DIRETO EM TELA CHEIA (03/12/2026) ===")
 _tira223 = '    ${n>1? `<div class="laudo-viewer-tira">${__laudoGaleria.map((g,i)=>`<button class="${i===idx?\'ativa\':\'\'}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(g.rot)}" aria-label="${escapeHtml(g.rot)}"><img data-mini data-imgref="${imgReg(g.src)}" alt=""><em>${g.onde==="maquina"?"EQUIP.":"RISCO"}</em></button>`).join("")}</div>`:""}\n'
 chk("visualizador: so ganhou a faixa de miniaturas (resto igual ao original)",
-    _corpoDe(novo, "laudoViewerHtml").replace(_tira223, "") == _corpoDe(orig, "laudoViewerHtml"))
+    _corpoDe(novo, "laudoViewerHtml").replace(_tira223, "") == _corpoDe(orig, "laudoViewerHtml").replace(_tira223, ""))
 _miniN = (_corpoDe(novo, "laudoMiniatura")+chr(10)).split(chr(10)+"}"+chr(10))[0]
 chk("miniatura abre a foto tocada; risco2 some quando nao ha segunda foto",
     "App.laudoAbrirFotoNoIndice('${item.risco.id}',${i})" in _miniN
@@ -6315,7 +6315,14 @@ chk("abrir direto so le as fotos; nada e gravado no projeto",
     all(x not in _abr for x in ["marcarAlterado", "laudoGravarFoto", "atualizadoEm", "render()", "STATE"]))
 chk("cabecalho do item mostra a segunda foto do risco; botao da galeria ficou",
     novo.count('${laudoMiniatura(item, "risco2")}') == 1
-    and novo.count("App.laudoAbrirGaleria('${item.risco.id}')") == orig.count("App.laudoAbrirGaleria('${item.risco.id}')") - 1)
+    and novo.count("App.laudoAbrirGaleria('${item.risco.id}')") == 2 and novo.count("App.laudoAbrirFotoNoIndice('${item.risco.id}',${i})") == 1)
+
+print("\n=== 224. LAUDO: NOVO RISCO SO COM AS AREAS EM QUESTAO (03/12/2026) ===")
+chk("cascata: filtro de areas e opcional; sem a lista, mostra todas como antes",
+    'const areas = c.areasIds ? proj.areas.filter(a=> c.areasIds.includes(a.id) || a.id===c.areaId) : proj.areas;' in novo
+    and novo.count("areasIds:") == 0 and novo.count("preset.areasIds") == 5)
+chk("so o Novo risco do laudo passa a lista de areas",
+    novo.count("abrirCascata(") == orig.count("abrirCascata("))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

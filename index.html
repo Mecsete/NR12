@@ -3558,7 +3558,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "03/12/2026 19:21";
+const APP_BUILD = "03/12/2026 19:45";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -13635,12 +13635,15 @@ function renderVoltarOrigemBar(tipoTelaAtual){
 }
 function abrirCascata(niveis, preset, titulo, textoBotao, aoConfirmar){
   __cascata = { niveis, areaId:preset.areaId||"", maquinaId:preset.maquinaId||"", tarefaId:preset.tarefaId||"", titulo, textoBotao, aoConfirmar };
+  /* 03/12/2026: quem chama pode limitar as áreas oferecidas (ex.: Novo risco
+     do laudo só mostra as áreas do laudo). Sem a lista, mostra todas. */
+  if(Array.isArray(preset.areasIds)) __cascata.areasIds = preset.areasIds.slice();
   renderCascataModal();
 }
 function renderCascataModal(){
   const c = __cascata;
   const proj = getCurrentProjetoSimples();
-  const areas = proj.areas;
+  const areas = c.areasIds ? proj.areas.filter(a=> c.areasIds.includes(a.id) || a.id===c.areaId) : proj.areas;
   const area = areas.find(a=>a.id===c.areaId);
   const maquinas = area? area.maquinas : [];
   const maquina = maquinas.find(m=>m.id===c.maquinaId);
@@ -32963,6 +32966,11 @@ Devolver agora?`)) return;
     STATE.ui.projetoSId = ref.proj.id;
     const fA = !!STATE.ui.laudoFiltroArea, fM = !!STATE.ui.laudoFiltroMaq, fT = !!STATE.ui.laudoFiltroTar;
     const preset = { areaId: (fA||fM) ? ref.area.id : "", maquinaId: fM ? ref.maquina.id : "", tarefaId: (fM && fT) ? ref.tarefa.id : "" };
+    /* 03/12/2026: só as áreas em questão — a do filtro, ou as áreas do laudo
+       neste projeto. Sobrando uma só, ela já vem escolhida. */
+    const idsEscopo = getAreasSelecionadasExport();
+    preset.areasIds = fA ? [STATE.ui.laudoFiltroArea] : ref.proj.areas.filter(a=> idsEscopo.includes(a.id)).map(a=> a.id);
+    if(!preset.areaId && preset.areasIds.length === 1) preset.areaId = preset.areasIds[0];
     abrirCascata(["area","maquina","tarefa"], preset, "Novo risco", "Continuar", (escolha)=>{
       App.abrirModalRiscoS(null, escolha.tarefaId, ()=>{ render(); toast("Risco criado"); });
     });

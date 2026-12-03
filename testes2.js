@@ -15590,6 +15590,22 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 03/12/2026: Novo risco do laudo so com as areas em questao */
+  {
+    console.log("\n[t220] laudo: Novo risco so com as areas em questao");
+    const i = HTML.indexOf("  laudoNovoRiscoEscolher(){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+    t("usa a area do filtro ou as areas do laudo no projeto", ()=>{
+      ok(corpo.indexOf("preset.areasIds = fA ? [STATE.ui.laudoFiltroArea] : ref.proj.areas.filter(a=> idsEscopo.includes(a.id)).map(a=> a.id);") > 0);
+      ok(corpo.indexOf("if(!preset.areaId && preset.areasIds.length === 1) preset.areaId = preset.areasIds[0];") > 0);
+    });
+    t("a janela de escolha filtra as areas so quando recebe a lista", ()=>{
+      const j = HTML.indexOf("function renderCascataModal(){"), r = HTML.slice(j, HTML.indexOf("\n}", j));
+      ok(r.indexOf("const areas = c.areasIds ? proj.areas.filter(a=> c.areasIds.includes(a.id) || a.id===c.areaId) : proj.areas;") > 0);
+      const k = HTML.indexOf("function abrirCascata("), a = HTML.slice(k, HTML.indexOf("\n}", k));
+      ok(a.indexOf("if(Array.isArray(preset.areasIds))") > 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();
