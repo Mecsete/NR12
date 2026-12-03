@@ -3549,7 +3549,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "03/12/2026 19:03";
+const APP_BUILD = "03/12/2026 19:08";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -27748,6 +27748,23 @@ window.addEventListener("keydown", (e)=>{
     }
   }catch(err){}
 });
+/* Visualizador de fotos da linha (03/12/2026): no computador, as setas trocam
+   de foto e o Esc fecha. O atalho acima (setas = linha anterior/próxima) já
+   fica calado enquanto o visualizador está aberto — os dois não brigam. */
+window.addEventListener("keydown", (e)=>{
+  try{
+    const v = document.getElementById("laudoViewer"); if(!v) return;
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
+    const idx = Number(v.dataset.idx);
+    if(e.key==="ArrowLeft" || e.key==="ArrowRight"){
+      e.preventDefault();
+      const alvo = idx + (e.key==="ArrowRight" ? 1 : -1);
+      if(Number.isFinite(idx) && alvo >= 0 && alvo < __laudoGaleria.length) App.laudoVerFotoGaleria(alvo);
+    }else if(e.key==="Escape"){
+      e.preventDefault(); App.laudoFecharViewer();
+    }
+  }catch(err){}
+});
 function screenSimplesLaudoItem(){
   const item = laudoItemPorId(STATE.ui.laudoRiscoId);
   if(!item){
@@ -27836,7 +27853,7 @@ function laudoViewerHtml(idx){
   const f = __laudoGaleria[idx];
   if(!f) return "";
   const n = __laudoGaleria.length;
-  return `<div class="laudo-viewer" id="laudoViewer">
+  return `<div class="laudo-viewer" id="laudoViewer" data-idx="${idx}">
     <div class="laudo-viewer-top">
       <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(f.rot)} · ${idx+1} de ${n}</span>
       <button class="lb-close" style="position:static" onclick="App.laudoFecharViewer()">${ic('close')}</button>
@@ -27846,6 +27863,7 @@ function laudoViewerHtml(idx){
       ${n>1? `<button ${idx<=0?'disabled':''} onclick="App.laudoVerFotoGaleria(${idx-1})" aria-label="Anterior">${ic('back')}</button>`:""}
       <button class="lv-girar" onclick="App.laudoRotacionarFoto(${idx},-90)" title="Girar 90° à esquerda (salva sozinho)" aria-label="Girar à esquerda">${LAUDO_ICONE_GIRAR_ESQ}</button>
       <button class="lv-girar" onclick="App.laudoRotacionarFoto(${idx},90)" title="Girar 90° à direita (salva sozinho)" aria-label="Girar à direita">${LAUDO_ICONE_GIRAR_DIR}</button>
+      <button class="lv-girar" onclick="App.laudoBaixarFoto(${idx})" title="Baixar a foto" aria-label="Baixar a foto">${ic('download')}</button>
       ${n>1? `<button ${idx>=n-1?'disabled':''} onclick="App.laudoVerFotoGaleria(${idx+1})" aria-label="Próxima">${ic('arrowR')}</button>`:""}
     </div>
   </div>`;
@@ -33947,6 +33965,23 @@ Devolver agora?`)) return;
     hidratarImagens();
   },
   laudoFecharViewer(){ const el = document.getElementById("laudoViewer"); if(el) el.remove(); },
+  /* Baixar a foto aberta no visualizador (03/12/2026). Lê a foto num objeto à
+     parte (o projeto não é tocado) e entrega pelo mesmo caminho das
+     exportações: no computador baixa direto; no celular abre o Compartilhar. */
+  async laudoBaixarFoto(idx){
+    const f = __laudoGaleria[idx];
+    if(!f){ toast("Não foi possível baixar esta foto", false); return; }
+    let src = f.src;
+    try{ if(ehFotoRefPersist(src)){ const tmp = { f: src }; await garantirFotosDe(tmp); src = tmp.f; } }catch(e){}
+    if(!ehFotoDataUrlPersist(src)){ toast("Esta foto ainda não está neste aparelho — sincronize e tente de novo", false); return; }
+    try{
+      const blob = await (await fetch(src)).blob();
+      const item = laudoItemPorId(__laudoGaleriaItemId);
+      const partes = [item ? numeroDoRisco(item) : "", item ? nomeMaquinaS(item.maquina) : "", f.rot].filter(Boolean).map(x=> nomeArquivoSeguro(String(x).replace(/·/g, "-")));
+      const ext = /^data:image\/png/.test(src) ? "png" : "jpg";
+      await compartilharOuBaixarBlob(blob, (partes.join(" - ") || "foto") + "." + ext, blob.type || "image/jpeg", "Foto baixada");
+    }catch(e){ toast("Não foi possível baixar esta foto", false); }
+  },
   /* ---- Copiar descrição de outro item ---- */
   laudoSetMedida(rid, tipo){
     const item = laudoItemPorId(rid); if(!item) return;

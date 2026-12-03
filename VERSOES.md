@@ -64,6 +64,17 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 03/12/2026 19:08
+
+**Laudo: baixar a foto e trocar de foto pelo teclado no visualizador.**
+
+- No visualizador de fotos da linha (o que tem os botões de girar), há um
+  botão para baixar a foto aberta. No computador ela é baixada direto; no
+  celular abre o Compartilhar. O nome do arquivo leva o número do risco, o
+  equipamento e qual foto é.
+- No computador, as setas ← e → trocam de foto e o Esc fecha o visualizador.
+  Com o visualizador fechado, as setas continuam trocando de linha, como antes.
+
 ## 03/12/2026 19:03
 
 **Laudo: o seletor de tarefas da Revisão não repete o mesmo nome.**

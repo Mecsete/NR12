@@ -15526,6 +15526,32 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 03/12/2026: visualizador de fotos com download e setas do teclado */
+  {
+    console.log("\n[t218] visualizador de fotos: baixar e setas do teclado");
+    t("o visualizador guarda a posicao da foto e tem o botao de baixar", ()=>{
+      ok(HTML.indexOf('<div class="laudo-viewer" id="laudoViewer" data-idx="${idx}">') > 0);
+      ok(HTML.indexOf('onclick="App.laudoBaixarFoto(${idx})" title="Baixar a foto"') > 0);
+    });
+    t("setas trocam de foto dentro dos limites e Esc fecha", ()=>{
+      const i = HTML.indexOf('const v = document.getElementById("laudoViewer"); if(!v) return;');
+      const corpo = HTML.slice(i, HTML.indexOf("\n});", i));
+      ok(corpo.indexOf('const alvo = idx + (e.key==="ArrowRight" ? 1 : -1);') > 0);
+      ok(corpo.indexOf("alvo >= 0 && alvo < __laudoGaleria.length") > 0);
+      ok(corpo.indexOf('e.key==="Escape"') > 0 && corpo.indexOf("App.laudoFecharViewer()") > 0);
+      ok(corpo.indexOf("if(e.ctrlKey || e.metaKey || e.altKey) return;") > 0);
+    });
+    t("o atalho da revisao (setas = linha) continua calado com o visualizador aberto", ()=>{
+      ok(HTML.indexOf('if(document.getElementById("overlayInner") || document.getElementById("laudoViewer")) return;') > 0);
+    });
+    t("baixar le a foto a parte e entrega pelo caminho das exportacoes", ()=>{
+      const i = HTML.indexOf("  async laudoBaixarFoto(idx){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+      ok(corpo.indexOf("const tmp = { f: src }; await garantirFotosDe(tmp);") > 0);
+      ok(corpo.indexOf("compartilharOuBaixarBlob(") > 0);
+      ok(corpo.indexOf("marcarAlterado") < 0 && corpo.indexOf("STATE") < 0, "baixar nao grava nada");
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

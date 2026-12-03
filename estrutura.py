@@ -6285,11 +6285,21 @@ chk("cadastro do risco so ganhou o botao; menu do cartao e Revisao so ganharam a
 print("\n=== 221. LAUDO: SELETOR DE TAREFAS AGRUPADO PELO NOME (03/12/2026) ===")
 chk("filtro aceita a chave do nome e o id antigo; area e equipamento intocados",
     "if(ft) l = l.filter(it=> it.tarefa.id === ft || laudoTarefaChave(it.tarefa) === ft);" in _corpoDe(novo, "laudoItensFiltradosPorEscolha")
-    and _corpoDe(novo, "laudoItensFiltradosPorEscolha").replace(" || laudoTarefaChave(it.tarefa) === ft", "") == _corpoDe(orig, "laudoItensFiltradosPorEscolha")
+    and _corpoDe(novo, "laudoItensFiltradosPorEscolha").replace(" || laudoTarefaChave(it.tarefa) === ft", "") == _corpoDe(orig, "laudoItensFiltradosPorEscolha").replace(" || laudoTarefaChave(it.tarefa) === ft", "")
     and (_corpoDe(novo, "laudoOpcoesEquipamento")+chr(10)).split(chr(10)+"}"+chr(10))[0] == (_corpoDe(orig, "laudoOpcoesEquipamento")+chr(10)).split(chr(10)+"}"+chr(10))[0]
     and _corpoDe(novo, "laudoOpcoesArea") == _corpoDe(orig, "laudoOpcoesArea"))
 chk("opcoes de tarefa so leem (nada gravado)",
     all(x not in _corpoDe(novo, "laudoOpcoesTarefa") + _corpoDe(novo, "laudoTarefaChave") for x in ["STATE.ui.laudoFiltroTar =", "marcarAlterado", "laudoSet", "atualizadoEm"]))
+
+print("\n=== 222. LAUDO: VISUALIZADOR COM DOWNLOAD E SETAS DO TECLADO (03/12/2026) ===")
+_baix = novo[novo.index("  async laudoBaixarFoto(idx){"):novo.index("  /* ---- Copiar descrição de outro item ---- */")]
+chk("baixar so le a foto num objeto a parte; nada e gravado no projeto",
+    "const tmp = { f: src }; await garantirFotosDe(tmp);" in _baix
+    and all(x not in _baix for x in ["marcarAlterado", "laudoGravarFoto", "atualizadoEm", "liberarFotosDe", "STATE"]))
+chk("teclado do visualizador e um listener novo; o atalho da revisao ficou igual",
+    novo.count('const v = document.getElementById("laudoViewer"); if(!v) return;') == 1
+    and novo.count('if(document.getElementById("overlayInner") || document.getElementById("laudoViewer")) return;') == 1
+    and _corpoDe(novo, "laudoViewerHtml").replace(' data-idx="${idx}"', "").replace("      <button class=\"lv-girar\" onclick=\"App.laudoBaixarFoto(${idx})\" title=\"Baixar a foto\" aria-label=\"Baixar a foto\">${ic('download')}</button>\n", "") == _corpoDe(orig, "laudoViewerHtml"))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
