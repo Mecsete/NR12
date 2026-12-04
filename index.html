@@ -429,6 +429,20 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 /* ===== Central do Laudo ===== */
 .laudo-subnav{overflow-x:auto;}
 .laudo-subnav button{white-space:nowrap;}
+.ia-subnav{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px;overflow-x:auto;}
+.ia-subnav button{flex:1;background:none;border:none;padding:9px 12px;border-radius:9px;font-weight:700;font-size:12.5px;color:var(--ink-dim);white-space:nowrap;}
+.ia-subnav button.active{background:var(--accent-soft);color:var(--accent-ink);}
+.ia-tit{font-weight:800;font-size:14.5px;margin-bottom:3px;}
+.ia-sub{font-size:12.5px;color:var(--ink-dim);margin-bottom:12px;}
+.ia-acoes{display:flex;flex-wrap:wrap;gap:8px;}
+.ia-acoes .btn{flex:1 1 220px;}
+.ia-linha-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-top:10px;}
+.ia-linha-sw b{font-size:12.5px;}
+.ia-linha-sw .switch{order:2;flex-shrink:0;}
+.ia-como{background:none;border:none;padding:0;margin-top:12px;color:var(--accent-ink);font-weight:700;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;}
+.ia-como svg{width:15px;height:15px;}
+.ia-explica{font-size:12.5px;color:var(--ink-dim);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:8px;}
+.ia-explica p+p{margin-top:6px;}
 .laudo-acoes{display:flex;gap:8px;flex-wrap:wrap;}
 .laudo-acoes .btn{flex:1;min-width:150px;}
 .laudo-lista{display:block;}
@@ -3568,7 +3582,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "03/12/2026 19:59";
+const APP_BUILD = "03/12/2026 21:16";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -28645,6 +28659,12 @@ function screenSimplesConfigEmpresa(){
   </div>
   `;
 }
+/* Sub-abas da tela de IA (03/12/2026). Estado só da tela: não vai para o
+   STATE nem sincroniza — abrir o app de novo volta em "Textos do laudo". */
+const IA_SUBABAS = [ {k:"textos", rot:"Textos do laudo"}, {k:"plaqueta", rot:"Plaqueta"}, {k:"instrucoes", rot:"Instruções"}, {k:"avancado", rot:"Avançado"} ];
+let __iaSubAba = "textos";
+let __iaComoAberto = { textos:false, plaqueta:false };
+function iaSubAbaAtual(){ return IA_SUBABAS.some(a=> a.k === __iaSubAba) ? __iaSubAba : "textos"; }
 function screenSimplesConfigIA(){
   const cfg = getIAConfig();
   const temChave = !!getIAApiKey();
@@ -28657,47 +28677,66 @@ function screenSimplesConfigIA(){
      de um toque, porque ainda não se sabe se o método por planilha vai
      substituir o antigo de vez ou não. */
   const classico = !cfg.classicoHibernado;
+  /* SUB-ABAS DA TELA DE IA (03/12/2026 — modelo 2, escolhido pelo Luiz). A
+     tela empilhava tudo numa página só e era difícil se situar. Agora cada
+     assunto fica numa sub-aba: Textos do laudo (o caminho do dia a dia),
+     Plaqueta, Instruções e Avançado (as funções clássicas, hibernadas). Nada
+     foi tirado — os mesmos botões, interruptores e textos, só reorganizados;
+     as explicações longas ficam atrás de "Como funciona". */
+  const aba = iaSubAbaAtual();
+  const nav = IA_SUBABAS.map(a=>`<button class="${aba===a.k?'active':''}" onclick="App.iaSetSubAba('${a.k}')">${escapeHtml(a.rot)}</button>`).join("");
+  const como = (k)=> `<button class="ia-como" onclick="App.iaToggleComoFunciona('${k}')">${ic('info')} ${__iaComoAberto[k] ? 'Fechar explicação' : 'Como funciona'}</button>`;
+  const statusImp = (s)=> s ? `<div class="field-hint" style="margin-top:10px;color:${s.erro?'var(--danger, #c0392b)':'var(--ok, #2e7d32)'}">${escapeHtml(s.mensagem)}</div>` : "";
   return `
+  <div class="ia-subnav">${nav}</div>
+  ${aba==="textos" ? `
   <div class="card card-pad">
-    <div style="font-weight:800;font-size:14.5px;margin-bottom:4px">Inteligência Artificial (opcional)</div>
-    <div style="font-size:11.5px;color:var(--ink-dim);margin-bottom:8px">${getOneDriveConta()
-      ? "Tudo desta tela — instruções, base de normas e, se você reativar, chave e provedor — é sincronizado pelo OneDrive com seus outros aparelhos."
-      : "Conecte o OneDrive para que estas configurações sejam compartilhadas com seus outros aparelhos automaticamente."}</div>
-    <p style="font-size:13px;color:var(--ink-dim)">O caminho de hoje: exporte a planilha com o que foi levantado em campo, responda em qualquer IA (ou à mão) e carregue de volta aqui — sem esbarrar em limite de requisições, porque a escrita não passa mais pela conexão direta deste app. As funções de conexão direta continuam no app, hibernadas logo abaixo, para o caso de precisarmos voltar a usá-las.</p>
-  </div>
-  <div class="section-title">Planilha para responder fora do app</div>
-  <div class="card card-pad">
-    <p style="font-size:12.5px;color:var(--ink-dim);margin-bottom:8px">Sai uma planilha com o que foi levantado em campo — uma aba por área, uma linha por risco, e os IDs que fazem os textos voltarem para o lugar certo. As colunas <b>laranja</b> são as que a IA preenche; as demais são leitura. Responda em qualquer IA (ou à mão) e carregue de volta aqui. Vale a mesma regra de sempre: <b>entra como sugestão aguardando sua decisão</b>, nenhum dado de campo é alterado${cfg.iaReavaliarAplicados ? ", e o interruptor abaixo está pedindo resposta nova mesmo onde já há decisão" : ", e campo já resolvido não é tocado"}.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch">
-      <button class="btn btn-secondary" style="flex:1 1 230px" onclick="App.exportarBaseIA()">${ic('download')} Exportar base para a IA (.xlsx)</button>
-      <div style="flex:1 1 230px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line, #DDE0EA);border-radius:12px;padding:8px 12px">
-        <span style="font-size:12.5px;font-weight:700">Permitir que a IA reavalie itens já aplicados</span>
-        <label class="switch" style="flex-shrink:0"><input type="checkbox" ${cfg.iaReavaliarAplicados?'checked':''} onchange="App.toggleIAReavaliarAplicados()"><span class="switch-track"></span></label>
-      </div>
+    <div class="ia-tit">Textos do laudo pela planilha</div>
+    <p class="ia-sub">Exporte o que foi levantado em campo, responda em qualquer IA (ou à mão) e importe de volta. Tudo entra como <b>sugestão aguardando sua decisão</b> na aba Revisão.</p>
+    <div class="ia-acoes">
+      <button class="btn btn-primary" onclick="App.exportarBaseIA()">${ic('download')} Exportar base para a IA (.xlsx)</button>
+      <button class="btn btn-secondary" onclick="App.copiarPromptPlanilhaIA()">${ic('copy')} Copiar as instruções</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('filePlanilhaIA').click()">${ic('upload')} Importar planilha respondida (.xlsx)</button>
     </div>
-    <div class="field-hint" style="margin-top:8px">Campo <b>a revisar</b> (sugestão ainda sem decisão) sempre recebe a resposta nova. Desligado, a planilha e o .json nunca tocam em campo que você já aplicou, editou ou recusou. Ligado, a resposta nova entra como <b>sugestão aguardando decisão</b> ao lado do que já está no laudo — nada muda no laudo até você aplicar a sugestão nova na aba Revisão. Item que você <b>recusou</b> nunca é reavaliado, ligado ou não.${cfg.iaReavaliarAplicados ? ` <b>Ligado agora:</b> as instruções da planilha já avisam a IA para responder mesmo onde a coluna "Já decidido no app" mostrar decisão.` : ""}</div>
-    <button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="App.copiarPromptPlanilhaIA()">${ic('copy')} Copiar as instruções para colar no chat</button>
-    <button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="document.getElementById('filePlanilhaIA').click()">${ic('upload')} Importar planilha respondida (.xlsx)</button>
-    ${__ultimoImportePlanilhaIA ? `<div class="field-hint" style="margin-top:8px;color:${__ultimoImportePlanilhaIA.erro?'var(--danger, #c0392b)':'var(--ok, #2e7d32)'}">${escapeHtml(__ultimoImportePlanilhaIA.mensagem)}</div>` : ""}
-    <div class="field-hint" style="margin-top:8px">As instruções de preenchimento já vão <b>dentro do arquivo</b>, na primeira aba (<i>COMO PREENCHER</i>) — normalmente basta anexar a planilha. O botão acima copia o mesmo texto, para quando a IA não abrir a primeira aba sozinha.</div>
-    <div class="field-hint" style="margin-top:8px">Peça para a IA responder <b>por família de equipamento</b>, um bloco de cada vez. Ela pode devolver a planilha várias vezes, parcial: o que já entrou nunca é reimportado. O aviso acima diz quantas linhas voltaram <b>sem resposta</b> — é assim que se percebe que a IA parou no meio.</div>
-  </div>
-  <div class="section-title">Instruções da planilha respondida fora do app</div>
+    <div class="ia-linha-sw">
+      <label class="switch"><input type="checkbox" ${cfg.iaReavaliarAplicados?'checked':''} onchange="App.toggleIAReavaliarAplicados()"><span class="switch-track"></span></label>
+      <div style="min-width:0"><b>Permitir que a IA reavalie itens já aplicados</b>
+        <div class="field-hint" style="margin-top:2px">${cfg.iaReavaliarAplicados ? "Ligado: a resposta nova entra como sugestão ao lado do que já está no laudo — as instruções da planilha já avisam a IA." : "Desligado: campo que você já aplicou, editou ou recusou não é tocado."}</div></div>
+    </div>
+    ${statusImp(__ultimoImportePlanilhaIA)}
+    ${como('textos')}
+    ${__iaComoAberto.textos ? `<div class="ia-explica">
+      <p>Sai uma planilha com o que foi levantado em campo — uma aba por área, uma linha por risco, e os IDs que fazem os textos voltarem para o lugar certo. As colunas <b>laranja</b> são as que a IA preenche; as demais são leitura. Vale a mesma regra de sempre: <b>entra como sugestão aguardando sua decisão</b>, nenhum dado de campo é alterado${cfg.iaReavaliarAplicados ? ", e o interruptor está pedindo resposta nova mesmo onde já há decisão" : ", e campo já resolvido não é tocado"}.</p>
+      <p>Campo <b>a revisar</b> (sugestão ainda sem decisão) sempre recebe a resposta nova. Desligado, a planilha e o .json nunca tocam em campo que você já aplicou, editou ou recusou. Ligado, a resposta nova entra como <b>sugestão aguardando decisão</b> ao lado do que já está no laudo — nada muda no laudo até você aplicar a sugestão nova na aba Revisão. Item que você <b>recusou</b> nunca é reavaliado, ligado ou não.${cfg.iaReavaliarAplicados ? ` <b>Ligado agora:</b> as instruções da planilha já avisam a IA para responder mesmo onde a coluna "Já decidido no app" mostrar decisão.` : ""}</p>
+      <p>As instruções de preenchimento já vão <b>dentro do arquivo</b>, na primeira aba (<i>COMO PREENCHER</i>) — normalmente basta anexar a planilha. O botão "Copiar as instruções" copia o mesmo texto, para quando a IA não abrir a primeira aba sozinha. Para ver ou mudar esse texto, use a sub-aba Instruções.</p>
+      <p>Peça para a IA responder <b>por família de equipamento</b>, um bloco de cada vez. Ela pode devolver a planilha várias vezes, parcial: o que já entrou nunca é reimportado. O aviso da importação diz quantas linhas voltaram <b>sem resposta</b> — é assim que se percebe que a IA parou no meio.</p>
+    </div>` : ""}
+  </div>` : ""}
+  ${aba==="plaqueta" ? `
   <div class="card card-pad">
-    <p style="font-size:12.5px;color:var(--ink-dim);margin-bottom:8px">É este o texto que sai na primeira aba da planilha exportada (<i>COMO PREENCHER</i>) e no botão de copiar. Ele fala das colunas pelo nome — ao mudar alguma coisa aqui, confira se os nomes citados continuam existindo na planilha. Deixar em branco volta ao texto padrão. A linha que começa com <b>PROJETO:</b> é preenchida pelo app na exportação, com a empresa e a cidade do projeto.</p>
-    <div class="field" style="margin-bottom:8px"><textarea style="min-height:260px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px" oninput="App.onIAPromptPlanilhaInput(this.value)">${escapeHtml(basePlanilhaPromptAtual())}</textarea></div>
+    <div class="ia-tit">Dados de plaqueta</div>
+    <p class="ia-sub">Leia as fotos das plaquetas numa IA com visão e importe o resultado (.json). <b>Só preenche o que estiver vazio</b> no cadastro do equipamento.</p>
+    <div class="ia-acoes">
+      <button class="btn btn-secondary" onclick="App.exportarFotosPlaquetas()">${ic('download')} Exportar fotos de plaqueta (.zip)</button>
+      <button class="btn btn-secondary" onclick="App.copiarPromptFotosPlaqueta()">${ic('copy')} Copiar instruções para colar no chat</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('fileDadosPlaqueta').click()">${ic('upload')} Importar dados de plaqueta (.json)</button>
+    </div>
+    ${statusImp(__ultimoImportePlaqueta)}
+    ${como('plaqueta')}
+    ${__iaComoAberto.plaqueta ? `<div class="ia-explica">
+      <p>Modelo, marca, nº de série, ano de fabricação, capacidade, tensão e tipo de equipamento normalmente são preenchidos olhando a foto da plaqueta no escritório, não em campo. Exporte as fotos das plaquetas das áreas marcadas na aba Áreas, leia em qualquer IA com visão e importe a resposta de volta aqui (arquivo .json). <b>Só preenche o que estiver vazio</b> no cadastro do equipamento — campo que já tem valor nunca é sobrescrito.</p>
+    </div>` : ""}
+  </div>` : ""}
+  ${aba==="instrucoes" ? `
+  <div class="card card-pad">
+    <div class="ia-tit">Instruções da planilha</div>
+    <p class="ia-sub" style="margin-bottom:8px">É este o texto que sai na primeira aba da planilha exportada (<i>COMO PREENCHER</i>) e no botão de copiar. Ele fala das colunas pelo nome — ao mudar alguma coisa aqui, confira se os nomes citados continuam existindo na planilha. Deixar em branco volta ao texto padrão. A linha que começa com <b>PROJETO:</b> é preenchida pelo app na exportação, com a empresa e a cidade do projeto.</p>
+    <div class="field" style="margin-bottom:8px"><textarea style="min-height:320px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px" oninput="App.onIAPromptPlanilhaInput(this.value)">${escapeHtml(basePlanilhaPromptAtual())}</textarea></div>
     <button class="btn btn-secondary btn-block" onclick="App.restaurarPromptPlanilha()">${ic('check')} Restaurar o texto padrão</button>
     ${String(cfg.promptPlanilha||"").trim() ? `<div class="field-hint" style="margin-top:8px">Você está usando um texto próprio. Ele sincroniza para os seus outros aparelhos junto com o resto da configuração da IA.</div>` : `<div class="field-hint" style="margin-top:8px">Texto padrão do app — atualizado junto com as colunas da planilha a cada versão.</div>`}
-  </div>
-  <div class="section-title">Dados de plaqueta lidos fora do app</div>
-  <div class="card card-pad">
-    <p style="font-size:12.5px;color:var(--ink-dim);margin-bottom:8px">Modelo, marca, nº de série, ano de fabricação, capacidade, tensão e tipo de equipamento normalmente são preenchidos olhando a foto da plaqueta no escritório, não em campo. Exporte as fotos das plaquetas das áreas marcadas acima, leia em qualquer IA com visão e importe a resposta de volta aqui (arquivo .json). <b>Só preenche o que estiver vazio</b> no cadastro do equipamento — campo que já tem valor nunca é sobrescrito.</p>
-    <button class="btn btn-secondary btn-block" onclick="App.exportarFotosPlaquetas()">${ic('download')} Exportar fotos de plaqueta (.zip)</button>
-    <button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="App.copiarPromptFotosPlaqueta()">${ic('copy')} Copiar instruções para colar no chat</button>
-    <button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="document.getElementById('fileDadosPlaqueta').click()">${ic('upload')} Importar dados de plaqueta (.json)</button>
-    ${__ultimoImportePlaqueta ? `<div class="field-hint" style="margin-top:8px;color:${__ultimoImportePlaqueta.erro?'var(--danger, #c0392b)':'var(--ok, #2e7d32)'}">${escapeHtml(__ultimoImportePlaqueta.mensagem)}</div>` : ""}
-  </div>
-  <div class="card card-pad" style="margin-top:14px">
+  </div>` : ""}
+  ${aba==="avancado" ? `
+  <div class="card card-pad" style="margin-top:0">
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
       <div style="min-width:0">
         <div style="font-weight:800;font-size:13.5px;margin-bottom:3px">Funções clássicas da IA (conexão direta com um provedor)</div>
@@ -28819,6 +28858,10 @@ function screenSimplesConfigIA(){
   </div>`).join("")}
   ${conferirNormasHtml()}
   ` : ""}
+  ` : ""}
+  <div class="field-hint" style="margin:14px 2px 0">${getOneDriveConta()
+      ? "Tudo desta tela — instruções, base de normas e, se você reativar, chave e provedor — é sincronizado pelo OneDrive com seus outros aparelhos."
+      : "Conecte o OneDrive para que estas configurações sejam compartilhadas com seus outros aparelhos automaticamente."}</div>
   `;
 }
 /* CONFERIR O QUE A IA RECEBE DAS NORMAS
@@ -31413,6 +31456,8 @@ Devolver agora?`)) return;
     toast(sobrouAlguma ? `Chave de ${IA_PROVEDORES[provedor].nome} removida.` : "Chave removida — IA desativada");
   },
   toggleIAClassicoHibernado(){ const c=getIAConfig(); c.classicoHibernado=!c.classicoHibernado; marcarIAAlterada(); render(); },
+  iaSetSubAba(k){ __iaSubAba = k; render(); },
+  iaToggleComoFunciona(k){ __iaComoAberto[k] = !__iaComoAberto[k]; render(); },
   toggleIAReavaliarAplicados(){ const c=getIAConfig(); c.iaReavaliarAplicados=!c.iaReavaliarAplicados; marcarIAAlterada(); render(); },
   toggleIAAlternarProvedor(){ const c=getIAConfig(); c.alternarProvedorAutomatico=!c.alternarProvedorAutomatico; marcarIAAlterada(); render(); },
   toggleIAAlternarPagos(){ const c=getIAConfig(); c.alternarIncluirPagos=!c.alternarIncluirPagos; marcarIAAlterada(); render(); },

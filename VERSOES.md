@@ -64,6 +64,19 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 03/12/2026 21:16
+
+**Laudo → IA reorganizada em sub-abas (modelo 2).**
+
+- A aba IA do Laudo ganhou quatro sub-abas: **Textos do laudo** (exportar a
+  planilha, copiar as instruções, importar a resposta e o interruptor de
+  reavaliar), **Plaqueta**, **Instruções** (o texto que vai para a IA) e
+  **Avançado** (as funções clássicas de conexão direta, ainda hibernadas).
+- Só um assunto aparece por vez. As explicações longas ficaram atrás de
+  "Como funciona", que abre quando você quiser ler.
+- Nenhuma função foi tirada: os mesmos botões e interruptores, só em lugares
+  novos. A mesma tela também aparece em Configurações → IA.
+
 ## 03/12/2026 19:59
 
 **Laudo: copiar um risco para vários equipamentos de uma vez.**

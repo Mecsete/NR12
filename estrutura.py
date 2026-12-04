@@ -4795,8 +4795,8 @@ _antes, _depois = _tela[:_ifClassico], _tela[_ifClassico:]
 # IA-de-texto) ficam sempre visiveis, hibernado ou nao.
 chk("planilha, instrucoes da planilha e plaqueta ficam FORA do condicional",
     all(m in _antes for m in
-        ["Planilha para responder fora do app", "Instruções da planilha respondida fora do app",
-         "Dados de plaqueta lidos fora do app", "Funções clássicas da IA"]))
+        ["Textos do laudo pela planilha", "Instruções da planilha",
+         "Dados de plaqueta", "Funções clássicas da IA"]))  # 03/12/2026: titulos novos das sub-abas
 # As seis secoes classicas continuam no CODIGO (nada apagado) mas so dentro
 # do condicional — e nao vazam para fora dele.
 _secoes_classicas = ['<div class="section-title">Conexão</div>', "Testar conexão",
@@ -6338,6 +6338,28 @@ chk("menu do cartao ganhou a opcao; Copiar risco ficou igual",
     and novo.split("  laudoCopiarRisco(rid){")[1].split(chr(10)+"  },")[0] == orig.split("  laudoCopiarRisco(rid){")[1].split(chr(10)+"  },")[0])
 chk("outras areas so aparecem depois de abrir o botao",
     "${c.outras ? outras.map(blocoArea).join(\"\") : \"\"}" in novo)
+
+print("\n=== 226. LAUDO: TELA DE IA EM SUB-ABAS (03/12/2026) ===")
+_t226 = _corpoDe(novo, "screenSimplesConfigIA")
+_t226o = _corpoDe(orig, "screenSimplesConfigIA")
+chk("quatro sub-abas, estado so da tela (nao vai para o STATE)",
+    'const IA_SUBABAS = [ {k:"textos", rot:"Textos do laudo"}, {k:"plaqueta", rot:"Plaqueta"}, {k:"instrucoes", rot:"Instruções"}, {k:"avancado", rot:"Avançado"} ];' in novo
+    and "iaSetSubAba(k){ __iaSubAba = k; render(); }," in novo
+    and "STATE" not in _t226)
+chk("todos os botoes e interruptores da tela antiga continuam na tela nova",
+    all(_t226o.count(x) == _t226.count(x) for x in [
+        'onclick="App.exportarBaseIA()"', 'onchange="App.toggleIAReavaliarAplicados()"', 'onclick="App.copiarPromptPlanilhaIA()"',
+        "document.getElementById('filePlanilhaIA').click()", 'oninput="App.onIAPromptPlanilhaInput(this.value)"', 'onclick="App.restaurarPromptPlanilha()"',
+        'onclick="App.exportarFotosPlaquetas()"', 'onclick="App.copiarPromptFotosPlaqueta()"', "document.getElementById('fileDadosPlaqueta').click()",
+        'onchange="App.toggleIAClassicoHibernado()"', "App.testarIA()", "App.removerChaveIA()", "App.restaurarPromptsIAPadrao()",
+        "document.getElementById('fileTextosLaudo').click()", "App.toggleIAReferencias()", "App.toggleIAAlternarProvedor()",
+        "App.toggleIAAlternarPagos()", "document.getElementById('fileNormaPDF').click()", "App.abrirRecuperarNormas()",
+        "App.toggleConferirNormas()", "App.toggleNormaIA(", "App.removerNormaIA(", "conferirNormasHtml()",
+        "__ultimoImporteTextos", "__ultimoTesteIA"])
+    and "statusImp(__ultimoImportePlanilhaIA)" in _t226 and "statusImp(__ultimoImportePlaqueta)" in _t226)
+chk("bloco classico ficou inteiro (igual ao original) dentro da sub-aba Avancado",
+    _t226[_t226.index("${classico ? `"):_t226.index("${conferirNormasHtml()}")] == _t226o[_t226o.index("${classico ? `"):_t226o.index("${conferirNormasHtml()}")]
+    and _t226.index('${aba==="avancado" ? `') < _t226.index("${classico ? `"))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

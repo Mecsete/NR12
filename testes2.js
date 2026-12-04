@@ -12464,8 +12464,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const ifClassico = tela.indexOf("${classico ? `");
       ok(ifClassico > 0, "nao achei o ponto onde o classico comeca a ser condicionado");
       const antes = tela.slice(0, ifClassico);
-      ["Planilha para responder fora do app", "Instruções da planilha respondida fora do app",
-       "Dados de plaqueta lidos fora do app", "Funções clássicas da IA"].forEach(marca=>
+      ["Textos do laudo pela planilha", "Instruções da planilha",
+       "Dados de plaqueta", "Funções clássicas da IA"].forEach(marca=>  /* 03/12/2026: titulos das sub-abas */
         ok(antes.indexOf(marca) > 0, "deveria estar fora do bloco classico: " + marca));
     });
     /* As seis secoes classicas (Conexao/chave, Testar conexao, Alternar
@@ -12537,18 +12537,21 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function fmtTamanhoTexto(){ return ""; }
         function conferirNormasHtml(){ return ""; }
       `, cx);
+      vm.runInContext(constante("IA_SUBABAS"), cx);
+      vm.runInContext("let __iaSubAba = 'textos'; let __iaComoAberto = { textos:false, plaqueta:false };", cx);
+      vm.runInContext(funcao("iaSubAbaAtual"), cx);
       vm.runInContext(funcao("screenSimplesConfigIA"), cx);
-
-      vm.runInContext("__cfgHibernado = true;", cx);
-      const hibernado = vm.runInContext("screenSimplesConfigIA()", cx);
-      vm.runInContext("__cfgHibernado = false;", cx);
-      const reativado = vm.runInContext("screenSimplesConfigIA()", cx);
+      /* 03/12/2026: a tela virou sub-abas — cada parte e conferida na sua.
+         O classico (hibernado ou nao) mora na sub-aba Avancado. */
+      const tela = (aba, hib)=> vm.runInContext("__cfgHibernado = " + hib + "; __iaSubAba = '" + aba + "'; screenSimplesConfigIA()", cx);
+      const hibernado = tela("avancado", true), reativado = tela("avancado", false);
 
       // sempre visivel, nos dois estados
-      ["Planilha para responder fora do app", "Dados de plaqueta lidos fora do app"].forEach(m=>{
-        ok(hibernado.indexOf(m) > 0, "sumiu mesmo hibernado: " + m);
-        ok(reativado.indexOf(m) > 0, "sumiu mesmo reativado: " + m);
+      [["textos","Textos do laudo pela planilha"], ["plaqueta","Dados de plaqueta"], ["instrucoes","Instruções da planilha"]].forEach(([aba, m])=>{
+        ok(tela(aba, true).indexOf(m) > 0, "sumiu mesmo hibernado: " + m);
+        ok(tela(aba, false).indexOf(m) > 0, "sumiu mesmo reativado: " + m);
       });
+      ok(tela("textos", false).indexOf("Testar conexão") < 0, "o classico nao aparece fora da sub-aba Avancado");
       // classico: some quando hibernado, volta quando reativado
       ["Testar conexão", "Alternar sozinho quando o limite for atingido",
        "Textos gerados fora do app", "Aprender com os laudos já aprovados",
@@ -15642,6 +15645,25 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
     t("original intacto", ()=>{
       eq(riscoOrig.laudoIA.riscoSt, "ok"); eq(riscoOrig.laudoIA.riscoFin, "Aprovado"); eq(tarefaOrig.laudoIA.tarefaSt, "ok");
+    });
+  }
+
+  /* 03/12/2026: tela de IA em sub-abas */
+  {
+    console.log("\n[t222] laudo: tela de IA em sub-abas");
+    const tela = funcao("screenSimplesConfigIA");
+    t("quatro sub-abas, com Textos do laudo como padrao", ()=>{
+      ok(HTML.indexOf('let __iaSubAba = "textos";') > 0);
+      ok(funcao("iaSubAbaAtual").indexOf(': "textos"') > 0, "valor estranho deveria cair em Textos do laudo");
+      ["textos","plaqueta","instrucoes","avancado"].forEach(k=> ok(tela.indexOf('${aba==="' + k + '" ? `') > 0, "falta a sub-aba " + k));
+    });
+    t("explicacoes longas atras de Como funciona", ()=>{
+      ok(tela.indexOf("${__iaComoAberto.textos ? `") > 0 && tela.indexOf("${__iaComoAberto.plaqueta ? `") > 0);
+      ok(HTML.indexOf("iaToggleComoFunciona(k){ __iaComoAberto[k] = !__iaComoAberto[k]; render(); },") > 0);
+    });
+    t("trocar de sub-aba nao grava nada no projeto", ()=>{
+      ok(HTML.indexOf("iaSetSubAba(k){ __iaSubAba = k; render(); },") > 0);
+      ok(tela.indexOf("STATE") < 0);
     });
   }
 
