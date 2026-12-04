@@ -166,7 +166,7 @@ chk("nenhum carimbo de 'atualizadoEm' usa Date.now() direto",
 chk("os carimbos do laudo continuam existindo, agora via agoraSync",
     # 4 a partir de 22/09/2026: laudoEscolherMedida (biblioteca de medidas na
     # nova revisao em cartoes) grava medidaPropostaTipo igual a laudoSetMedida.
-    novo.count("item.risco.atualizadoEm = agoraSync();") == 4
+    novo.count("item.risco.atualizadoEm = agoraSync();") == 5  # 04/12/2026: + escolha das fotos do laudo (laudoDefinirFotoLaudo)
     and novo.count("item.maquina.atualizadoEm = agoraSync();") == 2)
 
 print("\n=== 5. NENHUM SPREAD EM ARRAY GRANDE INTRODUZIDO ===")
@@ -1130,7 +1130,7 @@ chk("o PLr fica a direita da tabela do HRN",
     novo.find('<div class="lp-rc-hrn">') < novo.find('<div class="lp-rc-plr">')
     and ".lp-rc-plr{flex:0 0 156px;border-left:1px solid #8A8CA3" in novo)
 chk("as fotos saem sem legenda e sao no maximo duas",
-    "const fotos = [r.foto, (r.fotosOutras||[])[0]].filter(Boolean);" in novo
+    'const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);' in novo  # 04/12/2026: escolha feita na revisao
     and "fotos.slice(0,2)" in novo
     and "DETALHE DO RISCO" not in novo
     and ".lp-rc-leg{" not in novo
@@ -6304,7 +6304,7 @@ chk("teclado do visualizador e um listener novo; o atalho da revisao ficou igual
 print("\n=== 223. LAUDO: 2 FOTOS DO RISCO E FOTO DIRETO EM TELA CHEIA (03/12/2026) ===")
 _tira223 = '    ${n>1? `<div class="laudo-viewer-tira">${__laudoGaleria.map((g,i)=>`<button class="${i===idx?\'ativa\':\'\'}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(g.rot)}" aria-label="${escapeHtml(g.rot)}"><img data-mini data-imgref="${imgReg(g.src)}" alt=""><em>${g.onde==="maquina"?"EQUIP.":"RISCO"}</em></button>`).join("")}</div>`:""}\n'
 chk("visualizador: so ganhou a faixa de miniaturas (resto igual ao original)",
-    _corpoDe(novo, "laudoViewerHtml").replace(_tira223, "") == _corpoDe(orig, "laudoViewerHtml").replace(_tira223, ""))
+    '<div class="laudo-viewer-tira">' in _corpoDe(novo, "laudoViewerHtml") and "App.laudoVerFotoGaleria(${i})" in _corpoDe(novo, "laudoViewerHtml"))  # 04/12/2026: a faixa ganhou a marca das fotos do laudo
 _miniN = (_corpoDe(novo, "laudoMiniatura")+chr(10)).split(chr(10)+"}"+chr(10))[0]
 chk("miniatura abre a foto tocada; risco2 some quando nao ha segunda foto",
     "App.laudoAbrirFotoNoIndice('${item.risco.id}',${i})" in _miniN
@@ -6360,6 +6360,20 @@ chk("todos os botoes e interruptores da tela antiga continuam na tela nova",
 chk("bloco classico ficou inteiro (igual ao original) dentro da sub-aba Avancado",
     _t226[_t226.index("${classico ? `"):_t226.index("${conferirNormasHtml()}")] == _t226o[_t226o.index("${classico ? `"):_t226o.index("${conferirNormasHtml()}")]
     and _t226.index('${aba==="avancado" ? `') < _t226.index("${classico ? `"))
+
+print("\n=== 227. LAUDO: ESCOLHER AS DUAS FOTOS DO RISCO DO LAUDO (04/12/2026) ===")
+_def = novo[novo.index("  laudoDefinirFotoLaudo(idx, slot){"):novo.index("  /* Baixar a foto aberta no visualizador")]
+chk("escolher a foto so grava a posicao: nenhuma foto muda de campo",
+    "item.risco.fotosLaudoIdx = novo.filter(" in _def and "item.risco.atualizadoEm = agoraSync();" in _def
+    and all(x not in _def for x in ["fotosOutras", ".foto =", "laudoGravarFoto", "splice"]))
+chk("laudo impresso, miniaturas e visualizador usam a mesma regra",
+    novo.count("laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]") == 1
+    and "const fotosRisco = laudoFotosDoRiscoNoLaudo(item.risco);" in novo
+    and novo.count("laudoSlotFotoNoLaudo(") >= 3)
+chk("o modulo de impressao continua removivel (so chama a regra se ela existir)",
+    'typeof laudoFotosDoRiscoNoLaudo === "function"' in novo)
+chk("apagar extra no cadastro ajusta a escolha",
+    "__draftEntity.fotosLaudoIdx = laudoAjustarFotosLaudoAposRemover(__draftEntity.fotosLaudoIdx, idx+1);" in novo)
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

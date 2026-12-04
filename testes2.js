@@ -3960,7 +3960,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ok(HTML.indexOf(".lp-rc-leg{") < 0, "sobrou o estilo da legenda");
   });
   t("as duas fotos são a principal do risco e a primeira extra", ()=>{
-    ok(funcao("blocosEquipamentos").indexOf("const fotos = [r.foto, (r.fotosOutras||[])[0]].filter(Boolean);") > 0);
+    ok(funcao("blocosEquipamentos").indexOf('const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);') > 0);  /* 04/12/2026: sem escolha, mesma regra de sempre */
   });
   t("sem foto nenhuma, a coluna de evidência não é desenhada", ()=>{
     ok(funcao("blocosEquipamentos").indexOf('${evsOk.length? `<div class="lp-rc-col ev">') > 0,
@@ -15664,6 +15664,40 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("trocar de sub-aba nao grava nada no projeto", ()=>{
       ok(HTML.indexOf("iaSetSubAba(k){ __iaSubAba = k; render(); },") > 0);
       ok(tela.indexOf("STATE") < 0);
+    });
+  }
+
+  /* 04/12/2026: escolher as duas fotos do risco do laudo */
+  {
+    console.log("\n[t223] laudo: escolher as duas fotos do risco do laudo");
+    const P = "data:image/jpeg;base64,PPPP", A = "data:image/jpeg;base64,AAAA", B = "data:image/jpeg;base64,BBBB", Cc = "data:image/jpeg;base64,CCCC";
+    t("sem escolha: regra de sempre (principal + 1a extra)", ()=>{
+      eq(JSON.stringify(C.laudoPosicoesFotosLaudo({ foto:P, fotosOutras:[A,B] })), "[0,1]");
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo({ foto:P, fotosOutras:[A,B] })), JSON.stringify([P,A]));
+    });
+    t("sem foto principal: so a 1a extra, igual ao laudo impresso antigo", ()=>{
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo({ foto:null, fotosOutras:[A,B] })), JSON.stringify([A]));
+    });
+    t("escolha vale, na ordem escolhida", ()=>{
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo({ foto:P, fotosOutras:[A,B,Cc], fotosLaudoIdx:[3,1] })), JSON.stringify([Cc,A]));
+    });
+    t("posicao sem foto e ignorada e completada pela regra de sempre", ()=>{
+      eq(JSON.stringify(C.laudoPosicoesFotosLaudo({ foto:P, fotosOutras:[A], fotosLaudoIdx:[5,1] })), "[1,0]");
+      eq(JSON.stringify(C.laudoPosicoesFotosLaudo({ foto:P, fotosOutras:[null,B], fotosLaudoIdx:[1,2] })), "[2,0]");
+    });
+    t("apagar extra desloca a escolha; a apagada sai", ()=>{
+      eq(JSON.stringify(C.laudoAjustarFotosLaudoAposRemover([3,1], 2)), "[2,1]");
+      eq(JSON.stringify(C.laudoAjustarFotosLaudoAposRemover([2,0], 2)), "[0]");
+    });
+    t("vaga de cada foto da galeria", ()=>{
+      const r = { foto:P, fotosOutras:[A,B], fotosLaudoIdx:[2,0] };
+      eq(C.laudoSlotFotoNoLaudo(r, { onde:"risco", campo:"fotosOutras", idx:1 }), 0);
+      eq(C.laudoSlotFotoNoLaudo(r, { onde:"risco", campo:"foto", idx:-1 }), 1);
+      eq(C.laudoSlotFotoNoLaudo(r, { onde:"risco", campo:"fotosOutras", idx:0 }), -1);
+      eq(C.laudoSlotFotoNoLaudo(r, { onde:"maquina", campo:"fotoGeral", idx:-1 }), -1);
+    });
+    t("laudo impresso usa a mesma regra", ()=>{
+      ok(HTML.indexOf('const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);') > 0);
     });
   }
 

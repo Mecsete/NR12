@@ -620,6 +620,14 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .copia-multi-maq em{font-style:normal;font-size:11px;color:var(--ink-faint);flex-shrink:0;}
 .copia-multi-lista input[type=checkbox]{width:18px;height:18px;flex-shrink:0;margin:0;accent-color:var(--accent);}
 .copia-multi-outras{width:100%;margin:2px 0 8px;}
+.laudo-viewer-laudo{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 14px 0;color:#fff;font-size:12.5px;font-weight:700;flex-shrink:0;}
+.laudo-viewer-laudo button{background:rgba(255,255,255,.14);border:none;color:#fff;border-radius:999px;padding:7px 14px;font-weight:700;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;}
+.laudo-viewer-laudo button.ativa{background:var(--accent);}
+.laudo-viewer-laudo svg{width:14px;height:14px;}
+.lv-no-laudo{color:#FF8A5C;}
+.laudo-viewer-tira button.no-laudo em{background:var(--accent);}
+.laudo-galeria button.no-laudo{border:2px solid var(--accent);}
+.laudo-galeria button.no-laudo em{background:var(--accent);}
 .laudo-viewer-tira{display:flex;gap:6px;overflow-x:auto;padding:8px 14px 0;flex-shrink:0;scrollbar-width:thin;}
 .laudo-viewer-tira button{position:relative;flex:0 0 auto;width:72px;height:54px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.08);opacity:.55;cursor:pointer;}
 .laudo-viewer-tira button:first-child{margin-left:auto;}
@@ -3582,7 +3590,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "03/12/2026 21:16";
+const APP_BUILD = "04/12/2026 15:42";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -26832,6 +26840,36 @@ function laudoFotosDoItem(item){
   (item.risco.fotosOutras||[]).forEach((f,i)=> add(f, "Risco · extra " + (i+1), "risco", "fotosOutras", i));
   return out;
 }
+/* AS DUAS FOTOS DO RISCO QUE VÃO PARA O LAUDO (04/12/2026).
+   Posições contadas em [foto principal, extra 1, extra 2, ...]. Sem escolha
+   feita, vale a regra de sempre do laudo impresso: principal + 1ª extra.
+   A escolha mora em risco.fotosLaudoIdx — só NÚMEROS, que viajam com o texto
+   do risco em qualquer conexão. As fotos em si NÃO mudam de lugar: mover foto
+   entre "foto" e "fotosOutras" mexeria no pacote de fotos, e na chegada a
+   lista de extras só é trocada quando traz MAIS fotos — a ordem nova não
+   chegaria ao outro aparelho e uma foto poderia sumir de lá. Posição que não
+   tem foto válida (apagada, perdida) é ignorada e o espaço é completado pela
+   regra de sempre, então o laudo nunca fica sem foto por causa da escolha. */
+function laudoPosicoesFotosLaudo(r){
+  const todas = [r.foto].concat(Array.isArray(r.fotosOutras) ? r.fotosOutras : []);
+  const valida = p=> Number.isInteger(p) && p >= 0 && p < todas.length && !!laudoFotoValida(todas[p]);
+  const sel = [];
+  (Array.isArray(r.fotosLaudoIdx) ? r.fotosLaudoIdx : []).forEach(p=>{ if(sel.length < 2 && valida(p) && !sel.includes(p)) sel.push(p); });
+  [0, 1].forEach(p=>{ if(sel.length < 2 && valida(p) && !sel.includes(p)) sel.push(p); });
+  return sel;
+}
+function laudoFotosDoRiscoNoLaudo(r){
+  const todas = [r.foto].concat(Array.isArray(r.fotosOutras) ? r.fotosOutras : []);
+  return laudoPosicoesFotosLaudo(r).map(p=> todas[p]);
+}
+function laudoPosDaFoto(f){ return !f || f.onde !== "risco" ? -1 : (f.campo === "foto" ? 0 : f.idx + 1); }
+function laudoSlotFotoNoLaudo(r, f){ const p = laudoPosDaFoto(f); return p < 0 ? -1 : laudoPosicoesFotosLaudo(r).indexOf(p); }
+/* Apagar a extra da posição "pos" desloca as seguintes — a escolha acompanha.
+   A que foi apagada sai da escolha (o espaço volta para a regra de sempre). */
+function laudoAjustarFotosLaudoAposRemover(idxs, pos){
+  if(!Array.isArray(idxs)) return idxs;
+  return idxs.filter(p=> p !== pos).map(p=> p > pos ? p - 1 : p);
+}
 /* Grava a foto girada de volta no campo de origem. */
 function laudoGravarFoto(item, f, dataUrl){
   if(!f || !f.campo) return false;
@@ -27413,7 +27451,7 @@ function laudoMiniatura(item, tipo){
   /* 03/12/2026: "risco2" = segunda foto do risco (some quando não há); tocar
      na miniatura abre AQUELA foto direto em tela cheia, com as demais
      embaixo para navegar — sem passar pela folha da galeria. */
-  const fotosRisco = [item.risco.foto].concat(item.risco.fotosOutras||[]).map(laudoFotoValida).filter(Boolean);
+  const fotosRisco = laudoFotosDoRiscoNoLaudo(item.risco);  // 04/12/2026: exatamente as do laudo impresso, na mesma ordem
   const foto = tipo==="equipamento"
     ? (laudoFotoValida(item.maquina.fotoGeral) || laudoFotoValida(item.maquina.fotoPlaqueta) || laudoFotoValida((item.maquina.fotosOutras||[])[0]))
     : (tipo==="risco2" ? fotosRisco[1] : fotosRisco[0]);
@@ -27949,8 +27987,8 @@ function laudoSheetGaleriaHtml(item){
   __laudoGaleria = fotos;
   __laudoGaleriaItemId = item.risco.id;
   const nomeRisco = nomeRiscoNaTela(item.risco);
-  const grid = fotos.map((f,i)=>`<button onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(f.rot)}">
-      <img data-mini data-imgref="${imgReg(f.src)}"><em>${escapeHtml(f.rot)}</em></button>`).join("");
+  const grid = fotos.map((f,i)=>{ const sl = laudoSlotFotoNoLaudo(item.risco, f); return `<button class="${sl>=0?'no-laudo':''}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(f.rot)}">
+      <img data-mini data-imgref="${imgReg(f.src)}"><em>${sl>=0 ? 'Laudo ' + (sl+1) + ' · ' : ''}${escapeHtml(f.rot)}</em></button>`; }).join("");
   return `<div class="sheet-overlay" id="overlayInner" onclick="if(event.target===this)App.fecharModal()">
     <div class="sheet" style="max-height:82vh;overflow:auto">
       <div class="sheet-handle"></div>
@@ -27965,13 +28003,21 @@ function laudoViewerHtml(idx){
   const f = __laudoGaleria[idx];
   if(!f) return "";
   const n = __laudoGaleria.length;
+  /* 04/12/2026: as duas fotos do risco que vão para o laudo ficam marcadas
+     (faixa e título), e foto do risco pode ser escolhida como 1ª ou 2ª. */
+  const itemV = laudoItemPorId(__laudoGaleriaItemId);
+  const slotDe = g=> itemV ? laudoSlotFotoNoLaudo(itemV.risco, g) : -1;
+  const slot = slotDe(f);
   return `<div class="laudo-viewer" id="laudoViewer" data-idx="${idx}">
     <div class="laudo-viewer-top">
-      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(f.rot)} · ${idx+1} de ${n}</span>
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(f.rot)} · ${idx+1} de ${n}${slot>=0 ? ` · <b class="lv-no-laudo">No laudo: foto ${slot+1}</b>` : ""}</span>
       <button class="lb-close" style="position:static" onclick="App.laudoFecharViewer()">${ic('close')}</button>
     </div>
     <div class="laudo-viewer-img"><img data-imgref="${imgReg(f.src)}" alt="${escapeHtml(f.rot)}"></div>
-    ${n>1? `<div class="laudo-viewer-tira">${__laudoGaleria.map((g,i)=>`<button class="${i===idx?'ativa':''}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(g.rot)}" aria-label="${escapeHtml(g.rot)}"><img data-mini data-imgref="${imgReg(g.src)}" alt=""><em>${g.onde==="maquina"?"EQUIP.":"RISCO"}</em></button>`).join("")}</div>`:""}
+    ${f.onde==="risco" && itemV ? `<div class="laudo-viewer-laudo"><span>Usar no laudo como</span>
+      <button class="${slot===0?'ativa':''}" onclick="App.laudoDefinirFotoLaudo(${idx},0)">${slot===0?ic('check'):''} 1ª foto</button>
+      <button class="${slot===1?'ativa':''}" onclick="App.laudoDefinirFotoLaudo(${idx},1)">${slot===1?ic('check'):''} 2ª foto</button></div>` : ""}
+    ${n>1? `<div class="laudo-viewer-tira">${__laudoGaleria.map((g,i)=>{ const sl = slotDe(g); return `<button class="${[i===idx?'ativa':'', sl>=0?'no-laudo':''].filter(Boolean).join(' ')}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(g.rot)}" aria-label="${escapeHtml(g.rot)}"><img data-mini data-imgref="${imgReg(g.src)}" alt=""><em>${sl>=0 ? 'LAUDO ' + (sl+1) : (g.onde==="maquina"?"EQUIP.":"RISCO")}</em></button>`; }).join("")}</div>`:""}
     <div class="laudo-viewer-nav">
       ${n>1? `<button ${idx<=0?'disabled':''} onclick="App.laudoVerFotoGaleria(${idx-1})" aria-label="Anterior">${ic('back')}</button>`:""}
       <button class="lv-girar" onclick="App.laudoRotacionarFoto(${idx},-90)" title="Girar 90° à esquerda (salva sozinho)" aria-label="Girar à esquerda">${LAUDO_ICONE_GIRAR_ESQ}</button>
@@ -32102,7 +32148,7 @@ Devolver agora?`)) return;
     };
     input.click();
   },
-  removerFotoOutraDraft(idx){ __draftEntity.fotosOutras.splice(idx,1); gravarDraftPersistente(); renderModalEntidade(); },
+  removerFotoOutraDraft(idx){ __draftEntity.fotosOutras.splice(idx,1); if(Array.isArray(__draftEntity.fotosLaudoIdx)) __draftEntity.fotosLaudoIdx = laudoAjustarFotosLaudoAposRemover(__draftEntity.fotosLaudoIdx, idx+1); gravarDraftPersistente(); renderModalEntidade(); },
   removerDraftRisco(){
     if(!confirmarExclusao("Remover este risco?")) return;
     const tarefa = buscarTarefaSimplesPorId(__draftParent.tarefaSId);
@@ -34156,6 +34202,30 @@ Devolver agora?`)) return;
     hidratarImagens();
   },
   laudoFecharViewer(){ const el = document.getElementById("laudoViewer"); if(el) el.remove(); },
+  /* Escolher a 1ª/2ª foto do laudo (04/12/2026). Só grava a POSIÇÃO
+     (risco.fotosLaudoIdx); nenhuma foto muda de lugar — ver
+     laudoPosicoesFotosLaudo. Foto que já estava na outra vaga troca de lugar
+     com a atual; foto nova empurra a que saiu para a vaga livre. */
+  laudoDefinirFotoLaudo(idx, slot){
+    const f = __laudoGaleria[idx];
+    const item = laudoItemPorId(__laudoGaleriaItemId);
+    if(!f || f.onde !== "risco" || !item || (slot !== 0 && slot !== 1)) return;
+    if(item.proj && recusarSeArquivado(item.proj.id)) return;
+    const pos = laudoPosDaFoto(f);
+    const atual = laudoPosicoesFotosLaudo(item.risco);
+    const novo = [atual[0], atual[1]];
+    const jaEm = novo.indexOf(pos);
+    if(jaEm === slot){ toast("Esta já é a " + (slot+1) + "ª foto do laudo"); return; }
+    if(jaEm >= 0){ novo[jaEm] = novo[slot]; novo[slot] = pos; }
+    else { const saiu = novo[slot]; novo[slot] = pos; if(novo[1-slot] === undefined && saiu !== undefined) novo[1-slot] = saiu; }
+    item.risco.fotosLaudoIdx = novo.filter(p=> p !== undefined);
+    item.risco.atualizadoEm = agoraSync();   // carimbo: sem ele a escolha não sincroniza
+    marcarAlterado();
+    render();
+    if(document.getElementById("overlayRoot")) abrirOverlay(laudoSheetGaleriaHtml(item));
+    App.laudoVerFotoGaleria(idx);
+    toast((slot+1) + "ª foto do laudo definida");
+  },
   /* Baixar a foto aberta no visualizador (03/12/2026). Lê a foto num objeto à
      parte (o projeto não é tocado) e entrega pelo mesmo caminho das
      exportações: no computador baixa direto; no celular abre o Compartilhar. */
@@ -39282,8 +39352,10 @@ function lpMaiorPLrDoEquipamento(itens){
           /* DUAS EVIDENCIAS quando existirem duas: a foto principal do risco e
              a primeira das fotos extras. Sem legenda em nenhuma das duas —
              assim o caso de uma foto so e visualmente igual ao de duas, so com
-             menos uma, e nada sugere que esteja faltando alguma coisa. */
-          const fotos = [r.foto, (r.fotosOutras||[])[0]].filter(Boolean);
+             menos uma, e nada sugere que esteja faltando alguma coisa.
+             04/12/2026: quais duas vale a escolha feita na revisão
+             (laudoFotosDoRiscoNoLaudo); sem escolha, a regra de sempre. */
+          const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);
           const evs = [];
           for(const f of fotos.slice(0,2)) evs.push(await reduzirFoto(f, 460));
           const evsOk = evs.filter(Boolean);

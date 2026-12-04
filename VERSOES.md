@@ -64,6 +64,25 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 04/12/2026 15:42
+
+**Laudo: escolher as duas fotos do risco que vão para o laudo.**
+
+- As miniaturas RISCO e RISCO 2 (cabeçalho da linha e cartões da Revisão)
+  passam a ser sempre exatamente as duas fotos do laudo impresso, na mesma
+  ordem. Antes, num risco sem foto principal, a miniatura podia mostrar uma
+  segunda foto que o laudo não usava.
+- No visualizador, as fotos do laudo ficam marcadas: "LAUDO 1" e "LAUDO 2" na
+  faixa de miniaturas (em laranja) e "No laudo: foto 1/2" no título. A folha
+  da galeria também marca as duas.
+- Em qualquer foto do risco aparecem os botões "Usar no laudo como 1ª foto /
+  2ª foto". Escolher uma foto que já estava na outra vaga troca as duas.
+- Nenhuma foto muda de lugar no cadastro: o app guarda só qual posição vai
+  para o laudo. Sem escolha feita, vale a regra de sempre (foto principal +
+  1ª extra). Apagar uma foto extra no cadastro ajusta a escolha sozinho.
+- O Word continua com todas as fotos do risco e o Excel da Corteva continua
+  com a foto principal na coluna da foto do risco.
+
 ## 03/12/2026 21:16
 
 **Laudo → IA reorganizada em sub-abas (modelo 2).**
