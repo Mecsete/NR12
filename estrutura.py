@@ -6299,7 +6299,7 @@ chk("baixar so le a foto num objeto a parte; nada e gravado no projeto",
 chk("teclado do visualizador e um listener novo; o atalho da revisao ficou igual",
     novo.count('const v = document.getElementById("laudoViewer"); if(!v) return;') == 1
     and novo.count('if(document.getElementById("overlayInner") || document.getElementById("laudoViewer")) return;') == 1
-    and novo.count('onclick="App.laudoBaixarFoto(${idx})" title="Baixar a foto"') == 1 and novo.count('id="laudoViewer" data-idx="${idx}"') == 1)
+    and novo.count('onclick="App.laudoBaixarFoto(${idx})" title="Baixar a foto"') == 1 and novo.count('id="laudoViewer" data-idx="${idx}"') == 2)  # 06/12/2026: + tela do recorte (mesmo visualizador)
 
 print("\n=== 223. LAUDO: 2 FOTOS DO RISCO E FOTO DIRETO EM TELA CHEIA (03/12/2026) ===")
 _tira223 = '    ${n>1? `<div class="laudo-viewer-tira">${__laudoGaleria.map((g,i)=>`<button class="${i===idx?\'ativa\':\'\'}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(g.rot)}" aria-label="${escapeHtml(g.rot)}"><img data-mini data-imgref="${imgReg(g.src)}" alt=""><em>${g.onde==="maquina"?"EQUIP.":"RISCO"}</em></button>`).join("")}</div>`:""}\n'
@@ -6374,6 +6374,25 @@ chk("o modulo de impressao continua removivel (so chama a regra se ela existir)"
     'typeof laudoFotosDoRiscoNoLaudo === "function"' in novo)
 chk("apagar extra no cadastro ajusta a escolha",
     "__draftEntity.fotosLaudoIdx = laudoAjustarFotosLaudoAposRemover(__draftEntity.fotosLaudoIdx, idx+1);" in novo)
+
+print("\n=== 228. LAUDO: GIRAR, RECORTE COM ZOOM E VISUALIZADOR EM COLUNA (06/12/2026) ===")
+_grec = _corpoDe(novo, "laudoGravarRecorte")
+chk("recorte entra como foto nova: a original nunca e sobrescrita",
+    "alvo.fotosOutras.push(dataUrl);" in _grec and all(x not in _grec for x in ["alvo[f.campo] =", "splice", ".foto =", "laudoGravarFoto"]))
+_srec = novo[novo.index("  async laudoSalvarRecorte(){"):novo.index("  async laudoSalvarRecorte(){") + 2500]
+chk("salvar recorte usa laudoGravarRecorte e nao laudoGravarFoto",
+    "laudoGravarRecorte(item, f, novo)" in _srec and "laudoGravarFoto" not in _srec.split("\n  },")[0])
+_gir = novo[novo.index("  async laudoRotacionarFoto(idx, graus){"):novo.index("  laudoTrocarFotoPlaqueta(rid, daGaleria){")]
+chk("girar le a foto real antes (referencia idbfoto: nao abre como imagem)",
+    "const src = await laudoFotoEmMaos(f.src);" in _gir and "rotacionarDataUrl(src, graus)" in _gir and "rotacionarDataUrl(f.src" not in _gir)
+chk("visualizador tem o botao de recortar e a coluna de controles",
+    "App.laudoRecortarFoto(${idx})" in _corpoDe(novo, "laudoViewerHtml") and '<div class="laudo-viewer-lado">' in _corpoDe(novo, "laudoViewerHtml"))
+chk("Esc no recorte cancela o recorte (nao fecha o visualizador)",
+    'if(__lvRecorte){ if(e.key==="Escape"){ e.preventDefault(); App.laudoCancelarRecorte(); } return; }' in novo)
+chk("fechar o visualizador zera o recorte",
+    'laudoFecharViewer(){ __lvRecorte = null;' in novo)
+chk("layout em coluna so em tela larga deitada",
+    novo.count("@media (min-width:900px) and (orientation:landscape){") == 1)
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

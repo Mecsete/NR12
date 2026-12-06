@@ -15701,6 +15701,99 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 06/12/2026: girar corrigido, recorte com zoom, visualizador em coluna */
+  {
+    console.log("\n[t224] laudo: girar, recorte com zoom e visualizador em coluna");
+    t("zoom maximo: recorte nunca abaixo de ~400 px no lado maior", ()=>{
+      eq(C.lvRecorteZoomMax(1920, 1440), 4.8);
+      eq(C.lvRecorteZoomMax(300, 200), 1);
+      eq(C.lvRecorteZoomMax(8000, 6000), 8);
+    });
+    t("zoom no centro e no canto mantem o ponto parado", ()=>{
+      const s = { w:1000, h:750, z:1, u:0, v:0, zMax:4 };
+      C.lvRecorteZoomEm(s, 2, 0.5, 0.5);
+      eq(s.z, 2); eq(s.u, 0.25); eq(s.v, 0.25);
+      C.lvRecorteZoomEm(s, 4, 0, 0);
+      eq(s.z, 4); eq(s.u, 0.25); eq(s.v, 0.25);
+    });
+    t("o quadro nunca sai da foto e o zoom respeita os limites", ()=>{
+      const s = { w:1000, h:750, z:2, u:0.9, v:-1, zMax:3 };
+      C.lvRecorteLimitar(s);
+      eq(s.u, 0.5); eq(s.v, 0);
+      C.lvRecorteZoomEm(s, 10, 0.5, 0.5); eq(s.z, 3);
+      C.lvRecorteZoomEm(s, 0.2, 0.5, 0.5); eq(s.z, 1); eq(s.u, 0); eq(s.v, 0);
+    });
+    t("recorte sai na mesma proporcao da foto", ()=>{
+      const reg = C.lvRecorteRegiao({ w:1000, h:750, z:2, u:0.25, v:0.25 });
+      eq(reg.sw, 500); eq(reg.sh, 375); eq(reg.sx, 250); eq(reg.sy, 188);
+      ok(Math.abs(reg.sw / reg.sh - 1000 / 750) < 0.01, "proporcao mudou");
+      const reg2 = C.lvRecorteRegiao({ w:1440, h:1920, z:3, u:2/3, v:2/3 });
+      ok(reg2.sx + reg2.sw <= 1440 && reg2.sy + reg2.sh <= 1920, "saiu da foto");
+      ok(Math.abs(reg2.sw / reg2.sh - 1440 / 1920) < 0.01, "proporcao mudou (retrato)");
+    });
+    t("texto do zoom", ()=>{ eq(C.lvZoomTexto(2), "2,0×"); eq(C.lvZoomTexto(1.25), "1,3×"); });
+    const P = "data:image/jpeg;base64,PPPP", A = "data:image/jpeg;base64,AAAA", B = "data:image/jpeg;base64,BBBB", N = "data:image/jpeg;base64,NOVA";
+    t("recorte da foto do laudo vira foto nova e assume a vaga dela", ()=>{
+      const it = { maquina:{ id:"m", fotosOutras:[] }, risco:{ id:"rr", foto:P, fotosOutras:[A] } };
+      const r = C.laudoGravarRecorte(it, { onde:"risco", campo:"foto", idx:-1 }, N);
+      eq(JSON.stringify(r), JSON.stringify({ idx:1, slot:0 }));
+      eq(it.risco.foto, P, "a original foi tocada");
+      eq(JSON.stringify(it.risco.fotosOutras), JSON.stringify([A, N]));
+      eq(JSON.stringify(it.risco.fotosLaudoIdx), "[2,1]");
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco)), JSON.stringify([N, A]));
+      ok(it.risco.atualizadoEm, "sem carimbo de alteracao");
+    });
+    t("recorte de foto fora do laudo nao mexe na escolha", ()=>{
+      const it = { maquina:{ id:"m" }, risco:{ id:"rr", foto:P, fotosOutras:[A, B] } };
+      const r = C.laudoGravarRecorte(it, { onde:"risco", campo:"fotosOutras", idx:1 }, N);
+      eq(r.slot, -1); eq(r.idx, 2);
+      eq(it.risco.fotosLaudoIdx, undefined);
+      eq(JSON.stringify(it.risco.fotosOutras), JSON.stringify([A, B, N]));
+    });
+    t("recorte de foto do equipamento fica no equipamento", ()=>{
+      const it = { maquina:{ id:"m", fotoGeral:P }, risco:{ id:"rr", foto:A, fotosOutras:[] } };
+      const r = C.laudoGravarRecorte(it, { onde:"maquina", campo:"fotoGeral", idx:-1 }, N);
+      eq(r.slot, -1);
+      eq(it.maquina.fotoGeral, P);
+      eq(JSON.stringify(it.maquina.fotosOutras), JSON.stringify([N]));
+      eq(JSON.stringify(it.risco.fotosOutras), "[]");
+    });
+    t("sem foto ou sem origem nada e gravado", ()=>{
+      const it = { maquina:{}, risco:{ fotosOutras:[] } };
+      eq(C.laudoGravarRecorte(it, { onde:"risco" }, N), null);
+      eq(C.laudoGravarRecorte(it, { onde:"risco", campo:"foto" }, ""), null);
+      eq(it.risco.fotosOutras.length, 0);
+    });
+    t("visualizador: botao de recortar e controles numa coluna", ()=>{
+      const it = { maquina:{ id:"mX", fotoGeral:P }, tarefa:{ id:"tX" }, area:{ id:"aX" }, risco:{ id:"r1", foto:A, fotosOutras:[B] } };
+      C.laudoSheetGaleriaHtml(it);
+      const h = C.laudoViewerHtml(1);
+      ok(h.indexOf("App.laudoRecortarFoto(1)") > 0, "sem recortar");
+      ok(h.indexOf('<div class="laudo-viewer-lado">') > 0, "sem coluna");
+      ok(h.indexOf('class="lv-passo"') > 0, "setas sem classe");
+      ok(h.indexOf("lv-recorte-quadro") < 0, "recorte aberto sem pedir");
+    });
+    t("modo recorte troca a tela e Esc cancela", ()=>{
+      vm.runInContext('__lvRecorte = { idx:1, src:"data:image/jpeg;base64,AAAA", w:1000, h:750, z:2, u:0.25, v:0.25, fw:1, fh:1, zMax:2.5 };', ctx);
+      const h = C.laudoViewerHtml(1);
+      ok(h.indexOf("lv-recorte-quadro") > 0, "sem quadro");
+      ok(h.indexOf("App.laudoSalvarRecorte()") > 0 && h.indexOf("App.laudoCancelarRecorte()") > 0);
+      ok(h.indexOf('max="250"') > 0 && h.indexOf('value="200"') > 0, "zoom errado");
+      ok(h.indexOf("laudo-viewer-tira") < 0, "faixa nao some no recorte");
+      const h0 = C.laudoViewerHtml(0);
+      ok(h0.indexOf("lv-recorte-quadro") < 0, "recorte vazou para outra foto");
+      vm.runInContext("__lvRecorte = null;", ctx);
+      const i = HTML.indexOf('const v = document.getElementById("laudoViewer"); if(!v) return;');
+      const corpo = HTML.slice(i, HTML.indexOf("\n});", i));
+      ok(corpo.indexOf("App.laudoCancelarRecorte()") > 0);
+    });
+    t("girar le a foto real (referencia do banco) antes de girar", ()=>{
+      const i = HTML.indexOf("  async laudoRotacionarFoto(idx, graus){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+      ok(corpo.indexOf("const src = await laudoFotoEmMaos(f.src);") > 0);
+      ok(corpo.indexOf("rotacionarDataUrl(src, graus)") > 0 && corpo.indexOf("rotacionarDataUrl(f.src") < 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

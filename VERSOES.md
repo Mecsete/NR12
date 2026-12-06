@@ -64,6 +64,24 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 06/12/2026 17:02
+
+**Fotos do laudo: girar funcionando, recorte com zoom e foto maior na tela.**
+
+- Girar a foto no visualizador voltou a funcionar. A foto fica guardada no
+  banco do aparelho e o botão tentava girar só a referência a ela, o que
+  falhava sempre.
+- Novo botão "Recortar com zoom" no visualizador: aproxime (rolagem do mouse,
+  botões + e −, ou dois dedos) e arraste para enquadrar. O quadro tem a mesma
+  proporção da foto, então o recorte sai na mesma proporção da original.
+- O recorte é salvo como foto NOVA do mesmo risco (ou do mesmo equipamento);
+  a original continua no cadastro. Se a original era a 1ª ou a 2ª foto do
+  laudo, o recorte assume essa vaga — dá para trocar pelos botões "Usar no
+  laudo como".
+- No computador (e em tablet deitado), o visualizador passa a usar a altura
+  toda da tela para a foto; miniaturas, escolha da foto do laudo e botões
+  ficam numa coluna à direita. No celular o layout continua o mesmo.
+
 ## 04/12/2026 15:42
 
 **Laudo: escolher as duas fotos do risco que vão para o laudo.**

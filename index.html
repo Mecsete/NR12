@@ -610,6 +610,26 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .laudo-viewer-nav button:disabled{opacity:.3;}
 .laudo-viewer-nav button svg{width:17px;height:17px;}
 .laudo-viewer-nav .lv-girar{flex:0 0 auto;min-width:64px;}
+@media (max-width:520px){
+  .laudo-viewer-nav{gap:6px;padding-left:10px;padding-right:10px;}
+  .laudo-viewer-nav button{padding:13px 0;}
+  .laudo-viewer-nav .lv-girar{flex:1;min-width:0;}
+}
+.laudo-viewer-lado{display:flex;flex-direction:column;flex-shrink:0;min-height:0;}
+.lv-recorte-area{overflow:hidden;}
+.lv-recorte-quadro{position:relative;overflow:hidden;touch-action:none;cursor:grab;outline:2px solid var(--accent);background:#000;flex-shrink:0;}
+.lv-recorte-quadro:active{cursor:grabbing;}
+.lv-recorte-quadro img{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;transform-origin:0 0;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;}
+.lv-recorte-ctl{gap:10px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));color:#fff;}
+.lv-recorte-dica{font-size:12px;line-height:1.45;color:rgba(255,255,255,.72);text-align:center;}
+.lv-recorte-zoom{display:flex;align-items:center;justify-content:center;gap:8px;}
+.lv-recorte-zoom input{flex:1;min-width:0;max-width:360px;accent-color:var(--accent);}
+.lv-recorte-zoom button{width:40px;height:40px;flex-shrink:0;border:none;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:20px;font-weight:700;line-height:1;}
+.lv-recorte-zoom b{min-width:44px;text-align:right;font-size:13px;}
+.lv-recorte-acoes{display:flex;gap:8px;}
+.lv-recorte-acoes button{flex:1;border:none;border-radius:10px;padding:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;gap:6px;}
+.lv-recorte-acoes .lv-salvar{background:var(--accent);}
+.lv-recorte-acoes svg{width:17px;height:17px;}
 .copia-multi-lista{max-height:56vh;overflow:auto;margin:0 -4px;padding:0 4px;}
 .copia-multi-area{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden;}
 .copia-multi-cab,.copia-multi-maq{display:flex;align-items:center;gap:9px;padding:9px 10px;font-size:13px;cursor:pointer;}
@@ -716,6 +736,27 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
   .laudo-viewer-img img{image-rendering:-webkit-optimize-contrast;}
   .laudo-viewer-tira button{width:104px;height:78px;}
   .laudo-viewer-tira em{font-size:10px;}
+}
+/* Visualizador de fotos em tela deitada (computador/tablet, 06/12/2026): a
+   foto ocupa a altura toda e os controles vão para uma coluna à direita. */
+@media (min-width:900px) and (orientation:landscape){
+  .laudo-viewer{display:grid;grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:auto minmax(0,1fr);}
+  .laudo-viewer-top{grid-column:1 / -1;}
+  .laudo-viewer-img{grid-column:1;grid-row:2;padding:0 10px 12px 14px;}
+  .laudo-viewer-lado{grid-column:2;grid-row:2;gap:10px;padding:0 14px calc(14px + env(safe-area-inset-bottom)) 0;}
+  .laudo-viewer-laudo{padding:0;}
+  .laudo-viewer-laudo span{flex-basis:100%;text-align:center;}
+  .laudo-viewer-laudo button{flex:1;justify-content:center;}
+  .laudo-viewer-tira{flex:1 1 auto;min-height:0;flex-wrap:wrap;align-content:flex-start;overflow-x:hidden;overflow-y:auto;padding:0;}
+  .laudo-viewer-tira button{width:calc(50% - 3px);height:96px;}
+  .laudo-viewer-tira button:first-child{margin-left:0;}
+  .laudo-viewer-tira button:last-child{margin-right:0;}
+  .laudo-viewer-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0;margin-top:auto;}
+  .laudo-viewer-nav .lv-girar{min-width:0;padding:11px 0;}
+  .laudo-viewer-nav .lv-passo{grid-row:2;grid-column:span 2;}
+  .lv-recorte-ctl{padding:0 14px calc(14px + env(safe-area-inset-bottom)) 0;justify-content:center;}
+  .lv-recorte-zoom input{max-width:none;}
+  .lv-recorte-acoes{flex-direction:column;}
 }
 @media (min-width:1360px){
   .screen.screen-laudo .laudo-grid{grid-template-columns:1fr 1fr 1fr;}
@@ -3590,7 +3631,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "04/12/2026 15:42";
+const APP_BUILD = "06/12/2026 17:02";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -26883,6 +26924,25 @@ function laudoGravarFoto(item, f, dataUrl){
   alvo.atualizadoEm = agoraSync();
   return true;
 }
+/* RECORTE COM ZOOM (06/12/2026): o recorte entra como foto NOVA (extra) do
+   mesmo dono — a original nunca é tocada. Acrescentar foto aumenta a lista
+   de extras, que é justamente o que a sincronização leva aos outros
+   aparelhos. Se a original era a 1ª/2ª foto do laudo, o recorte assume a vaga
+   dela (só a posição em risco.fotosLaudoIdx muda). Devolve { idx, slot }:
+   idx na lista de extras; slot -1 = fora do laudo. */
+function laudoGravarRecorte(item, f, dataUrl){
+  if(!item || !f || !f.campo || !dataUrl) return null;
+  const alvo = f.onde === "maquina" ? item.maquina : item.risco;
+  if(!alvo) return null;
+  const slot = f.onde === "risco" ? laudoSlotFotoNoLaudo(item.risco, f) : -1;
+  const vagas = slot >= 0 ? laudoPosicoesFotosLaudo(item.risco) : null;
+  if(!Array.isArray(alvo.fotosOutras)) alvo.fotosOutras = [];
+  alvo.fotosOutras.push(dataUrl);
+  const idx = alvo.fotosOutras.length - 1;
+  if(slot >= 0){ vagas[slot] = idx + 1; item.risco.fotosLaudoIdx = vagas; }
+  alvo.atualizadoEm = agoraSync();
+  return { idx, slot };
+}
 /* Gira a imagem em 90° usando um canvas. Mantém a resolução original (só
    troca largura por altura) e devolve o JPEG já pronto para gravar. */
 function rotacionarDataUrl(dataUrl, graus){
@@ -26906,8 +26966,62 @@ function rotacionarDataUrl(dataUrl, graus){
     img.src = dataUrl;
   });
 }
+/* Contas do recorte. O quadro tem a MESMA proporção da foto, então o recorte
+   sai na mesma proporção da original. Estado em frações do tamanho da foto — z = zoom
+   (1 = foto inteira), u/v = canto superior esquerdo do trecho visível, sempre
+   entre 0 e 1-1/z (o quadro nunca mostra fora da foto). Zoom máximo: o
+   recorte não fica com menos de ~400 px no lado maior. */
+function lvRecorteZoomMax(w, h){ return Math.max(1, Math.min(8, Math.max(Number(w)||0, Number(h)||0) / 400)); }
+function lvRecorteLimitar(s){
+  s.z = Math.min(Math.max(Number(s.z)||1, 1), s.zMax || 8);
+  const lim = 1 - 1 / s.z;
+  s.u = Math.min(Math.max(Number(s.u)||0, 0), lim);
+  s.v = Math.min(Math.max(Number(s.v)||0, 0), lim);
+  return s;
+}
+/* Zoom mantendo parado o ponto (fx, fy) do quadro, em frações 0..1. */
+function lvRecorteZoomEm(s, zNovo, fx, fy){
+  const ax = s.u + fx / s.z, ay = s.v + fy / s.z;
+  s.z = Math.min(Math.max(Number(zNovo)||1, 1), s.zMax || 8);
+  s.u = ax - fx / s.z;
+  s.v = ay - fy / s.z;
+  return lvRecorteLimitar(s);
+}
+/* Trecho da foto original, em pixels, que o quadro mostra. */
+function lvRecorteRegiao(s){
+  const sw = Math.max(1, Math.round(s.w / s.z)), sh = Math.max(1, Math.round(s.h / s.z));
+  return { sx: Math.max(0, Math.min(Math.round(s.u * s.w), s.w - sw)), sy: Math.max(0, Math.min(Math.round(s.v * s.h), s.h - sh)), sw, sh };
+}
+function lvZoomTexto(z){ return (Number(z)||1).toFixed(1).replace(".", ",") + "×"; }
+function recortarDataUrl(dataUrl, reg, maxLado){
+  return new Promise((resolve, reject)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        const k = Math.min(1, (maxLado || 1920) / Math.max(reg.sw, reg.sh));
+        const c = document.createElement("canvas");
+        c.width  = Math.max(1, Math.round(reg.sw * k));
+        c.height = Math.max(1, Math.round(reg.sh * k));
+        const ctx = c.getContext("2d");
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, reg.sx, reg.sy, reg.sw, reg.sh, 0, 0, c.width, c.height);
+        resolve(c.toDataURL("image/jpeg", 0.9));
+      }catch(e){ reject(e); }
+    };
+    img.onerror = ()=> reject(new Error("imagem inválida"));
+    img.src = dataUrl;
+  });
+}
+/* A foto costuma estar guardada só como referência curta ao banco do
+   aparelho, não como imagem; girar e recortar precisam dos bytes. Devolve a dataURL, ou
+   null quando a foto ainda não chegou a este aparelho. */
+async function laudoFotoEmMaos(src){
+  try{ if(ehFotoRefPersist(src)){ const tmp = { f: src }; await garantirFotosDe(tmp); src = tmp.f; } }catch(e){}
+  return ehFotoDataUrlPersist(src) ? src : null;
+}
 const LAUDO_ICONE_GIRAR_ESQ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
 const LAUDO_ICONE_GIRAR_DIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+const LAUDO_ICONE_RECORTAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>';
 /* ---------- Aba: Revisão ---------- */
 /* Lista de trabalho da aba Revisão: aplica, na ordem, o filtro de situação,
    o de equipamento, o de tarefa e a busca. É a MESMA lista usada pelas setas
@@ -27904,6 +28018,7 @@ window.addEventListener("keydown", (e)=>{
   try{
     const v = document.getElementById("laudoViewer"); if(!v) return;
     if(e.ctrlKey || e.metaKey || e.altKey) return;
+    if(__lvRecorte){ if(e.key==="Escape"){ e.preventDefault(); App.laudoCancelarRecorte(); } return; }
     const idx = Number(v.dataset.idx);
     if(e.key==="ArrowLeft" || e.key==="ArrowRight"){
       e.preventDefault();
@@ -27999,9 +28114,98 @@ function laudoSheetGaleriaHtml(item){
     </div>
   </div>`;
 }
+/* Recorte com zoom (06/12/2026): null = visualizador normal. */
+let __lvRecorte = null;
+function laudoViewerRecorteHtml(idx){
+  const f = __laudoGaleria[idx], s = __lvRecorte;
+  return `<div class="laudo-viewer lv-recortando" id="laudoViewer" data-idx="${idx}">
+    <div class="laudo-viewer-top">
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Recortar · ${escapeHtml(f.rot)}</span>
+      <button class="lb-close" style="position:static" onclick="App.laudoFecharViewer()" aria-label="Fechar">${ic('close')}</button>
+    </div>
+    <div class="laudo-viewer-img lv-recorte-area"><div class="lv-recorte-quadro" id="lvQuadro"><img data-imgref="${imgReg(s.src)}" alt="${escapeHtml(f.rot)}" draggable="false"></div></div>
+    <div class="laudo-viewer-lado lv-recorte-ctl">
+      <div class="lv-recorte-dica">Aproxime com a rolagem do mouse, com os botões abaixo ou com dois dedos, e arraste para enquadrar. O que aparece no quadro é o que será salvo, na mesma proporção da foto. A foto original continua no cadastro.</div>
+      <div class="lv-recorte-zoom">
+        <button onclick="App.laudoRecorteZoom(-1)" aria-label="Afastar">−</button>
+        <input type="range" id="lvZoom" min="100" max="${Math.round(s.zMax*100)}" step="5" value="${Math.round(s.z*100)}" oninput="App.laudoRecorteZoomPara(this.value)" aria-label="Zoom">
+        <button onclick="App.laudoRecorteZoom(1)" aria-label="Aproximar">+</button>
+        <b id="lvZoomTxt">${lvZoomTexto(s.z)}</b>
+      </div>
+      <div class="lv-recorte-acoes">
+        <button onclick="App.laudoCancelarRecorte()">Cancelar</button>
+        <button class="lv-salvar" onclick="App.laudoSalvarRecorte()">${ic('check')} Salvar como nova foto</button>
+      </div>
+    </div>
+  </div>`;
+}
+/* Ajusta o quadro ao espaço livre, sempre na proporção da foto. */
+function lvRecorteAjustar(){
+  const s = __lvRecorte, v = document.getElementById("laudoViewer");
+  if(!s || !v) return;
+  const area = v.querySelector(".lv-recorte-area"), q = v.querySelector("#lvQuadro");
+  if(!area || !q) return;
+  const aw = Math.max(40, area.clientWidth - 24), ah = Math.max(40, area.clientHeight - 24);
+  const r = s.w / s.h;
+  let fw = aw, fh = aw / r;
+  if(fh > ah){ fh = ah; fw = ah * r; }
+  s.fw = Math.max(1, Math.round(fw)); s.fh = Math.max(1, Math.round(fh));
+  q.style.width = s.fw + "px"; q.style.height = s.fh + "px";
+  lvRecorteDesenhar();
+}
+function lvRecorteDesenhar(){
+  const s = __lvRecorte, v = document.getElementById("laudoViewer");
+  if(!s || !v) return;
+  const img = v.querySelector("#lvQuadro img");
+  if(img) img.style.transform = `translate(${-s.u * s.fw * s.z}px, ${-s.v * s.fh * s.z}px) scale(${s.z})`;
+  const r = v.querySelector("#lvZoom"); if(r && document.activeElement !== r) r.value = Math.round(s.z * 100);
+  const t = v.querySelector("#lvZoomTxt"); if(t) t.textContent = lvZoomTexto(s.z);
+}
+/* Arrastar = enquadrar; dois dedos = zoom; rolagem do mouse = zoom no ponto
+   do cursor. Só mexe no estado do recorte — nada é gravado antes de Salvar. */
+function lvRecorteMontar(el){
+  const q = el && el.querySelector("#lvQuadro"); if(!q) return;
+  const pts = new Map(); let ini = null;
+  const comecar = ()=>{
+    const s = __lvRecorte; if(!s){ ini = null; return; }
+    const l = [...pts.values()];
+    if(l.length === 1) ini = { modo:"mover", x:l[0].x, y:l[0].y, u:s.u, v:s.v };
+    else if(l.length >= 2) ini = { modo:"pinca", d: Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) || 1, z:s.z };
+    else ini = null;
+  };
+  q.addEventListener("pointerdown", e=>{ e.preventDefault(); try{ q.setPointerCapture(e.pointerId); }catch(_){} pts.set(e.pointerId, { x:e.clientX, y:e.clientY }); comecar(); });
+  q.addEventListener("pointermove", e=>{
+    const s = __lvRecorte; if(!s || !ini || !pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    const l = [...pts.values()];
+    if(ini.modo === "mover" && l.length === 1){
+      s.u = ini.u - (l[0].x - ini.x) / (s.fw * s.z);
+      s.v = ini.v - (l[0].y - ini.y) / (s.fh * s.z);
+      lvRecorteLimitar(s);
+    }else if(ini.modo === "pinca" && l.length >= 2){
+      const b = q.getBoundingClientRect();
+      const mx = ((l[0].x + l[1].x) / 2 - b.left) / b.width, my = ((l[0].y + l[1].y) / 2 - b.top) / b.height;
+      lvRecorteZoomEm(s, ini.z * (Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) / ini.d), mx, my);
+    }
+    lvRecorteDesenhar();
+  });
+  const soltar = e=>{ pts.delete(e.pointerId); comecar(); };
+  q.addEventListener("pointerup", soltar);
+  q.addEventListener("pointercancel", soltar);
+  q.addEventListener("wheel", e=>{
+    const s = __lvRecorte; if(!s) return;
+    e.preventDefault();
+    const b = q.getBoundingClientRect();
+    lvRecorteZoomEm(s, s.z * Math.exp(-e.deltaY * 0.0015), (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
+    lvRecorteDesenhar();
+  }, { passive:false });
+  lvRecorteAjustar();
+}
+window.addEventListener("resize", ()=>{ try{ if(__lvRecorte) lvRecorteAjustar(); }catch(e){} });
 function laudoViewerHtml(idx){
   const f = __laudoGaleria[idx];
   if(!f) return "";
+  if(__lvRecorte && __lvRecorte.idx === idx) return laudoViewerRecorteHtml(idx);
   const n = __laudoGaleria.length;
   /* 04/12/2026: as duas fotos do risco que vão para o laudo ficam marcadas
      (faixa e título), e foto do risco pode ser escolhida como 1ª ou 2ª. */
@@ -28014,16 +28218,19 @@ function laudoViewerHtml(idx){
       <button class="lb-close" style="position:static" onclick="App.laudoFecharViewer()">${ic('close')}</button>
     </div>
     <div class="laudo-viewer-img"><img data-imgref="${imgReg(f.src)}" alt="${escapeHtml(f.rot)}"></div>
+    <div class="laudo-viewer-lado">
     ${f.onde==="risco" && itemV ? `<div class="laudo-viewer-laudo"><span>Usar no laudo como</span>
       <button class="${slot===0?'ativa':''}" onclick="App.laudoDefinirFotoLaudo(${idx},0)">${slot===0?ic('check'):''} 1ª foto</button>
       <button class="${slot===1?'ativa':''}" onclick="App.laudoDefinirFotoLaudo(${idx},1)">${slot===1?ic('check'):''} 2ª foto</button></div>` : ""}
     ${n>1? `<div class="laudo-viewer-tira">${__laudoGaleria.map((g,i)=>{ const sl = slotDe(g); return `<button class="${[i===idx?'ativa':'', sl>=0?'no-laudo':''].filter(Boolean).join(' ')}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(g.rot)}" aria-label="${escapeHtml(g.rot)}"><img data-mini data-imgref="${imgReg(g.src)}" alt=""><em>${sl>=0 ? 'LAUDO ' + (sl+1) : (g.onde==="maquina"?"EQUIP.":"RISCO")}</em></button>`; }).join("")}</div>`:""}
     <div class="laudo-viewer-nav">
-      ${n>1? `<button ${idx<=0?'disabled':''} onclick="App.laudoVerFotoGaleria(${idx-1})" aria-label="Anterior">${ic('back')}</button>`:""}
+      ${n>1? `<button class="lv-passo" ${idx<=0?'disabled':''} onclick="App.laudoVerFotoGaleria(${idx-1})" aria-label="Anterior">${ic('back')}</button>`:""}
       <button class="lv-girar" onclick="App.laudoRotacionarFoto(${idx},-90)" title="Girar 90° à esquerda (salva sozinho)" aria-label="Girar à esquerda">${LAUDO_ICONE_GIRAR_ESQ}</button>
       <button class="lv-girar" onclick="App.laudoRotacionarFoto(${idx},90)" title="Girar 90° à direita (salva sozinho)" aria-label="Girar à direita">${LAUDO_ICONE_GIRAR_DIR}</button>
+      <button class="lv-girar" onclick="App.laudoRecortarFoto(${idx})" title="Recortar com zoom (salva como nova foto, a original fica)" aria-label="Recortar com zoom">${LAUDO_ICONE_RECORTAR}</button>
       <button class="lv-girar" onclick="App.laudoBaixarFoto(${idx})" title="Baixar a foto" aria-label="Baixar a foto">${ic('download')}</button>
-      ${n>1? `<button ${idx>=n-1?'disabled':''} onclick="App.laudoVerFotoGaleria(${idx+1})" aria-label="Próxima">${ic('arrowR')}</button>`:""}
+      ${n>1? `<button class="lv-passo" ${idx>=n-1?'disabled':''} onclick="App.laudoVerFotoGaleria(${idx+1})" aria-label="Próxima">${ic('arrowR')}</button>`:""}
+    </div>
     </div>
   </div>`;
 }
@@ -34083,7 +34290,11 @@ Devolver agora?`)) return;
     const item = laudoItemPorId(__laudoGaleriaItemId);
     if(!f || !f.campo || !item){ toast("Não foi possível girar esta foto", false); return; }
     try{
-      const novo = await rotacionarDataUrl(f.src, graus);
+      /* 06/12/2026: a foto costuma estar guardada só como referência ao banco
+         do aparelho — girar a referência falhava sempre. */
+      const src = await laudoFotoEmMaos(f.src);
+      if(!src){ toast("Esta foto ainda não está neste aparelho — sincronize e tente de novo", false); return; }
+      const novo = await rotacionarDataUrl(src, graus);
       if(!laudoGravarFoto(item, f, novo)){ toast("Não foi possível salvar a foto girada", false); return; }
       marcarAlterado();
       render();
@@ -34187,8 +34398,10 @@ Devolver agora?`)) return;
   },
   laudoVerFotoGaleria(idx){
     if(idx < 0 || idx >= __laudoGaleria.length) return;
+    if(__lvRecorte && __lvRecorte.idx !== idx) __lvRecorte = null;
     const antigo = document.getElementById("laudoViewer");
     const rolagem = antigo && antigo.querySelector(".laudo-viewer-tira") ? antigo.querySelector(".laudo-viewer-tira").scrollLeft : 0;
+    const rolagemV = antigo && antigo.querySelector(".laudo-viewer-tira") ? antigo.querySelector(".laudo-viewer-tira").scrollTop : 0;
     if(antigo) antigo.remove();
     const div = document.createElement("div");
     div.innerHTML = laudoViewerHtml(idx);
@@ -34197,11 +34410,76 @@ Devolver agora?`)) return;
     document.body.appendChild(el);
     try{
       const tira = el.querySelector(".laudo-viewer-tira"), ativa = tira && tira.querySelector(".ativa");
-      if(tira){ tira.scrollLeft = rolagem; if(ativa && ativa.scrollIntoView) ativa.scrollIntoView({ block:"nearest", inline:"nearest" }); }
+      if(tira){ tira.scrollLeft = rolagem; tira.scrollTop = rolagemV; if(ativa && ativa.scrollIntoView) ativa.scrollIntoView({ block:"nearest", inline:"nearest" }); }
     }catch(e){}
     hidratarImagens();
+    if(__lvRecorte) lvRecorteMontar(el);
   },
-  laudoFecharViewer(){ const el = document.getElementById("laudoViewer"); if(el) el.remove(); },
+  laudoFecharViewer(){ __lvRecorte = null; const el = document.getElementById("laudoViewer"); if(el) el.remove(); },
+  /* ---- Recorte com zoom (06/12/2026) ----
+     Entra: lê a foto real e o tamanho dela. Salva: o trecho do quadro vira
+     foto NOVA do mesmo dono (laudoGravarRecorte) — a original fica. */
+  async laudoRecortarFoto(idx){
+    const f = __laudoGaleria[idx];
+    const item = laudoItemPorId(__laudoGaleriaItemId);
+    if(!f || !f.campo || !item){ toast("Não foi possível recortar esta foto", false); return; }
+    if(item.proj && recusarSeArquivado(item.proj.id)) return;
+    const src = await laudoFotoEmMaos(f.src);
+    if(!src){ toast("Esta foto ainda não está neste aparelho — sincronize e tente de novo", false); return; }
+    try{
+      const dim = await new Promise((ok, falha)=>{
+        const im = new Image();
+        im.onload = ()=> ok({ w: im.naturalWidth || im.width, h: im.naturalHeight || im.height });
+        im.onerror = ()=> falha(new Error("imagem inválida"));
+        im.src = src;
+      });
+      if(!dim.w || !dim.h) throw new Error("sem tamanho");
+      const zMax = lvRecorteZoomMax(dim.w, dim.h);
+      if(zMax <= 1){ toast("Esta foto é pequena demais para recortar", false); return; }
+      __lvRecorte = { idx, src, w: dim.w, h: dim.h, z: 1, u: 0, v: 0, fw: 1, fh: 1, zMax };
+      App.laudoVerFotoGaleria(idx);
+    }catch(e){
+      __lvRecorte = null;
+      toast("Não foi possível recortar esta foto", false);
+    }
+  },
+  laudoRecorteZoom(dir){
+    const s = __lvRecorte; if(!s) return;
+    lvRecorteZoomEm(s, s.z * (dir > 0 ? 1.25 : 0.8), 0.5, 0.5);
+    lvRecorteDesenhar();
+  },
+  laudoRecorteZoomPara(valor){
+    const s = __lvRecorte; if(!s) return;
+    lvRecorteZoomEm(s, (Number(valor)||100) / 100, 0.5, 0.5);
+    lvRecorteDesenhar();
+  },
+  laudoCancelarRecorte(){
+    const s = __lvRecorte;
+    __lvRecorte = null;
+    if(s) App.laudoVerFotoGaleria(s.idx);
+  },
+  async laudoSalvarRecorte(){
+    const s = __lvRecorte; if(!s) return;
+    const f = __laudoGaleria[s.idx];
+    const item = laudoItemPorId(__laudoGaleriaItemId);
+    if(!f || !f.campo || !item){ toast("Não foi possível salvar o recorte", false); return; }
+    if(item.proj && recusarSeArquivado(item.proj.id)) return;
+    if(s.z < 1.02){ toast("Aproxime a imagem antes de salvar — sem zoom o recorte sairia igual à foto", false); return; }
+    let novo;
+    try{ novo = await recortarDataUrl(s.src, lvRecorteRegiao(s), 1920); }
+    catch(e){ toast("Não foi possível salvar o recorte", false); return; }
+    const r = laudoGravarRecorte(item, f, novo);
+    if(!r){ toast("Não foi possível salvar o recorte", false); return; }
+    __lvRecorte = null;
+    marcarAlterado();
+    render();
+    if(document.getElementById("overlayRoot")) abrirOverlay(laudoSheetGaleriaHtml(item));
+    __laudoGaleria = laudoFotosDoItem(item);
+    __laudoGaleriaItemId = item.risco.id;
+    const i = __laudoGaleria.findIndex(g=> g.onde === f.onde && g.campo === "fotosOutras" && g.idx === r.idx);
+    App.laudoVerFotoGaleria(i >= 0 ? i : 0);
+    toast(r.slot >= 0 ? `Recorte salvo como nova foto e colocado como ${r.slot+1}ª foto do laudo — a original continua no cadastro` : "Recorte salvo como nova foto — a original continua no cadastro");
+  },
   /* Escolher a 1ª/2ª foto do laudo (04/12/2026). Só grava a POSIÇÃO
      (risco.fotosLaudoIdx); nenhuma foto muda de lugar — ver
      laudoPosicoesFotosLaudo. Foto que já estava na outra vaga troca de lugar
