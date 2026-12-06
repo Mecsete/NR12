@@ -64,6 +64,21 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 06/12/2026 17:56
+
+**Visualizador de fotos: zoom com a rolagem do mouse e X vermelho.**
+
+- Com o mouse sobre a foto, a rolagem aproxima e afasta, no ponto onde está
+  o cursor. Com zoom, arrastar a foto leva a qualquer região dela. No
+  celular, dois dedos fazem o mesmo. Duplo clique alterna entre aproximar e a
+  foto inteira; "Ajustar à tela" (ou Esc) volta à foto inteira.
+- O zoom é só para olhar: nada é gravado. Trocar de foto volta ao tamanho
+  normal.
+- Apertar "Recortar com zoom" com a foto ampliada já abre o recorte no
+  trecho que estava na tela.
+- O botão de fechar (X) do visualizador fica vermelho, no canto superior
+  direito.
+
 ## 06/12/2026 17:02
 
 **Fotos do laudo: girar funcionando, recorte com zoom e foto maior na tela.**

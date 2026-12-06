@@ -15794,6 +15794,56 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 06/12/2026: zoom de visualizacao com a rolagem do mouse */
+  {
+    console.log("\n[t225] laudo: zoom de visualizacao na foto");
+    const novaArea = ()=> ({ cw:1000, ch:800, bx:100, by:0, dw:800, dh:800, X:100, Y:0, z:1, zMax:4 });
+    t("no zoom 1 a foto fica onde estava", ()=>{
+      const s = C.lvZoomLimitar(novaArea());
+      eq(s.X, 100); eq(s.Y, 0);
+    });
+    t("rolagem aproxima mantendo parado o ponto sob o mouse", ()=>{
+      const s = novaArea();
+      C.lvZoomEm(s, 2, 500, 400);
+      eq(s.z, 2); eq(s.X, -300); eq(s.Y, -400);
+      eq((500 - s.X) / (s.dw * s.z), 0.5, "o ponto sob o cursor andou");
+    });
+    t("arrastar alcanca qualquer regiao, sem sair da foto", ()=>{
+      const s = novaArea(); C.lvZoomEm(s, 2, 500, 400);
+      s.X = 50; s.Y = 90; C.lvZoomLimitar(s); eq(s.X, 0); eq(s.Y, 0);
+      s.X = -900; s.Y = -2000; C.lvZoomLimitar(s); eq(s.X, -600); eq(s.Y, -800);
+    });
+    t("zoom respeita o maximo e volta a foto inteira", ()=>{
+      const s = novaArea();
+      C.lvZoomEm(s, 50, 500, 400); eq(s.z, 4);
+      C.lvZoomEm(s, 0.1, 10, 10); eq(s.z, 1); eq(s.X, 100); eq(s.Y, 0);
+    });
+    t("recortar com zoom comeca no trecho da tela", ()=>{
+      const s = novaArea(); C.lvZoomEm(s, 2, 500, 400);
+      const r = C.lvZoomParaRecorte(s, 4.8);
+      eq(r.z, 1.6); eq(r.u, 0.1875); eq(r.v, 0.1875);
+      const r1 = C.lvZoomParaRecorte(C.lvZoomLimitar(novaArea()), 4.8);
+      eq(r1.z, 1); eq(r1.u, 0); eq(r1.v, 0);
+    });
+    t("rolagem do Firefox (em linhas) vira pixels", ()=>{
+      eq(C.lvRodaDelta({ deltaMode:1, deltaY:3 }), 99);
+      eq(C.lvRodaDelta({ deltaMode:0, deltaY:100 }), 100);
+    });
+    t("visualizador traz o indicador de zoom e foto sem arrastar nativo", ()=>{
+      const it = { maquina:{ id:"mX", fotoGeral:"data:image/jpeg;base64,GGGG" }, tarefa:{ id:"tX" }, area:{ id:"aX" }, risco:{ id:"r1", foto:"data:image/jpeg;base64,AAAA", fotosOutras:[] } };
+      C.laudoSheetGaleriaHtml(it);
+      const h = C.laudoViewerHtml(1);
+      ok(h.indexOf("App.laudoZoomAjustar()") > 0, "sem Ajustar a tela");
+      ok(h.indexOf('draggable="false"') > 0);
+    });
+    t("Esc com zoom volta a foto inteira antes de fechar", ()=>{
+      const i = HTML.indexOf('const v = document.getElementById("laudoViewer"); if(!v) return;');
+      const corpo = HTML.slice(i, HTML.indexOf("\n});", i));
+      ok(corpo.indexOf('if(e.key==="Escape" && __lvZoom && __lvZoom.z > 1.001){ e.preventDefault(); App.laudoZoomAjustar(); return; }') > 0);
+      ok(corpo.indexOf('if(e.key==="Escape" && __lvZoom') < corpo.indexOf('}else if(e.key==="Escape"){'), "ordem errada");
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

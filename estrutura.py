@@ -6394,6 +6394,22 @@ chk("fechar o visualizador zera o recorte",
 chk("layout em coluna so em tela larga deitada",
     novo.count("@media (min-width:900px) and (orientation:landscape){") == 1)
 
+print("\n=== 229. LAUDO: ZOOM DE VISUALIZACAO NA FOTO E X VERMELHO (06/12/2026) ===")
+_zoom = novo[novo.index("let __lvZoom = null;"):novo.index("function laudoViewerHtml(idx){")]
+chk("zoom de visualizacao nao grava nada",
+    all(x not in _zoom for x in ["marcarAlterado", "atualizadoEm", "laudoGravarFoto", "STATE", "fotosOutras"]))
+_ajz = novo[novo.index("  laudoZoomAjustar(){"):novo.index("  laudoRecorteZoom(dir){")]
+chk("Ajustar a tela so volta o zoom (nada gravado)",
+    all(x not in _ajz for x in ["marcarAlterado", "atualizadoEm", "STATE"]))
+chk("trocar de foto e fechar zeram o zoom",
+    "    __lvZoom = null;" + chr(10) in novo[novo.index("  laudoVerFotoGaleria(idx){"):novo.index("  laudoFecharViewer(){")]
+    and "laudoFecharViewer(){ __lvRecorte = null; __lvZoom = null;" in novo)
+chk("rolagem do mouse no zoom nao e passiva (impede a pagina de rolar)",
+    _zoom.count("{ passive:false }") == 1)
+chk("recorte herda o zoom da tela",
+    "const ini = zv ? lvZoomParaRecorte(zv, zMax) : { z: 1, u: 0, v: 0 };" in novo)
+chk("X do visualizador vermelho", ".laudo-viewer-top .lb-close{" in novo and "background:#E0362C" in novo)
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 
