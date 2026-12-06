@@ -64,6 +64,22 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 06/12/2026 18:09
+
+**Laudo: usar uma foto do equipamento como foto do risco.**
+
+- Ao abrir uma foto do equipamento no visualizador aparecem os botões "Usar
+  no laudo deste risco como 1ª foto / 2ª foto", iguais aos das fotos do
+  risco. A foto passa a sair no laudo impresso desse risco e nas miniaturas
+  RISCO / RISCO 2, e fica marcada como LAUDO 1/2 na faixa.
+- A foto NÃO é copiada: o risco só aponta para ela, que continua guardada uma
+  vez, no equipamento. Nada duplica na galeria, no Word nem na nuvem.
+- O apontamento é pela própria foto, não pela posição: apagar ou reordenar
+  fotos do equipamento nunca troca a foto do laudo por outra. Se ela for
+  apagada, o laudo volta à regra de sempre. Girar a foto mantém a escolha.
+- O Excel da Corteva continua com a foto principal do risco na coluna da
+  foto do risco.
+
 ## 06/12/2026 17:56
 
 **Visualizador de fotos: zoom com a rolagem do mouse e X vermelho.**

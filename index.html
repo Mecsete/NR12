@@ -3641,7 +3641,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "06/12/2026 17:56";
+const APP_BUILD = "06/12/2026 18:09";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -26901,20 +26901,58 @@ function laudoFotosDoItem(item){
    chegaria ao outro aparelho e uma foto poderia sumir de lá. Posição que não
    tem foto válida (apagada, perdida) é ignorada e o espaço é completado pela
    regra de sempre, então o laudo nunca fica sem foto por causa da escolha. */
-function laudoPosicoesFotosLaudo(r){
+/* FOTO DO EQUIPAMENTO COMO FOTO DO RISCO NO LAUDO (06/12/2026). A foto NÃO é
+   copiada: o risco guarda só "m:<id da foto>" em fotosLaudoIdx, e a foto
+   continua guardada uma vez, no equipamento — nada duplica na galeria, no
+   Word nem na nuvem. Pela IDENTIDADE da foto, e não pela posição: apagar ou
+   reordenar fotos do equipamento nunca troca a foto do laudo por outra; se
+   ela for apagada, a vaga volta para a regra de sempre. Aparelho com versão
+   antiga ignora a entrada (só aceita número) e usa a regra de sempre. */
+function laudoIdDaFoto(s){
+  if(ehFotoRefPersist(s)) return s.slice(FOTO_REF_PREFIXO.length);
+  if(ehFotoDataUrlPersist(s) && typeof fotoCalcularId === "function") return fotoCalcularId(s);
+  return "";
+}
+function laudoFotoDaMaquinaPorPos(m, p){
+  if(!m || typeof p !== "string" || p.indexOf("m:") !== 0 || p.length < 3) return null;
+  const id = p.slice(2);
+  const lista = [m.fotoGeral, m.fotoPlaqueta].concat(Array.isArray(m.fotosOutras) ? m.fotosOutras : []);
+  return lista.find(s=> laudoFotoValida(s) && laudoIdDaFoto(s) === id) || null;
+}
+function laudoPosicoesFotosLaudo(r, m){
   const todas = [r.foto].concat(Array.isArray(r.fotosOutras) ? r.fotosOutras : []);
-  const valida = p=> Number.isInteger(p) && p >= 0 && p < todas.length && !!laudoFotoValida(todas[p]);
+  const valida = p=> (Number.isInteger(p) && p >= 0 && p < todas.length && !!laudoFotoValida(todas[p])) || !!laudoFotoDaMaquinaPorPos(m, p);
   const sel = [];
   (Array.isArray(r.fotosLaudoIdx) ? r.fotosLaudoIdx : []).forEach(p=>{ if(sel.length < 2 && valida(p) && !sel.includes(p)) sel.push(p); });
   [0, 1].forEach(p=>{ if(sel.length < 2 && valida(p) && !sel.includes(p)) sel.push(p); });
   return sel;
 }
-function laudoFotosDoRiscoNoLaudo(r){
+function laudoFotosDoRiscoNoLaudo(r, m){
   const todas = [r.foto].concat(Array.isArray(r.fotosOutras) ? r.fotosOutras : []);
-  return laudoPosicoesFotosLaudo(r).map(p=> todas[p]);
+  return laudoPosicoesFotosLaudo(r, m).map(p=> typeof p === "number" ? todas[p] : laudoFotoDaMaquinaPorPos(m, p));
 }
-function laudoPosDaFoto(f){ return !f || f.onde !== "risco" ? -1 : (f.campo === "foto" ? 0 : f.idx + 1); }
-function laudoSlotFotoNoLaudo(r, f){ const p = laudoPosDaFoto(f); return p < 0 ? -1 : laudoPosicoesFotosLaudo(r).indexOf(p); }
+function laudoPosDaFoto(f){
+  if(!f) return -1;
+  if(f.onde === "risco") return f.campo === "foto" ? 0 : f.idx + 1;
+  if(f.onde === "maquina"){ const id = laudoIdDaFoto(f.src); return id ? "m:" + id : -1; }
+  return -1;
+}
+function laudoSlotFotoNoLaudo(r, f, m){ const p = laudoPosDaFoto(f); return p === -1 ? -1 : laudoPosicoesFotosLaudo(r, m).indexOf(p); }
+/* Girar muda a foto (e a identidade dela): os riscos do equipamento que a
+   usavam no laudo passam a apontar para a versão girada. */
+function laudoTrocarFotoMaquinaNosRiscos(m, idVelho, idNovo){
+  if(!m || !idVelho || !idNovo || idVelho === idNovo) return 0;
+  let n = 0;
+  (m.tarefas || []).forEach(t=> (t.riscos || []).forEach(r=>{
+    if(!Array.isArray(r.fotosLaudoIdx)) return;
+    const i = r.fotosLaudoIdx.indexOf("m:" + idVelho);
+    if(i < 0) return;
+    r.fotosLaudoIdx = r.fotosLaudoIdx.map((p, k)=> k === i ? "m:" + idNovo : p);
+    r.atualizadoEm = agoraSync();
+    n++;
+  }));
+  return n;
+}
 /* Apagar a extra da posição "pos" desloca as seguintes — a escolha acompanha.
    A que foi apagada sai da escolha (o espaço volta para a regra de sempre). */
 function laudoAjustarFotosLaudoAposRemover(idxs, pos){
@@ -26944,12 +26982,16 @@ function laudoGravarRecorte(item, f, dataUrl){
   if(!item || !f || !f.campo || !dataUrl) return null;
   const alvo = f.onde === "maquina" ? item.maquina : item.risco;
   if(!alvo) return null;
-  const slot = f.onde === "risco" ? laudoSlotFotoNoLaudo(item.risco, f) : -1;
-  const vagas = slot >= 0 ? laudoPosicoesFotosLaudo(item.risco) : null;
+  const slot = item.risco ? laudoSlotFotoNoLaudo(item.risco, f, item.maquina) : -1;
+  const vagas = slot >= 0 ? laudoPosicoesFotosLaudo(item.risco, item.maquina) : null;
   if(!Array.isArray(alvo.fotosOutras)) alvo.fotosOutras = [];
   alvo.fotosOutras.push(dataUrl);
   const idx = alvo.fotosOutras.length - 1;
-  if(slot >= 0){ vagas[slot] = idx + 1; item.risco.fotosLaudoIdx = vagas; }
+  if(slot >= 0){
+    vagas[slot] = f.onde === "maquina" ? laudoPosDaFoto({ onde:"maquina", src:dataUrl }) : idx + 1;
+    item.risco.fotosLaudoIdx = vagas;
+    if(f.onde === "maquina") item.risco.atualizadoEm = agoraSync();
+  }
   alvo.atualizadoEm = agoraSync();
   return { idx, slot };
 }
@@ -27606,7 +27648,7 @@ function laudoMiniatura(item, tipo){
   /* 03/12/2026: "risco2" = segunda foto do risco (some quando não há); tocar
      na miniatura abre AQUELA foto direto em tela cheia, com as demais
      embaixo para navegar — sem passar pela folha da galeria. */
-  const fotosRisco = laudoFotosDoRiscoNoLaudo(item.risco);  // 04/12/2026: exatamente as do laudo impresso, na mesma ordem
+  const fotosRisco = laudoFotosDoRiscoNoLaudo(item.risco, item.maquina);  // 04/12/2026: exatamente as do laudo impresso, na mesma ordem
   const foto = tipo==="equipamento"
     ? (laudoFotoValida(item.maquina.fotoGeral) || laudoFotoValida(item.maquina.fotoPlaqueta) || laudoFotoValida((item.maquina.fotosOutras||[])[0]))
     : (tipo==="risco2" ? fotosRisco[1] : fotosRisco[0]);
@@ -28144,7 +28186,7 @@ function laudoSheetGaleriaHtml(item){
   __laudoGaleria = fotos;
   __laudoGaleriaItemId = item.risco.id;
   const nomeRisco = nomeRiscoNaTela(item.risco);
-  const grid = fotos.map((f,i)=>{ const sl = laudoSlotFotoNoLaudo(item.risco, f); return `<button class="${sl>=0?'no-laudo':''}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(f.rot)}">
+  const grid = fotos.map((f,i)=>{ const sl = laudoSlotFotoNoLaudo(item.risco, f, item.maquina); return `<button class="${sl>=0?'no-laudo':''}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(f.rot)}">
       <img data-mini data-imgref="${imgReg(f.src)}"><em>${sl>=0 ? 'Laudo ' + (sl+1) + ' · ' : ''}${escapeHtml(f.rot)}</em></button>`; }).join("");
   return `<div class="sheet-overlay" id="overlayInner" onclick="if(event.target===this)App.fecharModal()">
     <div class="sheet" style="max-height:82vh;overflow:auto">
@@ -28330,7 +28372,7 @@ function laudoViewerHtml(idx){
   /* 04/12/2026: as duas fotos do risco que vão para o laudo ficam marcadas
      (faixa e título), e foto do risco pode ser escolhida como 1ª ou 2ª. */
   const itemV = laudoItemPorId(__laudoGaleriaItemId);
-  const slotDe = g=> itemV ? laudoSlotFotoNoLaudo(itemV.risco, g) : -1;
+  const slotDe = g=> itemV ? laudoSlotFotoNoLaudo(itemV.risco, g, itemV.maquina) : -1;
   const slot = slotDe(f);
   return `<div class="laudo-viewer" id="laudoViewer" data-idx="${idx}">
     <div class="laudo-viewer-top">
@@ -28339,7 +28381,7 @@ function laudoViewerHtml(idx){
     </div>
     <div class="laudo-viewer-img"><img data-imgref="${imgReg(f.src)}" alt="${escapeHtml(f.rot)}" draggable="false"><div class="lv-zoom-info"><b>1,0×</b><button onclick="App.laudoZoomAjustar()">Ajustar à tela</button></div></div>
     <div class="laudo-viewer-lado">
-    ${f.onde==="risco" && itemV ? `<div class="laudo-viewer-laudo"><span>Usar no laudo como</span>
+    ${(f.onde==="risco" || f.onde==="maquina") && itemV ? `<div class="laudo-viewer-laudo"><span>${f.onde==="maquina" ? "Usar no laudo deste risco como" : "Usar no laudo como"}</span>
       <button class="${slot===0?'ativa':''}" onclick="App.laudoDefinirFotoLaudo(${idx},0)">${slot===0?ic('check'):''} 1ª foto</button>
       <button class="${slot===1?'ativa':''}" onclick="App.laudoDefinirFotoLaudo(${idx},1)">${slot===1?ic('check'):''} 2ª foto</button></div>` : ""}
     ${n>1? `<div class="laudo-viewer-tira">${__laudoGaleria.map((g,i)=>{ const sl = slotDe(g); return `<button class="${[i===idx?'ativa':'', sl>=0?'no-laudo':''].filter(Boolean).join(' ')}" onclick="App.laudoVerFotoGaleria(${i})" title="${escapeHtml(g.rot)}" aria-label="${escapeHtml(g.rot)}"><img data-mini data-imgref="${imgReg(g.src)}" alt=""><em>${sl>=0 ? 'LAUDO ' + (sl+1) : (g.onde==="maquina"?"EQUIP.":"RISCO")}</em></button>`; }).join("")}</div>`:""}
@@ -34416,6 +34458,7 @@ Devolver agora?`)) return;
       if(!src){ toast("Esta foto ainda não está neste aparelho — sincronize e tente de novo", false); return; }
       const novo = await rotacionarDataUrl(src, graus);
       if(!laudoGravarFoto(item, f, novo)){ toast("Não foi possível salvar a foto girada", false); return; }
+      if(f.onde === "maquina") laudoTrocarFotoMaquinaNosRiscos(item.maquina, laudoIdDaFoto(f.src), laudoIdDaFoto(novo));
       marcarAlterado();
       render();
       const galeriaAberta = !!document.getElementById("overlayRoot");
@@ -34615,10 +34658,11 @@ Devolver agora?`)) return;
   laudoDefinirFotoLaudo(idx, slot){
     const f = __laudoGaleria[idx];
     const item = laudoItemPorId(__laudoGaleriaItemId);
-    if(!f || f.onde !== "risco" || !item || (slot !== 0 && slot !== 1)) return;
+    if(!f || (f.onde !== "risco" && f.onde !== "maquina") || !item || (slot !== 0 && slot !== 1)) return;
     if(item.proj && recusarSeArquivado(item.proj.id)) return;
     const pos = laudoPosDaFoto(f);
-    const atual = laudoPosicoesFotosLaudo(item.risco);
+    if(pos === -1){ toast("Esta foto ainda não está neste aparelho — sincronize e tente de novo", false); return; }
+    const atual = laudoPosicoesFotosLaudo(item.risco, item.maquina);
     const novo = [atual[0], atual[1]];
     const jaEm = novo.indexOf(pos);
     if(jaEm === slot){ toast("Esta já é a " + (slot+1) + "ª foto do laudo"); return; }
@@ -34630,7 +34674,7 @@ Devolver agora?`)) return;
     render();
     if(document.getElementById("overlayRoot")) abrirOverlay(laudoSheetGaleriaHtml(item));
     App.laudoVerFotoGaleria(idx);
-    toast((slot+1) + "ª foto do laudo definida");
+    toast(f.onde === "maquina" ? "Foto do equipamento usada como " + (slot+1) + "ª foto do laudo deste risco (sem copiar a foto)" : (slot+1) + "ª foto do laudo definida");
   },
   /* Baixar a foto aberta no visualizador (03/12/2026). Lê a foto num objeto à
      parte (o projeto não é tocado) e entrega pelo mesmo caminho das
@@ -39761,7 +39805,7 @@ function lpMaiorPLrDoEquipamento(itens){
              menos uma, e nada sugere que esteja faltando alguma coisa.
              04/12/2026: quais duas vale a escolha feita na revisão
              (laudoFotosDoRiscoNoLaudo); sem escolha, a regra de sempre. */
-          const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);
+          const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r, it.maquina) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);
           const evs = [];
           for(const f of fotos.slice(0,2)) evs.push(await reduzirFoto(f, 460));
           const evsOk = evs.filter(Boolean);

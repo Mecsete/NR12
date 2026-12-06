@@ -3960,7 +3960,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ok(HTML.indexOf(".lp-rc-leg{") < 0, "sobrou o estilo da legenda");
   });
   t("as duas fotos são a principal do risco e a primeira extra", ()=>{
-    ok(funcao("blocosEquipamentos").indexOf('const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);') > 0);  /* 04/12/2026: sem escolha, mesma regra de sempre */
+    ok(funcao("blocosEquipamentos").indexOf('const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r, it.maquina) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);') > 0);  /* 04/12/2026: sem escolha, mesma regra de sempre */
   });
   t("sem foto nenhuma, a coluna de evidência não é desenhada", ()=>{
     ok(funcao("blocosEquipamentos").indexOf('${evsOk.length? `<div class="lp-rc-col ev">') > 0,
@@ -15697,7 +15697,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(C.laudoSlotFotoNoLaudo(r, { onde:"maquina", campo:"fotoGeral", idx:-1 }), -1);
     });
     t("laudo impresso usa a mesma regra", ()=>{
-      ok(HTML.indexOf('const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);') > 0);
+      ok(HTML.indexOf('const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r, it.maquina) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);') > 0);
     });
   }
 
@@ -15841,6 +15841,66 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const corpo = HTML.slice(i, HTML.indexOf("\n});", i));
       ok(corpo.indexOf('if(e.key==="Escape" && __lvZoom && __lvZoom.z > 1.001){ e.preventDefault(); App.laudoZoomAjustar(); return; }') > 0);
       ok(corpo.indexOf('if(e.key==="Escape" && __lvZoom') < corpo.indexOf('}else if(e.key==="Escape"){'), "ordem errada");
+    });
+  }
+
+  /* 06/12/2026: foto do equipamento como foto do risco, sem copiar */
+  {
+    console.log("\n[t226] laudo: foto do equipamento como foto do risco");
+    const RP = "idbfoto:rp", RA = "idbfoto:ra", MG = "idbfoto:mg", MP = "idbfoto:mp", ME = "idbfoto:me";
+    const novo = ()=>({ maquina:{ id:"mq", fotoGeral:MG, fotoPlaqueta:MP, fotosOutras:[ME], tarefas:[] },
+                       risco:{ id:"rq", foto:RP, fotosOutras:[RA] } });
+    t("posicao de foto do equipamento e a identidade dela", ()=>{
+      eq(C.laudoPosDaFoto({ onde:"maquina", campo:"fotosOutras", idx:0, src:ME }), "m:me");
+      eq(C.laudoPosDaFoto({ onde:"maquina", campo:"fotoGeral", idx:-1 }), -1);
+      eq(C.laudoPosDaFoto({ onde:"risco", campo:"fotosOutras", idx:0, src:RA }), 1);
+    });
+    t("foto do equipamento escolhida sai no laudo do risco", ()=>{
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:me", 0];
+      eq(JSON.stringify(C.laudoPosicoesFotosLaudo(it.risco, it.maquina)), JSON.stringify(["m:me", 0]));
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco, it.maquina)), JSON.stringify([ME, RP]));
+      eq(C.laudoSlotFotoNoLaudo(it.risco, { onde:"maquina", campo:"fotosOutras", idx:0, src:ME }, it.maquina), 0);
+      eq(C.laudoSlotFotoNoLaudo(it.risco, { onde:"maquina", campo:"fotoGeral", idx:-1, src:MG }, it.maquina), -1);
+    });
+    t("nada foi copiado para o risco", ()=>{
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:mg"];
+      C.laudoFotosDoRiscoNoLaudo(it.risco, it.maquina);
+      eq(it.risco.foto, RP); eq(JSON.stringify(it.risco.fotosOutras), JSON.stringify([RA]));
+    });
+    t("reordenar ou apagar foto do equipamento nunca troca a foto do laudo por outra", ()=>{
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:me", 1];
+      it.maquina.fotosOutras = ["idbfoto:outra", ME];          // reordenou
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco, it.maquina)), JSON.stringify([ME, RA]));
+      it.maquina.fotosOutras = ["idbfoto:outra"];              // apagou
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco, it.maquina)), JSON.stringify([RA, RP]));
+    });
+    t("sem o equipamento (versao antiga / chamada antiga) cai na regra de sempre", ()=>{
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:me", 1];
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco)), JSON.stringify([RA, RP]));
+    });
+    t("girar a foto do equipamento mantem a escolha nos riscos que a usam", ()=>{
+      const it = novo();
+      const r2 = { id:"r2", fotosLaudoIdx:[0, "m:me"] }, r3 = { id:"r3", fotosLaudoIdx:[0, 1] };
+      it.maquina.tarefas = [{ riscos:[r2, r3] }];
+      eq(C.laudoTrocarFotoMaquinaNosRiscos(it.maquina, "me", "me2"), 1);
+      eq(JSON.stringify(r2.fotosLaudoIdx), JSON.stringify([0, "m:me2"]));
+      ok(r2.atualizadoEm, "sem carimbo");
+      eq(JSON.stringify(r3.fotosLaudoIdx), "[0,1]"); eq(r3.atualizadoEm, undefined);
+    });
+    t("recorte de foto do equipamento que estava no laudo assume a vaga", ()=>{
+      if(typeof C.fotoCalcularId !== "function") vm.runInContext('function fotoCalcularId(s){ return "h" + s.length; }', ctx);
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:mg", 0];
+      const N = "data:image/jpeg;base64,RECORTE";
+      const r = C.laudoGravarRecorte(it, { onde:"maquina", campo:"fotoGeral", idx:-1, src:MG }, N);
+      eq(r.slot, 0);
+      eq(it.maquina.fotoGeral, MG, "original tocada");
+      eq(it.maquina.fotosOutras[it.maquina.fotosOutras.length - 1], N);
+      eq(it.risco.fotosLaudoIdx[0], "m:" + C.laudoIdDaFoto(N));
+      eq(JSON.stringify(it.risco.fotosOutras), JSON.stringify([RA]), "recorte foi parar no risco");
+    });
+    t("visualizador oferece a escolha tambem na foto do equipamento", ()=>{
+      ok(HTML.indexOf('${(f.onde==="risco" || f.onde==="maquina") && itemV ?') > 0);
+      ok(HTML.indexOf('"Usar no laudo deste risco como"') > 0);
     });
   }
 

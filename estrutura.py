@@ -166,7 +166,7 @@ chk("nenhum carimbo de 'atualizadoEm' usa Date.now() direto",
 chk("os carimbos do laudo continuam existindo, agora via agoraSync",
     # 4 a partir de 22/09/2026: laudoEscolherMedida (biblioteca de medidas na
     # nova revisao em cartoes) grava medidaPropostaTipo igual a laudoSetMedida.
-    novo.count("item.risco.atualizadoEm = agoraSync();") == 5  # 04/12/2026: + escolha das fotos do laudo (laudoDefinirFotoLaudo)
+    novo.count("item.risco.atualizadoEm = agoraSync();") == 6  # 04/12/2026: + escolha das fotos do laudo (laudoDefinirFotoLaudo); 06/12/2026: + recorte de foto do equipamento que estava no laudo
     and novo.count("item.maquina.atualizadoEm = agoraSync();") == 2)
 
 print("\n=== 5. NENHUM SPREAD EM ARRAY GRANDE INTRODUZIDO ===")
@@ -1130,7 +1130,7 @@ chk("o PLr fica a direita da tabela do HRN",
     novo.find('<div class="lp-rc-hrn">') < novo.find('<div class="lp-rc-plr">')
     and ".lp-rc-plr{flex:0 0 156px;border-left:1px solid #8A8CA3" in novo)
 chk("as fotos saem sem legenda e sao no maximo duas",
-    'const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);' in novo  # 04/12/2026: escolha feita na revisao
+    'const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r, it.maquina) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);' in novo  # 04/12/2026: escolha feita na revisao; 06/12/2026: + foto do equipamento
     and "fotos.slice(0,2)" in novo
     and "DETALHE DO RISCO" not in novo
     and ".lp-rc-leg{" not in novo
@@ -6367,8 +6367,8 @@ chk("escolher a foto so grava a posicao: nenhuma foto muda de campo",
     "item.risco.fotosLaudoIdx = novo.filter(" in _def and "item.risco.atualizadoEm = agoraSync();" in _def
     and all(x not in _def for x in ["fotosOutras", ".foto =", "laudoGravarFoto", "splice"]))
 chk("laudo impresso, miniaturas e visualizador usam a mesma regra",
-    novo.count("laudoFotosDoRiscoNoLaudo(r) : [r.foto, (r.fotosOutras||[])[0]]") == 1
-    and "const fotosRisco = laudoFotosDoRiscoNoLaudo(item.risco);" in novo
+    novo.count("laudoFotosDoRiscoNoLaudo(r, it.maquina) : [r.foto, (r.fotosOutras||[])[0]]") == 1  # 06/12/2026: + equipamento
+    and "const fotosRisco = laudoFotosDoRiscoNoLaudo(item.risco, item.maquina);" in novo
     and novo.count("laudoSlotFotoNoLaudo(") >= 3)
 chk("o modulo de impressao continua removivel (so chama a regra se ela existir)",
     'typeof laudoFotosDoRiscoNoLaudo === "function"' in novo)
@@ -6409,6 +6409,19 @@ chk("rolagem do mouse no zoom nao e passiva (impede a pagina de rolar)",
 chk("recorte herda o zoom da tela",
     "const ini = zv ? lvZoomParaRecorte(zv, zMax) : { z: 1, u: 0, v: 0 };" in novo)
 chk("X do visualizador vermelho", ".laudo-viewer-top .lb-close{" in novo and "background:#E0362C" in novo)
+
+print("\n=== 230. LAUDO: FOTO DO EQUIPAMENTO COMO FOTO DO RISCO, SEM COPIAR (06/12/2026) ===")
+_def230 = novo[novo.index("  laudoDefinirFotoLaudo(idx, slot){"):novo.index("  /* Baixar a foto aberta no visualizador")]
+chk("usar foto do equipamento so grava o apontamento (nenhuma foto copiada)",
+    'f.onde !== "maquina"' in _def230 and all(x not in _def230 for x in ["fotosOutras", ".foto =", "push(", "laudoGravarFoto", "splice"]))
+chk("apontamento pela identidade da foto, nao pela posicao",
+    'if(f.onde === "maquina"){ const id = laudoIdDaFoto(f.src); return id ? "m:" + id : -1; }' in novo
+    and "return lista.find(s=> laudoFotoValida(s) && laudoIdDaFoto(s) === id) || null;" in novo)
+chk("laudo impresso, miniaturas, galeria e visualizador recebem o equipamento",
+    "laudoFotosDoRiscoNoLaudo(r, it.maquina)" in novo and "laudoFotosDoRiscoNoLaudo(item.risco, item.maquina)" in novo
+    and "laudoSlotFotoNoLaudo(item.risco, f, item.maquina)" in novo and "laudoSlotFotoNoLaudo(itemV.risco, g, itemV.maquina)" in novo)
+chk("girar foto do equipamento mantem a escolha nos riscos",
+    "if(f.onde === " + chr(34) + "maquina" + chr(34) + ") laudoTrocarFotoMaquinaNosRiscos(item.maquina, laudoIdDaFoto(f.src), laudoIdDaFoto(novo));" in novo)
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
