@@ -3641,7 +3641,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "08/12/2026 22:25";
+const APP_BUILD = "08/12/2026 23:13";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -12497,14 +12497,14 @@ const BIBLIOTECA_MEDIDAS = [
 
   { k:"prot_movel_int", g:"Proteção física", rot:"Proteção móvel com intertravamento",
     nr:["12.5.6","12.5.7"], apoio:["ABNT NBR ISO 14119","ABNT NBR ISO 14120","ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se abrir a proteção móvel de acesso {alvo}, o acionamento deve parar.",
+    pl:true, fs:"Ao se abrir a proteção móvel de acesso a {alvo}, o acionamento deve parar.",
     prop:"Instalação de proteção móvel dotada de dispositivo de intertravamento em {alvo}, de modo que a máquina opere somente com a proteção fechada e paralise as funções perigosas quando ela for aberta",
     ex:"Proteção móvel com dispositivo de intertravamento instalada em {alvo}, paralisando as funções perigosas quando aberta",
     obs:"Aplicável quando o acesso à zona de perigo é requerido mais de uma vez por turno." },
 
   { k:"prot_movel_bloq", g:"Proteção física", rot:"Proteção móvel com intertravamento e bloqueio",
     nr:["12.5.6","12.5.8","12.5.9.1"], apoio:["ABNT NBR ISO 14119","ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se comandar a abertura da proteção {alvo}, o bloqueio só deve liberar após a parada completa do movimento.",
+    pl:true, fs:"Ao se comandar a abertura da proteção de {alvo}, o bloqueio só deve liberar após a parada completa do movimento.",
     prop:"Instalação de proteção móvel com dispositivo de intertravamento com bloqueio em {alvo}, mantendo-a fechada e bloqueada até a cessação completa do movimento",
     ex:"Proteção móvel com intertravamento e bloqueio instalada em {alvo}, mantida fechada até a parada completa do movimento",
     obs:"Exigido quando a abertura permitir o acesso à zona de perigo antes da eliminação do risco (item 12.5.6, alínea b) e no enclausuramento de transmissões de força com inércia (item 12.5.9.1).",
@@ -12561,50 +12561,50 @@ const BIBLIOTECA_MEDIDAS = [
   /* ---------------- Dispositivos de segurança ---------------- */
   { k:"cortina", g:"Dispositivos de segurança", rot:"Cortina de luz (eletrossensível)",
     nr:["Anexo I","12.5.13"], apoio:["ABNT NBR IEC 61496","ABNT NBR ISO 13855","ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se interromper o feixe da cortina de luz no acesso {alvo}, o movimento perigoso deve parar.",
+    pl:true, fs:"Ao se interromper o feixe da cortina de luz no acesso a {alvo}, o movimento perigoso deve parar.",
     prop:"Instalação de cortina de luz protegendo o acesso a {alvo}, posicionada conforme a distância de segurança calculada a partir do tempo de parada da máquina",
     ex:"Cortina de luz instalada no acesso a {alvo}, com posicionamento conforme distância de segurança" },
 
   { k:"tapete", g:"Dispositivos de segurança", rot:"Tapete ou sensor sensível à pressão",
     nr:["12.5.13"], apoio:["ABNT NBR ISO 13856","ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se detectar presença sobre o dispositivo sensível à pressão no acesso {alvo}, o movimento perigoso deve parar.",
+    pl:true, fs:"Ao se detectar presença sobre o dispositivo sensível à pressão no acesso a {alvo}, o movimento perigoso deve parar.",
     prop:"Instalação de dispositivo de proteção sensível à pressão no acesso a {alvo}, detectando a presença de pessoas na zona de perigo",
     ex:"Dispositivo sensível à pressão instalado no acesso a {alvo}" },
 
   { k:"reset", g:"Dispositivos de segurança", rot:"Rearme manual (reset) na entrada da zona",
     nr:["12.5.3","12.5.13","12.5.13.1"], apoio:["ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se atuar o rearme manual na entrada {alvo}, a máquina só deve ser liberada para partida, sem partir por si.",
+    pl:true, fs:"Ao se atuar o rearme manual na entrada de {alvo}, a máquina só deve ser liberada para partida, sem partir por si.",
     prop:"Instalação de atuador de rearme manual na entrada de {alvo}, localizado de modo a permitir a visão completa da zona protegida antes do religamento",
     ex:"Atuador de rearme manual instalado na entrada de {alvo}, com visão completa da zona protegida" },
 
   { k:"emergencia", g:"Dispositivos de segurança", rot:"Dispositivo de parada de emergência",
     nr:["12.6.1","12.6.2","12.6.3"], apoio:["ABNT NBR ISO 13850","ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se acionar o dispositivo de parada de emergência, o movimento perigoso {alvo} deve parar.",
+    pl:true, fs:"Ao se acionar o dispositivo de parada de emergência, o movimento perigoso de {alvo} deve parar.",
     prop:"Instalação de dispositivo de parada de emergência em {alvo}, posicionado em local de fácil acesso e visualização, permanentemente desobstruído e prevalecendo sobre todos os demais comandos",
     ex:"Dispositivo de parada de emergência instalado em {alvo}, de fácil acesso e visualização, desobstruído" },
 
   { k:"emerg_cabo", g:"Dispositivos de segurança", rot:"Chave de emergência tipo cabo",
     nr:["12.6.6","12.6.7"], apoio:["ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se tracionar ou romper o cabo de emergência ao longo {alvo}, o acionamento deve parar.",
+    pl:true, fs:"Ao se tracionar ou romper o cabo de emergência ao longo de {alvo}, o acionamento deve parar.",
     prop:"Instalação de chaves de parada de emergência do tipo cabo ao longo de {alvo}, trabalhando tracionadas de modo a cessar as funções perigosas em caso de ruptura ou afrouxamento",
     ex:"Chaves de parada de emergência tipo cabo instaladas ao longo de {alvo}, trabalhando tracionadas",
     comp:["Correia","Rolo"] },
 
   { k:"bimanual", g:"Dispositivos de segurança", rot:"Comando bimanual",
     nr:["12.4.3"], apoio:["ABNT NBR 14153","ABNT NBR ISO 13849-1","ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se liberar qualquer um dos botões do comando bimanual, o movimento perigoso {alvo} deve parar.",
+    pl:true, fs:"Ao se liberar qualquer um dos botões do comando bimanual, o movimento perigoso de {alvo} deve parar.",
     prop:"Instalação de dispositivo de acionamento bimanual com atuação síncrona em {alvo}, mantendo as mãos do operador fora da zona de perigo durante o ciclo",
     ex:"Dispositivo de acionamento bimanual instalado em {alvo}, mantendo as mãos fora da zona de perigo" },
 
   { k:"partida", soProposta:true, g:"Dispositivos de segurança", rot:"Adequar dispositivos de partida e parada",
     nr:["12.4.1","12.4.2"], apoio:["ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se restabelecer a energia, o acionamento {alvo} não deve partir por si.",
+    pl:true, fs:"Ao se restabelecer a energia, o acionamento de {alvo} não deve partir por si.",
     prop:"Adequação dos dispositivos de partida, acionamento e parada de {alvo}, retirando-os da zona perigosa, impedindo o acionamento involuntário e o religamento automático na energização",
     ex:"Dispositivos de partida, acionamento e parada de {alvo} localizados fora da zona perigosa, com proteção contra acionamento involuntário" },
 
   { k:"categoria", soProposta:true, g:"Dispositivos de segurança", rot:"Adequar categoria do sistema de segurança",
     nr:["12.5.2","12.5.17"], apoio:["ABNT NBR 14153","ABNT NBR ISO 13849-1","ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao ocorrer defeito nas partes do comando relacionadas à segurança {alvo}, a função de segurança deve ser mantida.",
+    pl:true, fs:"Ao ocorrer defeito nas partes do comando relacionadas à segurança de {alvo}, a função de segurança deve ser mantida.",
     prop:"Adequação das partes do sistema de comando relacionadas à segurança de {alvo} à categoria indicada pela apreciação de risco, com monitoramento por interface de segurança quando requerido pela categoria",
     ex:"Partes do sistema de comando relacionadas à segurança de {alvo} monitoradas por interface de segurança" },
 
@@ -12634,7 +12634,7 @@ const BIBLIOTECA_MEDIDAS = [
 
   { k:"modo_manut", g:"Elétrica e energia", rot:"Modo de operação para manutenção",
     nr:["12.11.3.1","12.4.8"], apoio:["ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se selecionar o modo de manutenção {alvo}, o comando automático deve ficar inoperante e o movimento só ocorrer por ação continuada.",
+    pl:true, fs:"Ao se selecionar o modo de manutenção de {alvo}, o comando automático deve ficar inoperante e o movimento só ocorrer por ação continuada.",
     prop:"Implantação de modo de operação específico para manutenção e ajuste em {alvo}, tornando inoperante o comando automático, com acionamento de ação continuada e velocidade reduzida, e seleção protegida contra uso não autorizado",
     ex:"Modo de operação específico para manutenção disponível em {alvo}, com comando de ação continuada e velocidade reduzida" },
 
@@ -12704,7 +12704,7 @@ const BIBLIOTECA_MEDIDAS = [
      item conferido na NR-12 atualizada, p.17. */
   { k:"transp_emergencia", g:"Dispositivos de segurança", rot:"Parada de emergência ao longo de transportador contínuo",
     nr:["12.8.7"], apoio:["ABNT NBR ISO 12100"],
-    pl:true, fs:"Ao se acionar qualquer dispositivo de parada de emergência, o movimento perigoso {alvo} deve parar.",
+    pl:true, fs:"Ao se acionar qualquer dispositivo de parada de emergência, o movimento perigoso de {alvo} deve parar.",
     prop:"Instalação de dispositivos de parada de emergência ao longo de toda a extensão de {alvo}, de modo que possam ser acionados em todas as posições de trabalho",
     ex:"Dispositivos de parada de emergência instalados ao longo de {alvo}, acionáveis em todas as posições de trabalho" },
 
@@ -12972,6 +12972,147 @@ function substituirAlvoNoModelo(modelo, alvoTexto){
     return (tab && tab[artigo]) ? (tab[artigo] + " " + resto) : (prep + " " + alvoTexto);
   });
   return saida.split("{alvo}").join(alvoTexto); // sobras sem preposicao contraivel
+}
+/* =========================================================================
+   CONCORDÂNCIA DOS TEXTOS ANTIGOS DA BIBLIOTECA (08/12/2026)
+
+   O modelo contrai a preposição com o artigo do alvo desde 10/09/2026
+   (substituirAlvoNoModelo, acima). Os riscos montados ANTES disso guardaram
+   o texto do jeito antigo — "instalada em o eixo", "existente de a esteira",
+   "acesso a o sensor" — e esse texto seguiu para a mitigação existente, a
+   solução proposta e o laudo, inclusive já aplicado. Na Vylor eram 440
+   textos em 189 riscos, quase todos vindos dos modelos.
+
+   A correção é estreita de propósito: só troca a preposição (em/de/a) que
+   vem IMEDIATAMENTE antes do próprio alvo do risco — componente, local ou
+   "a zona de perigo", com o artigo —, que é exatamente o pedaço que o modelo
+   antigo montou. Nenhuma outra palavra muda, e a contração sai da mesma
+   regra de substituirAlvoNoModelo (um lugar só para ela).
+
+   Nada roda sozinho. O engenheiro vê quantos textos mudam, com exemplos de
+   antes e depois, e confirma. Texto que já está no laudo (aplicado ou
+   editado) só muda se ele marcar a opção — a decisão continua a mesma, só a
+   concordância muda. Projeto arquivado não é tocado. Cada risco alterado é
+   carimbado uma vez, para a correção chegar aos outros aparelhos.
+   ========================================================================= */
+let __ultimaConcordancia = null;
+const CONCORDANCIA_CAMPOS_RISCO = ["descMedida", "descMedidaAuto", "sugestaoMitigacao", "sugestaoMitigacaoAuto"];
+const CONCORDANCIA_SUG_LAUDO = ["existenteSug", "solucaoSug"];
+const CONCORDANCIA_TEXTO_LAUDO = ["existenteFin", "existenteEd", "solucaoFin", "solucaoEd"];
+function alvosDoRiscoParaConcordancia(r){
+  const lista = [medidaAlvo(r || {}), medidaAlvo({ local: r && r.local }), medidaAlvo({})];
+  return lista.filter((a, i)=> a && lista.indexOf(a) === i && /^(as|os|a|o)\s+\S/i.test(a));
+}
+function corrigirContracaoDoAlvo(texto, alvo){
+  const t = String(texto == null ? "" : texto);
+  const a = String(alvo || "").trim();
+  if(!t || !/^(as|os|a|o)\s+\S/i.test(a)) return t;
+  const esc = a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  const re = new RegExp("(^|[^0-9A-Za-zÀ-ÿ])(em|de|a)\\s+(" + esc + ")(?![0-9A-Za-zÀ-ÿ])", "gi");
+  return t.replace(re, (bruto, antes, prep, alvoNoTexto)=>{
+    let certo = substituirAlvoNoModelo(prep.toLowerCase() + " {alvo}", alvoNoTexto);
+    if(prep.charAt(0) !== prep.charAt(0).toLowerCase()) certo = certo.charAt(0).toUpperCase() + certo.slice(1);
+    return antes + certo;
+  });
+}
+function concordanciaTextosAntigos(){
+  const achados = [];
+  (STATE.projetosSimples || []).forEach(proj=>{
+    if(!proj || projetoArquivado(proj.id)) return;
+    (proj.areas || []).forEach(area=> (area.maquinas || []).forEach(maq=> (maq.tarefas || []).forEach(tar=> (tar.riscos || []).forEach(r=>{
+      if(!r) return;
+      const alvos = alvosDoRiscoParaConcordancia(r);
+      if(!alvos.length) return;
+      const ver = (obj, chave, tipo)=>{
+        const v = obj && obj[chave];
+        if(typeof v !== "string" || !v) return;
+        const novo = alvos.reduce((t, a)=> corrigirContracaoDoAlvo(t, a), v);
+        if(novo !== v) achados.push({ r, obj, chave, tipo, antes:v, depois:novo });
+      };
+      CONCORDANCIA_CAMPOS_RISCO.forEach(k=> ver(r, k, "campo"));
+      if(r.laudoIA){
+        CONCORDANCIA_SUG_LAUDO.forEach(k=> ver(r.laudoIA, k, "sugestao"));
+        CONCORDANCIA_TEXTO_LAUDO.forEach(k=> ver(r.laudoIA, k, "laudo"));
+      }
+    }))));
+  });
+  return achados;
+}
+function concordanciaResumo(achados){
+  const res = { campo:0, sugestao:0, laudo:0, riscos:0 };
+  const riscos = new Set();
+  (achados || []).forEach(x=>{
+    if(x.tipo === "laudo"){ if(/Fin$/.test(x.chave)) res.laudo++; }   // o rascunho (Ed) acompanha o Fin, não conta à parte
+    else res[x.tipo]++;
+    riscos.add(x.r);
+  });
+  res.riscos = riscos.size;
+  return res;
+}
+function aplicarConcordanciaTextosAntigos(incluirLaudo){
+  const carimbados = new Set();
+  let textos = 0;
+  concordanciaTextosAntigos().forEach(x=>{
+    if(x.tipo === "laudo" && !incluirLaudo) return;
+    x.obj[x.chave] = x.depois;
+    textos++;
+    if(!carimbados.has(x.r)){ carimbados.add(x.r); x.r.atualizadoEm = agoraSync(); }
+  });
+  if(textos) marcarAlterado();
+  return { textos, riscos: carimbados.size };
+}
+/* O pedaço que muda, com um pouco de contexto — para o exemplo do aviso. */
+function concordanciaTrecho(antes, depois){
+  let i = 0;
+  while(i < antes.length && antes[i] === depois[i]) i++;
+  const ini = Math.max(0, i - 35);
+  const fimA = Math.min(antes.length, i + 30), fimD = Math.min(depois.length, i + 28);
+  return { antes:(ini ? "…" : "") + antes.slice(ini, fimA) + (fimA < antes.length ? "…" : ""),
+           depois:(ini ? "…" : "") + depois.slice(ini, fimD) + (fimD < depois.length ? "…" : "") };
+}
+function laudoCardConcordanciaHtml(){
+  const n = concordanciaResumo(concordanciaTextosAntigos());
+  const total = n.campo + n.sugestao + n.laudo;
+  if(!total && !__ultimaConcordancia) return "";
+  return `<div class="card card-pad" style="margin-top:14px">
+    <div class="ia-tit">Concordância dos textos antigos</div>
+    ${total ? `<p class="ia-sub">Riscos montados antes de 10/09/2026 guardaram o texto da biblioteca sem a contração: "instalada <b>em o</b> eixo" em vez de "instalada <b>no</b> eixo". Encontrados ${total} texto${total===1?"":"s"} em ${n.riscos} risco${n.riscos===1?"":"s"}.</p>
+    <div class="ia-acoes"><button class="btn btn-secondary" onclick="App.abrirConcordanciaTextos()">${ic('check')} Revisar e corrigir</button></div>` : ""}
+    ${__ultimaConcordancia ? `<div class="field-hint" style="margin-top:8px;color:var(--ok, #2e7d32)">${escapeHtml(__ultimaConcordancia)}</div>` : ""}
+  </div>`;
+}
+function concordanciaModalHtml(){
+  const achados = concordanciaTextosAntigos();
+  const n = concordanciaResumo(achados);
+  /* Exemplos diferentes entre si: um por troca ("em o eixo", "de a esteira"...),
+     não o mesmo trecho repetido em vários riscos. */
+  const vistos = new Set();
+  const exemplos = achados.filter(x=> x.tipo !== "laudo").concat(achados.filter(x=> x.tipo === "laudo"))
+    .filter(x=>{
+      let i = 0;
+      while(i < x.antes.length && x.antes[i] === x.depois[i]) i++;
+      const chave = x.antes.slice(i).toLowerCase().split(/[^0-9a-zà-ÿ]+/).filter(Boolean).slice(0, 3).join(" ");
+      if(vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    }).slice(0, 3)
+    .map(x=>{ const d = concordanciaTrecho(x.antes, x.depois);
+      return `<div style="font-size:12px;margin:6px 0;padding:6px 8px;background:var(--bg-soft);border-radius:6px"><div style="color:var(--ink-dim)">Antes: ${escapeHtml(d.antes)}</div><div>Depois: ${escapeHtml(d.depois)}</div></div>`; }).join("");
+  const linhas = [];
+  if(n.campo) linhas.push(`<li>${n.campo} texto${n.campo===1?"":"s"} de campo (mitigação existente e solução proposta, como o app montou)</li>`);
+  if(n.sugestao) linhas.push(`<li>${n.sugestao} sugest${n.sugestao===1?"ão":"ões"} do laudo</li>`);
+  return `<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.fecharModal()"><div class="modal-card">
+    <h3>${ic('check')} Corrigir a concordância dos textos antigos</h3>
+    <p style="font-size:13px;color:var(--ink-dim);margin:6px 0">Só muda a preposição antes do componente do risco ("em o" → "no", "de a" → "da", "a o" → "ao", "a a" → "à"). Nenhuma outra palavra é alterada.</p>
+    ${linhas.length ? `<ul style="font-size:13px;margin:4px 0 8px 18px">${linhas.join("")}</ul>` : ""}
+    ${n.laudo ? `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0 8px"><input type="checkbox" id="concIncluirLaudo" style="margin-top:3px"><span>Corrigir também <b>${n.laudo}</b> texto${n.laudo===1?"":"s"} que já ${n.laudo===1?"está":"estão"} no laudo (aplicado${n.laudo===1?"":"s"} ou editado${n.laudo===1?"":"s"} por você). A decisão continua a mesma; só a concordância muda.</span></label>` : ""}
+    ${exemplos}
+    <p style="font-size:12px;color:var(--ink-dim);margin:8px 0 12px">Os ${n.riscos} risco${n.riscos===1?"":"s"} alterado${n.riscos===1?"":"s"} sobe${n.riscos===1?"":"m"} na próxima sincronização (só texto, sem fotos).</p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="App.fecharModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="App.confirmarConcordanciaTextos()">Corrigir</button>
+    </div>
+  </div></div>`;
 }
 /* Referência normativa formatada: NR-12 primeiro (é a exigência legal), as
    normas técnicas depois (são o meio de atender). */
@@ -29193,7 +29334,8 @@ function screenSimplesConfigIA(){
       <p>As instruções de preenchimento já vão <b>dentro do arquivo</b>, na primeira aba (<i>COMO PREENCHER</i>) — normalmente basta anexar a planilha. O botão "Copiar as instruções" copia o mesmo texto, para quando a IA não abrir a primeira aba sozinha. Para ver ou mudar esse texto, use a sub-aba Instruções.</p>
       <p>Peça para a IA responder <b>por família de equipamento</b>, um bloco de cada vez. Ela pode devolver a planilha várias vezes, parcial: o que já entrou nunca é reimportado. O aviso da importação diz quantas linhas voltaram <b>sem resposta</b> — é assim que se percebe que a IA parou no meio.</p>
     </div>` : ""}
-  </div>` : ""}
+  </div>
+  ${laudoCardConcordanciaHtml()}` : ""}
   ${aba==="plaqueta" ? `
   <div class="card card-pad">
     <div class="ia-tit">Dados de plaqueta</div>
@@ -32493,6 +32635,16 @@ Devolver agora?`)) return;
   confirmarGerarMesmoAssim(){ if(__acaoGerarPendente) __acaoGerarPendente(); __acaoGerarPendente = null; },
   confirmarReavaliacaoImporte(){ const a = __acaoReavaliarPendente; __acaoReavaliarPendente = null; App.fecharModal(); if(a && a.aoConfirmar) a.aoConfirmar(); },
   cancelarReavaliacaoImporte(){ const a = __acaoReavaliarPendente; __acaoReavaliarPendente = null; App.fecharModal(); if(a && a.aoCancelar) a.aoCancelar(); },
+  /* Concordância dos textos antigos da biblioteca (08/12/2026) — ver concordanciaTextosAntigos. */
+  abrirConcordanciaTextos(){ abrirOverlay(concordanciaModalHtml()); },
+  confirmarConcordanciaTextos(){
+    const el = document.getElementById("concIncluirLaudo");
+    const res = aplicarConcordanciaTextosAntigos(!!(el && el.checked));
+    App.fecharModal();
+    __ultimaConcordancia = res.textos ? (res.textos + " texto" + (res.textos===1?"":"s") + " corrigido" + (res.textos===1?"":"s") + " em " + res.riscos + " risco" + (res.riscos===1?"":"s") + ".") : "Nada foi alterado.";
+    render();
+    toast(res.textos ? "Concordância corrigida" : "Nada foi alterado", !!res.textos);
+  },
   tirarFotoDraft(field){
     const input = document.getElementById("fileGeneral");
     input.onchange = async ()=>{

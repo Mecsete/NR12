@@ -6444,7 +6444,7 @@ chk("a mesclagem da copia irma usa a mesclagem de sempre e nao mexe em assinatur
     and all(x not in _mi231 for x in ["onedriveRegistrarAssinaturaDeDownload", "onedriveAnotarTamanho", "aplicarAtualizacaoRemota", "pasta"]))
 chk("o desvio para a copia irma e a primeira linha de onedriveMesclarItemNovo e o resto da funcao ficou igual",
     "function onedriveMesclarItemNovo(descritor, dados){" + chr(10) + "  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados);" in novo
-    and _so_funcao(novo, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), "") == _so_funcao(orig, "onedriveMesclarItemNovo"))
+    and _so_funcao(novo, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), "") == _so_funcao(orig, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), ""))
 chk("aplicarAtualizacaoRemota, envio e escolha de endereco intocados",
     _so_funcao(novo, "aplicarAtualizacaoRemota") == _so_funcao(orig, "aplicarAtualizacaoRemota")
     and _so_funcao(novo, "onedriveRegistrarAssinaturaDeDownload") == _so_funcao(orig, "onedriveRegistrarAssinaturaDeDownload")
@@ -6452,6 +6452,33 @@ chk("aplicarAtualizacaoRemota, envio e escolha de endereco intocados",
     and "if(registroAnterior && onedriveMesmoEnderecoLogico(registroAnterior.pasta, item.pasta))" + chr(10) + "      item.pasta = registroAnterior.pasta;" in novo)
 chk("memoria das copias conferidas fica fora do backup exportado",
     '"oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);' in novo)
+
+print("\n=== 232. CONCORDANCIA DOS TEXTOS ANTIGOS DA BIBLIOTECA (08/12/2026) ===")
+_bib232 = novo[novo.index("const BIBLIOTECA_MEDIDAS = ["):novo.index("function medidaPorChave")]
+_fs232 = __import__("re").findall(r'fs:"([^"]*)"', _bib232)
+_fsA = [x for x in _fs232 if "{alvo}" in x]
+chk("as 12 frases da funcao de seguranca com alvo levam preposicao contraivel antes dele",
+    len(_fsA) == 12 and all(__import__("re").search(r"\b(de|a|em) \{alvo\}", x) for x in _fsA))
+chk("a biblioteca so mudou nas frases da funcao de seguranca (ex, prop, citacoes e chaves iguais)",
+    __import__("re").sub(r'fs:"[^"]*"', "", _bib232) == __import__("re").sub(r'fs:"[^"]*"', "", orig[orig.index("const BIBLIOTECA_MEDIDAS = ["):orig.index("function medidaPorChave")]))
+chk("a regra da contracao e a montagem dos textos nao mudaram",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["substituirAlvoNoModelo", "medidaAlvo", "medidaTextoExistenteMulti", "medidaTextoProposto", "medidaTextoExistente", "plrFraseFuncao", "riscoArtigoEm"]))
+_cc232 = _so_funcao(novo, "corrigirContracaoDoAlvo")
+chk("a correcao usa a mesma contracao do modelo e so encosta no alvo do risco",
+    'substituirAlvoNoModelo(prep.toLowerCase() + " {alvo}", alvoNoTexto)' in _cc232 and '"(^|[^0-9A-Za-zÀ-ÿ])(em|de|a)' in _cc232)
+_ap232 = _so_funcao(novo, "aplicarConcordanciaTextosAntigos")
+chk("texto do laudo so muda com a opcao marcada; carimbo uma vez por risco",
+    'if(x.tipo === "laudo" && !incluirLaudo) return;' in _ap232 and "if(!carimbados.has(x.r)){ carimbados.add(x.r); x.r.atualizadoEm = agoraSync(); }" in _ap232
+    and "laudoSet" not in _ap232)
+chk("projeto arquivado fica de fora da varredura",
+    "if(!proj || projetoArquivado(proj.id)) return;" in _so_funcao(novo, "concordanciaTextosAntigos"))
+chk("nada roda sozinho: so pelo botao, com aviso e confirmacao",
+    novo.count("aplicarConcordanciaTextosAntigos(") == 2 and novo.count("App.abrirConcordanciaTextos()") == 1
+    and novo.count("App.confirmarConcordanciaTextos()") == 1 and novo.count("${laudoCardConcordanciaHtml()}") == 1
+    and 'id="concIncluirLaudo"' in novo
+    and _corpoDe(novo, "screenSimplesConfigIA").index("${laudoCardConcordanciaHtml()}") < _corpoDe(novo, "screenSimplesConfigIA").index('${aba==="plaqueta" ? `'))
+chk("motor de sincronizacao intocado",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["aplicarAtualizacaoRemota", "onedriveMesclarItemNovo", "onedriveClassificarNovosSimples", "onedriveEnvioEncolheDemais"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

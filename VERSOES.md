@@ -64,6 +64,24 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 08/12/2026 23:13
+
+**Biblioteca de medidas: "instalada em o eixo" vira "instalada no eixo".**
+
+- O modelo da biblioteca já fazia a contração desde 10/09/2026, mas os riscos
+  montados antes disso guardaram o texto antigo ("instalada em o eixo",
+  "existente de a esteira", "acesso a o sensor"), que seguia para a mitigação
+  existente, a solução proposta e o laudo.
+- Novo em Laudo, aba IA: "Concordância dos textos antigos". Mostra quantos
+  textos têm o erro, com exemplos de antes e depois, e corrige com
+  confirmação. Só muda a preposição antes do componente do risco; nenhuma
+  outra palavra. Texto que já está no laudo só muda se você marcar a opção, e
+  continua aplicado. Projeto arquivado não é tocado.
+- Frase da função de segurança (PLr): faltava a preposição antes do
+  componente em 11 medidas ("o movimento perigoso a correia deve parar"
+  passa a "o movimento perigoso da correia deve parar"; "de acesso o eixo"
+  passa a "de acesso ao eixo").
+
 ## 08/12/2026 22:25
 
 **Sincronização: o laudo revisado num aparelho passa a aparecer nos outros

@@ -1810,7 +1810,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   t("a frase sai na sintaxe do Manual da NR-12", ()=>{
     const f = C.plrFraseFuncao({ medidaPropostaTipo:"prot_movel_int", componente:"Correia" });
     ok(f.indexOf("Ao se abrir a proteção móvel") === 0, f);
-    ok(f.indexOf("a correia") > 0, "sem o alvo: " + f);
+    ok(f.indexOf("à correia") > 0, "sem o alvo (com a crase desde 08/12/2026): " + f);
     ok(f.indexOf("deve parar") > 0, f);
   });
 
@@ -12536,6 +12536,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function getNormasIA(){ return []; }
         function fmtTamanhoTexto(){ return ""; }
         function conferirNormasHtml(){ return ""; }
+        function laudoCardConcordanciaHtml(){ return ""; }
       `, cx);
       vm.runInContext(constante("IA_SUBABAS"), cx);
       vm.runInContext("let __iaSubAba = 'textos'; let __iaComoAberto = { textos:false, plaqueta:false };", cx);
@@ -16021,6 +16022,82 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("travas no codigo entregue", ()=>{
       ok(HTML.indexOf("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados);") > 0);
       ok(HTML.indexOf('"oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);') > 0, "memoria entrou no backup");
+    });
+  }
+
+  /* 08/12/2026: concordancia dos textos antigos da biblioteca e frase da funcao de seguranca */
+  {
+    console.log("\n[t228] concordancia: texto antigo 'em o eixo' e frase da funcao de seguranca");
+    const f = (x, a)=> C.corrigirContracaoDoAlvo(x, a);
+    t("O PONTO: o texto antigo do modelo ganha a contracao certa, so no pedaco do alvo", ()=>{
+      eq(f("Proteção fixa instalada em o eixo, impedindo o acesso à zona de perigo", "o eixo"), "Proteção fixa instalada no eixo, impedindo o acesso à zona de perigo");
+      eq(f("Adequação da proteção existente de a esteira transportadora, eliminando", "a esteira transportadora"), "Adequação da proteção existente da esteira transportadora, eliminando");
+      eq(f("Cortina de luz instalada no acesso a o sensor, com", "o sensor"), "Cortina de luz instalada no acesso ao sensor, com");
+      eq(f("ao longo de a correia e acesso a a correia", "a correia"), "ao longo da correia e acesso à correia");
+      eq(f("Tela instalada em os roletes; proteção de as correntes", "os roletes"), "Tela instalada nos roletes; proteção de as correntes", "so o alvo do risco");
+      eq(f("Em o eixo há proteção", "o eixo"), "No eixo há proteção", "maiuscula no comeco da frase");
+    });
+    t("nao mexe no que nao e o alvo do risco nem em texto ja certo; repetir nao muda nada", ()=>{
+      eq(f("instalada no eixo; em o caso de parada", "o eixo"), "instalada no eixo; em o caso de parada");
+      eq(f("instalada em o eixos", "o eixo"), "instalada em o eixos", "palavra maior que o alvo nao casa");
+      eq(f("instalada em o eixo", "zona sem artigo"), "instalada em o eixo", "alvo sem artigo: nao arrisca");
+      eq(f("", "o eixo"), "");
+      const uma = f("instalada em o eixo e de o eixo", "o eixo");
+      eq(uma, "instalada no eixo e do eixo"); eq(f(uma, "o eixo"), uma);
+    });
+    t("varredura e correcao: campo e sugestao corrigidos; texto do laudo so com a opcao; arquivado intocado; carimbo uma vez", ()=>{
+      const guardado = C.STATE.projetosSimples;
+      const mk = id=>({ id, nome:"Eixo exposto", componente:"Eixo", local:"", atualizadoEm:1,
+        descMedida:"Proteção fixa instalada em o eixo, impedindo o acesso.", descMedidaAuto:"Proteção fixa instalada em o eixo, impedindo o acesso.",
+        sugestaoMitigacao:"Adequação da proteção existente de o eixo, eliminando a abertura", sugestaoMitigacaoAuto:"Adequação da proteção existente de o eixo, eliminando a abertura",
+        laudoIA:{ existenteSug:"Proteção fixa instalada em o eixo.", existenteSt:"pend",
+                  solucaoFin:"Adequação da proteção existente de o eixo.", solucaoEd:"Adequação da proteção existente de o eixo.", solucaoSt:"edit" } });
+      const r1 = mk("r1"), r2 = mk("r2");
+      const proj = (id, r)=>({ id, empresa:"X", areas:[{ id:"a"+id, nome:"A", maquinas:[{ id:"m"+id, nome:"M", tarefas:[{ id:"t"+id, tarefa:"T", riscos:[r] }] }] }] });
+      C.STATE.projetosSimples = [proj("p1", r1), proj("p2", r2)];
+      vm.runInContext("__projArquivados.add('p2')", C);
+      try{
+        const ach = C.concordanciaTextosAntigos();
+        eq(ach.filter(x=> x.r === r2).length, 0, "projeto arquivado entrou na varredura");
+        const n = C.concordanciaResumo(ach);
+        eq(n.campo, 4); eq(n.sugestao, 1); eq(n.laudo, 1); eq(n.riscos, 1);
+        ok(/em o eixo/.test(C.concordanciaModalHtml()) && /no eixo/.test(C.concordanciaModalHtml()), "aviso sem exemplo de antes e depois");
+        ok(C.concordanciaModalHtml().indexOf('id="concIncluirLaudo"') > 0, "sem a opcao do texto do laudo");
+        eq(C.concordanciaModalHtml().split("Antes: ").length - 1, 2, "exemplos repetidos no aviso (so ha duas trocas diferentes: em o eixo, de o eixo)");
+        ok(C.laudoCardConcordanciaHtml().indexOf("App.abrirConcordanciaTextos()") > 0);
+        const a1 = C.aplicarConcordanciaTextosAntigos(false);
+        eq(r1.descMedida, "Proteção fixa instalada no eixo, impedindo o acesso.");
+        eq(r1.descMedida === r1.descMedidaAuto, true, "o texto automatico deixou de ser reconhecido como automatico");
+        eq(r1.sugestaoMitigacao, "Adequação da proteção existente do eixo, eliminando a abertura");
+        eq(r1.laudoIA.existenteSug, "Proteção fixa instalada no eixo.");
+        eq(r1.laudoIA.solucaoFin, "Adequação da proteção existente de o eixo.", "texto do laudo mudou sem a opcao");
+        eq(r1.laudoIA.solucaoSt, "edit"); eq(r1.laudoIA.existenteSt, "pend");
+        ok(r1.atualizadoEm > 1, "sem carimbo a correcao nao chega aos outros aparelhos");
+        eq(a1.textos, 5); eq(a1.riscos, 1);
+        const a2 = C.aplicarConcordanciaTextosAntigos(true);
+        eq(r1.laudoIA.solucaoFin, "Adequação da proteção existente do eixo."); eq(r1.laudoIA.solucaoEd, r1.laudoIA.solucaoFin);
+        eq(r1.laudoIA.solucaoSt, "edit", "a decisao mudou");
+        eq(a2.textos, 2);
+        eq(C.concordanciaTextosAntigos().length, 0, "sobrou texto para corrigir");
+        eq(C.aplicarConcordanciaTextosAntigos(true).textos, 0, "segunda passada mudou algo");
+        ok(r2.descMedida.indexOf("em o eixo") > 0, "mexeu em projeto arquivado");
+        eq(r2.atualizadoEm, 1, "carimbou projeto arquivado");
+      } finally {
+        C.STATE.projetosSimples = guardado;
+        vm.runInContext("__projArquivados.delete('p2')", C);
+      }
+    });
+    t("frase da funcao de seguranca: preposicao certa antes do alvo nas 12 medidas com PLr", ()=>{
+      const ks = vm.runInContext("BIBLIOTECA_MEDIDAS.filter(m=> m.fs && m.fs.indexOf('{alvo}') >= 0).map(m=> m.k)", C);
+      eq(ks.length, 12);
+      ks.forEach(k=>{
+        [["Correia", /(à|da) correia/], ["Eixo", /(ao|do) eixo/]].forEach(([comp, certo])=>{
+          const fr = C.plrFraseFuncao({ medidaPropostaTipo:k, componente:comp });
+          ok(certo.test(fr), k + ": " + fr);
+          ok(!/\b(acesso|perigoso|longo|proteção|entrada|acionamento|manutenção|segurança)\s+(o|a|os|as)\s/.test(fr), k + ": " + fr);
+        });
+      });
+      eq(C.plrFraseFuncao({ medidaPropostaTipo:"emergencia", componente:"Correia" }), "Ao se acionar o dispositivo de parada de emergência, o movimento perigoso da correia deve parar.");
     });
   }
 
