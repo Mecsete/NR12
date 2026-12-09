@@ -16318,6 +16318,23 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(await R("correcaoTextosAntigosTalvez()"), null); eq(R("__aplicou"), 2);
     });
   }
+  /* 09/12/2026: aplicar em varios ganha icone de ajuda */
+  {
+    console.log("\n[t231] aplicar em varios: icone de ajuda com orientacao e exemplos");
+    t("a ajuda explica as tres faixas da tela com exemplo, sem nada que grave", ()=>{
+      const h = C.laudoReplicaAjudaHtml();
+      ["Mesmo dado de campo", "Parecidos — confira", "Mostrar os demais", "Aplicar nos marcados"].forEach(x=> ok(h.indexOf(x) >= 0, "faltou: " + x));
+      eq((h.match(/Ex\.:/g) || []).length, 2, "exemplos");
+      ok(!/onclick|<button|<input/.test(h), "a ajuda e so texto");
+    });
+    t("o icone fica no titulo e a ajuda comeca escondida", ()=>{
+      const src = funcao("laudoSheetReplicarHtml");
+      ok(src.indexOf('onclick="App.laudoReplicaAjuda()"') > 0 && src.indexOf('title="Como funciona esta tela?"') > 0);
+      ok(src.indexOf('${__laudoReplicaAjuda ? "" : "display:none"}') > 0);
+      eq(vm.runInContext("typeof __laudoReplicaAjuda", C) === "undefined" ? false : vm.runInContext("__laudoReplicaAjuda", C), false);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

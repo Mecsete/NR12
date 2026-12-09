@@ -153,8 +153,9 @@ print("\n=== 4. MOTOR DE SINCRONIZACAO ===")
 # entrega antiga nao vale para a referencia nova.
 # oneDriveDeltaFila +1 em 09/12/2026 (correcao unica dos textos antigos): a
 # rotina so roda com a fila de recebimento VAZIA -- le o tamanho, nao mexe
-# nela (ver secao 234). Zerar na proxima geracao de original.html.
-_extra = {"oneDriveDeltaFila": 1, "exclusoesConfirmadas": 0}
+# nela (ver secao 234). Zerado em 09/12/2026: original.html ja vem do commit
+# da correcao unica.
+_extra = {"oneDriveDeltaFila": 0, "exclusoesConfirmadas": 0}
 for marca in ["oneDriveDeltaFila", "tombstone", "exclusoesConfirmadas", "__backupV2AplicarLinha"]:
     a, b = orig.count(marca) + _extra.get(marca, 0), novo.count(marca)
     chk("'%s' inalterado (%d)" % (marca, a), a == b, "orig+extra=%d novo=%d" % (a, b))
@@ -6550,6 +6551,24 @@ chk("motor de sincronizacao, pontos de restauracao e ciclo de 2 minutos intocado
         "onedriveMesclarItemNovo", "onedriveDeltaProcessarFila", "onedriveSincronizarAgora", "envioContinuoTique", "salvarPontoDeRestauracao",
         "restaurarPontoDeRestauracao", "concordanciaTextosAntigos", "corrigirContracaoDoAlvo", "alvosDoRiscoParaConcordancia"])
     and [l for l in novo.split(chr(10)) if l.startswith("setInterval(()=>{ if(document.visibilityState===")] == [l for l in orig.split(chr(10)) if l.startswith("setInterval(()=>{ if(document.visibilityState===")])
+print("\n=== 235. APLICAR EM VARIOS: ICONE DE AJUDA (09/12/2026) ===")
+_sh235 = _corpoDe(novo, "laudoSheetReplicarHtml")
+chk("icone discreto no titulo e caixa de ajuda escondida por padrao",
+    'class="info-btn" style="margin-left:auto" onclick="App.laudoReplicaAjuda()"' in _sh235
+    and 'id="laudoReplicaAjuda" class="info-box rep-ajuda" style="${__laudoReplicaAjuda ? "" : "display:none"}">${laudoReplicaAjudaHtml()}' in _sh235
+    and "__laudoReplicaAjuda = false;" + chr(10) + "    __laudoReplicaVerTodos = false;" in novo)
+_aj235 = _so_funcao(novo, "laudoReplicaAjudaHtml")
+chk("a ajuda fala dos mesmos nomes da tela e traz exemplo",
+    all(x in _aj235 for x in ["Mesmo dado de campo", "Parecidos — confira", "Mostrar os demais", "Aplicar nos marcados", "Ex.:"])
+    and all(x in _sh235 for x in ['"Mesmo dado de campo"', '"Parecidos — confira"', "Mostrar os demais (", "Aplicar nos marcados"]))
+_mt235 = novo.split("  laudoReplicaAjuda(){")[1].split(chr(10) + "  },")[0] if novo.count("  laudoReplicaAjuda(){") == 1 else ""
+chk("o icone so mostra e esconde: nao redesenha, nao grava",
+    "getElementById(" + chr(34) + "laudoReplicaAjuda" + chr(34) + ")" in _mt235
+    and all(x not in _mt235 + _aj235 for x in ["render(", "abrirOverlay", "marcarAlterado", "laudoSet", "atualizadoEm"]))
+chk("quem aplica e quem classifica nao mudaram",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["laudoClassificarReplica", "laudoAlvosReplicar", "laudoReplicaParecido", "laudoReplicaDados"])
+    and _metodo233(novo, "  laudoAplicarReplica(rid, campo){") == _metodo233(orig, "  laudoAplicarReplica(rid, campo){"))
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 

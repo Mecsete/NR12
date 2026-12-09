@@ -481,6 +481,10 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .rep-secao-dica{font-size:11.5px;color:var(--ink-dim);margin:0 2px 8px;line-height:1.35;}
 .rep-vazio{font-size:12.5px;color:var(--ink-dim);padding:6px 2px;}
 .rep-ver-todos{margin:6px 0 10px;}
+.rep-ajuda{margin:0 0 10px;font-size:12.5px;line-height:1.4;color:var(--ink);}
+.rep-ajuda p{margin:6px 0 0;}
+.rep-ajuda .rep-ajuda-tit{font-weight:800;font-size:13px;}
+.rep-ajuda .rep-ajuda-ex{color:var(--ink-dim);font-size:12px;}
 /* Escolhas do modal de exportação */
 .exp-rot{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:7px;}
 .exp-op{display:flex;align-items:flex-start;gap:10px;padding:10px 11px;border:1.5px solid var(--line-strong);
@@ -3651,7 +3655,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "09/12/2026 00:29";
+const APP_BUILD = "09/12/2026 00:39";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -28760,6 +28764,7 @@ function laudoAgruparAlvos(alvos, por){
    nenhuma mudança: a classificação só ordena a lista.
    ========================================================================= */
 let __laudoReplicaVerTodos = false;
+let __laudoReplicaAjuda = false;
 function replicaNorm(v){
   if(Array.isArray(v)) return v.map(x=> replicaNorm(x)).filter(Boolean).sort().join(" | ");
   if(v && typeof v === "object") return Object.keys(v).sort().map(k=> k + ":" + replicaNorm(v[k])).join(" ; ");
@@ -28865,6 +28870,17 @@ function laudoClassificarReplica(item, campo, alvos){
   res.parecidos = res.parecidos.map((a, i)=> ({ a, i })).sort((x, y)=> (x.a.difere.length - y.a.difere.length) || (x.i - y.i)).map(x=> x.a);
   return res;
 }
+/* AJUDA DA TELA "APLICAR EM VÁRIOS" (09/12/2026) — aberta pelo ícone "i"
+   discreto no título. Premissa do projeto: função nova ganha explicação na
+   própria tela, em linguagem simples e com exemplo. Só texto: não grava nada. */
+function laudoReplicaAjudaHtml(){
+  return `<div class="rep-ajuda-tit">Como funciona</div>
+    <p>Leva <b>esta mesma resposta</b> para outros itens do laudo de uma vez, sem digitar de novo.</p>
+    <p><b>Mesmo dado de campo</b> — o levantamento de campo é igual ao deste item (mesmo equipamento, tipo, descrição e medidas marcadas). A resposta serve como está.<br><span class="rep-ajuda-ex">Ex.: a solução de "Prensamento dos dedos" da Esteira CV-2534 vai para o mesmo risco da Esteira CV-2535 (o número da TAG não conta).</span></p>
+    <p><b>Parecidos — confira</b> — mesmo equipamento e mesma tarefa ou risco, mas algum dado de campo é diferente, ou o texto cita algo que só vale na origem. Cada item diz o que é diferente.<br><span class="rep-ajuda-ex">Ex.: o escopo do Controlador de fluxo do Secador 100 cita "Secador 100" — no Secador 300 é preciso trocar esse nome depois de aplicar.</span></p>
+    <p><b>Mostrar os demais</b> — todos os outros itens do mesmo tipo. Use só quando tiver certeza de que a resposta serve.</p>
+    <p>Marque os itens e toque em <b>Aplicar nos marcados</b>. Quem já tem texto recebe o novo no lugar (aviso em laranja). Quem já tem exatamente este texto fica nos demais, com o aviso "Já tem este mesmo texto". O filtro procura em todos, inclusive nos demais.</p>`;
+}
 function laudoSheetReplicarHtml(item, campo){
   const def = laudoCampoDef(campo);
   const nivel = laudoNivelDoCampo(campo);
@@ -28913,7 +28929,8 @@ function laudoSheetReplicarHtml(item, campo){
   return `<div class="sheet-overlay" id="overlayInner" onclick="if(event.target===this)App.fecharModal()">
     <div class="sheet sheet-col" style="max-height:88vh">
       <div class="sheet-handle"></div>
-      <h3>Aplicar em vários</h3>
+      <h3 style="display:flex;align-items:center;gap:6px">Aplicar em vários<button type="button" class="info-btn" style="margin-left:auto" onclick="App.laudoReplicaAjuda()" title="Como funciona esta tela?" aria-label="Como funciona esta tela?">${ic('info')}</button></h3>
+      <div id="laudoReplicaAjuda" class="info-box rep-ajuda" style="${__laudoReplicaAjuda ? "" : "display:none"}">${laudoReplicaAjudaHtml()}</div>
       <div class="sheet-sub">Este texto de <b>${escapeHtml(def.rot.toLowerCase())}</b> vai para ${LAUDO_NIVEL_ROTULO[nivel]}s que você marcar. Só aparecem ${LAUDO_NIVEL_ROTULO[nivel]}s — não há como cair no lugar errado.</div>
       <div class="rep-origem">${escapeHtml(texto||"(vazio)")}</div>
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
@@ -34725,6 +34742,7 @@ Devolver agora?`)) return;
   laudoAbrirReplicar(rid, campo){
     const item = laudoItemPorId(rid); if(!item) return;
     if(!String(laudoTextoFinal(item, campo)||"").trim()){ toast("Aplique um texto neste item primeiro", false); return; }
+    __laudoReplicaAjuda = false;
     __laudoReplicaVerTodos = false;
     __laudoReplicaSel = new Set();
     abrirOverlay(laudoSheetReplicarHtml(item, campo));
@@ -34751,6 +34769,11 @@ Devolver agora?`)) return;
     /* Quem digita está procurando: o filtro alcança também os demais. */
     const demais = document.getElementById("laudoReplicaDemais");
     if(demais) demais.style.display = (t || __laudoReplicaVerTodos) ? "" : "none";
+  },
+  laudoReplicaAjuda(){
+    __laudoReplicaAjuda = !__laudoReplicaAjuda;
+    const el = document.getElementById("laudoReplicaAjuda");
+    if(el) el.style.display = __laudoReplicaAjuda ? "" : "none";
   },
   laudoReplicaVerTodos(){
     __laudoReplicaVerTodos = !__laudoReplicaVerTodos;

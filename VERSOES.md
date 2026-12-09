@@ -64,6 +64,16 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 09/12/2026 00:39
+
+**Aplicar em vários: ícone de ajuda.**
+
+- Um "i" discreto no canto do título abre a explicação da tela em linguagem
+  simples, com exemplos: o que é "Mesmo dado de campo", "Parecidos — confira"
+  e "Mostrar os demais", e o que acontece com quem já tem texto.
+- Abre fechada; tocar de novo no "i" esconde. As marcações e a rolagem da
+  lista não se perdem.
+
 ## 09/12/2026 00:29
 
 **Textos antigos corrigidos de uma vez, sem botão: concordância e acentos.**
