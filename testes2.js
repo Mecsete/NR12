@@ -15904,6 +15904,126 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 08/12/2026: copia irma mais nova (projeto com duas pastas na nuvem) */
+  {
+    console.log("\n[t227] sincronizacao: o laudo aplicado na pasta antiga do projeto chega aos outros aparelhos");
+    const ctx = vm.createContext({ console, JSON, Math, Date, Map, Set, Promise, Object, Array, String, Number, RegExp, Buffer });
+    vm.runInContext(`
+      const OUTRO = "Outro (especificar)";
+      var STATE = { projetosSimples: [], ui:{}, oneDriveAssinaturasSimples:{}, oneDrivePendentes:[] };
+      var ONEDRIVE_PASTA_APP="APR-Campo", SUBPASTA_BACKUP="Backup", ONEDRIVE_LIMITE_AUTO_BYTES=300000;
+      var CAMPO_FOTOS_LISTA = "fotosOutras";
+      function nomeMaquinaS(m){ return m&&(m.nome||m.descricao||""); }
+      function valOuOutro(v,o){ return v===OUTRO ? (o||"") : (v||""); }
+      class Blob{ constructor(a){ this.size = Buffer.byteLength(a.join(""),"utf8"); } }
+      function marcarAlterado(){}
+      function registrarCarimboVisto(){}
+      function lapideVenceDadosRemotos(){ return false; }
+      function onedrivePrecisaBaixarFotos(){ return false; }
+      function nomeArquivoSeguro(s){ let n=String(s||"sem-nome").trim().slice(0,48)
+        .replace(/[\\\\\\/:*?"<>|]/g,"-").replace(/\\s+/g," ").replace(/^\\.+/,"").replace(/[. ]+$/,"");
+        if(/^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$/i.test(n)) n=n+"_"; return n||"sem-nome"; }
+      var __arvoreSimplesCache = null;
+      async function fotosCarregarIndice(){ return new Set(); }
+      var __assinaturasOneDriveSimples = { mapa:null, chaveEstado:"oneDriveAssinaturasSimples" };
+      var __projArquivados = new Set();   // arquivamento por aparelho (03/09/2026)
+    `, ctx);
+    ["CAMPOS_FILHOS_SYNC","CAMPO_FILHOS_POR_TIPO","CAMPOS_FOTO_UNICA"].forEach(n=>vm.runInContext(constante(n), ctx));
+    vm.runInContext("var FOTO_REF_PREFIXO = " + /\sconst FOTO_REF_PREFIXO = ("[^"]*");/.exec(HTML)[1] + ";", ctx);
+    ["projetoArquivado","projetoArquivadoPeloSufixo","segmentoPastaComId","extrairSufixoDoNome","idBateComSufixo","separarFotosDoItem","__ehFotoEmbutida",
+     "__ehFotoOuRef","ehFotoRefPersist","ehFotoDataUrlPersist",
+     "tamanhoTextoLocalDoItem","onedriveCarregarAssinaturas","onedriveAssinaturaDe","onedriveAnotarTamanho",
+     "onedriveArquivoMudouNaNuvem","onedriveMesmaVersaoPeloTamanho","aplicarAtualizacaoRemota",
+     "__listasIrmasDe","__moverItemEntrePais","__onedriveMesclarItemNovoInterno","onedriveMesclarItemNovo",
+     "onedriveItemLocalNoLugarDoDescritor","onedriveItemJaConvergido","onedriveRegistrarAssinaturaDeDownload",
+     "arquivoJaExistente","arquivoEstaEmQuarentena","onedriveDuplicatasParaIgnorar","__arquivosNoNo",
+     "__fundirFilhosDeNos","onedriveFundirDuplicatas",
+     "__itemExisteAlgumLugar","riscoOrfaoConhecido","marcarRiscoOrfaoConhecido","onedriveClassificarNovosSimples",
+     "copiaIrmaJaConferida","marcarCopiaIrmaConferida","onedriveMesclarCopiaIrma"]
+      .forEach(n=> vm.runInContext(funcao(n), ctx));
+
+    const P = "APR-Campo/Backup/Simplificado/";
+    const segs = (proj)=> [proj, "Area (a00001)", "Maquina (m00001)", "Limpeza (t00001)"];
+    const risco = (ts, st, fin)=> ({ id:"r_irma1", nome:"Incendio", descricao:"Acumulo de residuos", foto:null, fotosOutras:[], criadoEm:1, atualizadoEm:ts,
+                                     laudoIA:{ riscoSt:st, riscoFin:fin } });
+    const pasta = (nome, caminho, filhos)=>({ nome, pasta:true, caminho, filhos });
+    const montar = (copias)=> Object.keys(copias).map(proj=>{
+      const c0 = P + proj, c1 = c0 + "/Area (a00001)", c2 = c1 + "/Maquina (m00001)", c3 = P + segs(proj).join("/");
+      const txt = JSON.stringify(copias[proj]);
+      const arqR = { nome:"risco_r_irma1.json", pasta:false, caminho: c3 + "/risco_r_irma1.json", tamanho: Buffer.byteLength(txt, "utf8"), __conteudo: txt };
+      return pasta(proj, c0, [ pasta("Area (a00001)", c1, [ pasta("Maquina (m00001)", c2, [ pasta("Limpeza (t00001)", c3, [arqR]) ]) ]) ]);
+    });
+    const buscar = (nos, caminho)=>{ for(const n of nos){ if(n.caminho === caminho && n.__conteudo) return n.__conteudo; const r = buscar(n.filhos||[], caminho); if(r) return r; } return null; };
+    const localR = ()=> ctx.STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0];
+    const preparar = (local)=>{
+      ctx.STATE = { projetosSimples:[ { id:"p00001", empresa:"Vylor", areas:[ { id:"a00001", nome:"Area", maquinas:[ { id:"m00001", nome:"Maquina",
+                      tarefas:[ { id:"t00001", tarefa:"Limpeza", tarefaOutro:"", riscos:[ local ] } ] } ] } ] } ],
+                    ui:{}, oneDriveAssinaturasSimples:{}, oneDrivePendentes:[] };
+      vm.runInContext("__assinaturasOneDriveSimples.mapa = null;", ctx);
+      const tam = vm.runInContext("tamanhoTextoLocalDoItem('risco', STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0])", ctx);
+      ctx.STATE.oneDriveAssinaturasSimples["risco:r_irma1"] = { atualizadoEm: local.atualizadoEm, pasta: segs("Vylor (p00001)"), arquivo:"risco_r_irma1.json", tamanho: tam };
+      return tam;
+    };
+    const ciclo = (arvore)=>{
+      ctx.__arv = arvore;
+      const lista = vm.runInContext("onedriveClassificarNovosSimples(__arv)", ctx).pequenos.filter(d=>d.tipo === "risco");
+      for(const d of lista){ ctx.__d = d; ctx.__dados = JSON.parse(buscar(arvore, d.caminho)); vm.runInContext("onedriveMesclarItemNovo(__d, __dados)", ctx); }
+      return lista;
+    };
+
+    t("laudo aplicado no aparelho que grava na pasta antiga chega, mesmo a pasta do nome atual tendo a copia velha", ()=>{
+      const tam = preparar(risco(100, "pend", ""));
+      const arvore = montar({ "Vylor (p00001)": risco(100, "pend", ""), "Corteva Agriscience (p00001)": risco(200, "ok", "Texto aplicado no computador") });
+      const l1 = ciclo(arvore);
+      eq(l1.length, 1, "deveria baixar so a copia da pasta antiga");
+      ok(l1[0].copiaIrma && /Corteva Agriscience/.test(l1[0].caminho), "baixou a copia errada");
+      eq(localR().laudoIA.riscoSt, "ok"); eq(localR().laudoIA.riscoFin, "Texto aplicado no computador"); eq(localR().atualizadoEm, 200);
+      const sig = ctx.STATE.oneDriveAssinaturasSimples["risco:r_irma1"];
+      eq(sig.pasta[0], "Vylor (p00001)", "o endereco de envio deste aparelho mudou");
+      eq(sig.atualizadoEm, 100, "assinatura tocada: o aparelho nao regravaria a versao nova na pasta principal");
+      eq(sig.tamanho, tam, "tamanho de referencia trocado: vaivem entre as duas copias");
+      eq(ciclo(arvore).length, 0, "baixou de novo no ciclo seguinte");
+      eq(ciclo(arvore).length, 0, "baixou de novo no terceiro ciclo");
+    });
+    t("copia da pasta antiga mais velha nunca passa por cima da mais nova e nao volta a ser baixada", ()=>{
+      preparar(risco(300, "ok", "Revisado"));
+      const arvore = montar({ "Vylor (p00001)": risco(300, "ok", "Revisado"), "Corteva Agriscience (p00001)": risco(200, "pend", ""),
+                              "Corteva (p00001)": risco(50, "", "") });
+      eq(ciclo(arvore).length, 2, "deveria conferir as duas copias antigas uma vez");
+      eq(localR().atualizadoEm, 300); eq(localR().laudoIA.riscoFin, "Revisado");
+      eq(ciclo(arvore).length, 0, "conferiu de novo");
+    });
+    t("a pasta antiga mudou de novo (nova edicao la): confere outra vez", ()=>{
+      preparar(risco(100, "pend", ""));
+      ciclo(montar({ "Vylor (p00001)": risco(100, "pend", ""), "Corteva Agriscience (p00001)": risco(200, "ok", "Primeira") }));
+      const l = ciclo(montar({ "Vylor (p00001)": risco(100, "pend", ""), "Corteva Agriscience (p00001)": risco(250, "edit", "Segunda versao do texto") }));
+      eq(l.length, 1); eq(localR().laudoIA.riscoFin, "Segunda versao do texto"); eq(localR().atualizadoEm, 250);
+    });
+    t("sem pasta irma nada muda: nenhuma copia extra proposta", ()=>{
+      preparar(risco(100, "pend", ""));
+      eq(ciclo(montar({ "Vylor (p00001)": risco(100, "pend", "") })).length, 0);
+      eq(ctx.STATE.oneDriveIrmasConferidas, undefined, "memoria criada sem precisar");
+    });
+    t("fusao: anota a irma so para texto de tamanho diferente; pacote de fotos e tamanho igual ficam fora; arvore original intacta", ()=>{
+      const cx = vm.createContext({ Map, String });
+      vm.runInContext(funcao("__fundirFilhosDeNos"), cx);
+      const f = (nome, tam, cam)=>({ nome, pasta:false, tamanho:tam, caminho:cam });
+      cx.p = [f("_maquina.json", 100, "A/_maquina.json"), f("fotos_risco_x.json", 10, "A/fotos_risco_x.json"), f("risco_y.json", 50, "A/risco_y.json")];
+      cx.e = [f("_maquina.json", 120, "B/_maquina.json"), f("fotos_risco_x.json", 11, "B/fotos_risco_x.json"), f("risco_y.json", 50, "B/risco_y.json")];
+      const r = vm.runInContext("__fundirFilhosDeNos(p, e)", cx);
+      const m = r.find(x=>x.nome === "_maquina.json");
+      eq(m.tamanho, 100, "deixou de valer a pasta escolhida"); eq(m.caminho, "A/_maquina.json");
+      eq(JSON.stringify(m.irmas), JSON.stringify([{ caminho:"B/_maquina.json", tamanho:120 }]));
+      eq(r.find(x=>x.nome === "fotos_risco_x.json").irmas, undefined, "pacote de fotos anotado");
+      eq(r.find(x=>x.nome === "risco_y.json").irmas, undefined, "tamanho igual anotado");
+      eq(cx.p[0].irmas, undefined, "a arvore original foi alterada");
+    });
+    t("travas no codigo entregue", ()=>{
+      ok(HTML.indexOf("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados);") > 0);
+      ok(HTML.indexOf('"oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);') > 0, "memoria entrou no backup");
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

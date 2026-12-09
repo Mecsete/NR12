@@ -3641,7 +3641,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "06/12/2026 18:09";
+const APP_BUILD = "08/12/2026 22:25";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -5744,6 +5744,12 @@ function __fundirFilhosDeNos(principais, extras){
     const atual = saida[posicao.get(k)];
     // Mesma subpasta nas duas: junta o conteúdo; arquivo repetido fica o de quem já estava.
     if(atual.pasta && f.pasta) saida[posicao.get(k)] = { ...atual, filhos: __fundirFilhosDeNos(atual.filhos, f.filhos) };
+    /* Arquivo de texto repetido com tamanho diferente: continua valendo o de
+       quem já estava, mas a cópia da irmã vai anotada junto (irmas) para ser
+       conferida uma vez. Ver CÓPIA IRMÃ MAIS NOVA. Pacote de fotos fica fora. */
+    else if(!atual.pasta && !f.pasta && f.caminho && /\.json$/i.test(String(f.nome)) && !/^fotos_/i.test(String(f.nome))
+            && (f.tamanho||0) !== (atual.tamanho||0))
+      saida[posicao.get(k)] = { ...atual, irmas: (atual.irmas||[]).concat([{ caminho:f.caminho, tamanho:f.tamanho||0 }]) };
   }
   return saida;
 }
@@ -5792,12 +5798,24 @@ function onedriveClassificarNovosSimples(arvoreProjetos){
     if(!onedrivePrecisaBaixarFotos(itemLocal, chave, arq.tamanho)) return;
     registrar(arq.tamanho, { tipo:"fotos", alvoTipo, itemId:itemLocal.id, ...ids, chaveAssinatura:chave, caminho:arq.caminho, nome:arq.nome, tamanho:arq.tamanho });
   };
+  /* Cópia do mesmo arquivo numa pasta irmã (projeto renomeado), com texto
+     diferente: baixa UMA vez por tamanho; a mesclagem só aplica se for mais
+     nova. Ver CÓPIA IRMÃ MAIS NOVA. */
+  const registrarCopiasIrmas = (arq, tipo, itemLocal, ids) => {
+    if(!itemLocal || !arq || !Array.isArray(arq.irmas)) return;
+    const chave = tipo + ":" + itemLocal.id;
+    for(const c of arq.irmas){
+      if(!c || !c.caminho || copiaIrmaJaConferida(c.caminho, c.tamanho)) continue;
+      registrar(c.tamanho, { tipo, ...ids, atualizacao:true, copiaIrma:true, chaveAssinatura:chave, caminho:c.caminho, nome:arq.nome, tamanho:c.tamanho });
+    }
+  };
   // Arquivo de TEXTO de um item que já existe aqui: se o tamanho na nuvem
   // mudou, o outro aparelho editou o item — baixa e aplica.
   const registrarTextoSeMudou = (nodePai, nomeArquivo, tipo, itemLocal, ids) => {
     if(!itemLocal) return;
     const arq = nodePai.filhos.find(f=>!f.pasta && f.nome===nomeArquivo);
     if(!arq) return;
+    registrarCopiasIrmas(arq, tipo, itemLocal, ids);
     const chave = tipo + ":" + itemLocal.id;
     if(!onedriveArquivoMudouNaNuvem(chave, "tamanho", arq.tamanho, true)) return;
     /* Este arquivo, exatamente deste tamanho, já foi baixado antes e o conteúdo
@@ -5914,6 +5932,7 @@ function onedriveClassificarNovosSimples(arvoreProjetos){
                      && !onedriveMesmaVersaoPeloTamanho("risco", riscoExistente, "risco:"+riscoExistente.id, arq.tamanho)){
               registrar(arq.tamanho, { tipo:"risco", ...idsRisco, atualizacao:true, chaveAssinatura:"risco:"+riscoExistente.id, caminho:arq.caminho, nome:arq.nome, tamanho:arq.tamanho });
             }
+            if(riscoExistente) registrarCopiasIrmas(arq, "risco", riscoExistente, idsRisco);
           }
         }
       }
@@ -6041,7 +6060,55 @@ function onedriveItemJaConvergido(descritor, dados){
   if(!local) return false;
   return (dados.atualizadoEm || dados.criadoEm || 0) === (local.atualizadoEm || local.criadoEm || 0);
 }
+/* =========================================================================
+   CÓPIA IRMÃ MAIS NOVA — o laudo revisado num aparelho que não chegava aos
+   outros (08/12/2026).
+
+   Renomear o projeto (Corteva Agriscience para Vylor) deixou duas pastas
+   dele na nuvem. Cada aparelho continua gravando cada item na pasta onde já
+   o gravava (ver enderecoLogicoDaPasta — de propósito, para uma renomeação
+   não apagar e reenviar tudo), mas todos LEEM a pasta com o nome atual e,
+   onde as duas têm o mesmo arquivo, valia só a cópia dela
+   (__fundirFilhosDeNos). Resultado: o laudo revisado no computador que grava
+   na pasta antiga nunca chegava ao celular. Na nuvem real, 68 itens
+   (máquinas, tarefas e riscos, quase todos com texto de laudo aplicado)
+   tinham a versão mais nova só na pasta antiga.
+
+   A escolha da pasta e a leitura de sempre não mudam. A fusão passa a
+   anotar, junto do arquivo escolhido, a cópia da irmã quando o tamanho é
+   diferente; a classificação propõe baixar essa cópia UMA vez por tamanho;
+   e a mesclagem de sempre (aplicarAtualizacaoRemota) só aplica se ela for
+   mais nova — lápide e demais travas continuam valendo. Três cuidados:
+   - a assinatura do item NÃO é tocada: o tamanho de referência continua o
+     da pasta principal (nada de vaivém entre as duas cópias) e o endereço
+     de envio continua o deste aparelho;
+   - por isso, quando a cópia da irmã era mais nova, este aparelho reenvia o
+     item no próprio endereço — é isso que deixa a pasta principal em dia
+     para todos; a partir daí a mesclagem normal assume e o aparelho que
+     gravava na pasta antiga passa a gravar na principal;
+   - "já conferi esta cópia com este tamanho" fica num mapa próprio, fora do
+     cache genérico de 4000 entradas, para não ser esquecido e baixado de
+     novo a cada sincronização.
+   ========================================================================= */
+function copiaIrmaJaConferida(caminho, tamanho){
+  const m = STATE.oneDriveIrmasConferidas;
+  return !!(m && typeof m === "object" && caminho && m[String(caminho).toLowerCase()] === (tamanho||0));
+}
+function marcarCopiaIrmaConferida(caminho, tamanho){
+  if(!caminho) return;
+  if(!STATE.oneDriveIrmasConferidas || typeof STATE.oneDriveIrmasConferidas !== "object") STATE.oneDriveIrmasConferidas = {};
+  const m = STATE.oneDriveIrmasConferidas;
+  m[String(caminho).toLowerCase()] = (tamanho||0);
+  const chaves = Object.keys(m);
+  if(chaves.length > 20000) chaves.slice(0, chaves.length - 20000).forEach(k=>{ delete m[k]; });
+}
+function onedriveMesclarCopiaIrma(descritor, dados){
+  const aplicou = __onedriveMesclarItemNovoInterno(descritor, dados);
+  marcarCopiaIrmaConferida(descritor.caminho, descritor.tamanho);
+  return aplicou;
+}
 function onedriveMesclarItemNovo(descritor, dados){
+  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA
   const inseriu = __onedriveMesclarItemNovoInterno(descritor, dados);
   /* Risco que não foi inserido PORQUE já existe em outro lugar da árvore
      local (__moverItemEntrePais recusou, do lado de dentro de
@@ -29399,7 +29466,7 @@ function jsonEmPartes(valor, partes){
 const __BACKUP_V2_MARCA = '{"__formatoBackup":"apr-v2"';
 // Caches internos deste aparelho que não devem viajar num backup (são
 // por-aparelho; levá-los junto confundia o controle de envio do destino).
-const __BACKUP_CAMPOS_EXCLUIR = new Set(["projetosSimples","projetos","oneDriveAssinaturasSimples","oneDriveAssinaturasCompleto","oneDrivePendentes","oneDriveDeltaFila","oneDriveJaExistentes","arquivosCorrompidosIgnorados","logSincronizacao","oneDriveStatusPendente","oneDriveIndiceNuvem","exclusoesConfirmadas","oneDriveRiscosOrfaosConhecidos"]);
+const __BACKUP_CAMPOS_EXCLUIR = new Set(["projetosSimples","projetos","oneDriveAssinaturasSimples","oneDriveAssinaturasCompleto","oneDrivePendentes","oneDriveDeltaFila","oneDriveJaExistentes","arquivosCorrompidosIgnorados","logSincronizacao","oneDriveStatusPendente","oneDriveIndiceNuvem","exclusoesConfirmadas","oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);
 function backupV2EmPartes(partes){
   const resto = {};
   for(const k in STATE){ if(!__BACKUP_CAMPOS_EXCLUIR.has(k)) resto[k] = STATE[k]; }

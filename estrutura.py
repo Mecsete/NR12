@@ -6423,6 +6423,36 @@ chk("laudo impresso, miniaturas, galeria e visualizador recebem o equipamento",
 chk("girar foto do equipamento mantem a escolha nos riscos",
     "if(f.onde === " + chr(34) + "maquina" + chr(34) + ") laudoTrocarFotoMaquinaNosRiscos(item.maquina, laudoIdDaFoto(f.src), laudoIdDaFoto(novo));" in novo)
 
+print("\n=== 231. SINCRONIZACAO: COPIA IRMA MAIS NOVA (08/12/2026) ===")
+_fus231 = _corpoDe(novo, "__fundirFilhosDeNos")
+chk("a fusao continua valendo o arquivo da pasta escolhida e so ANOTA a copia da irma (texto, tamanho diferente, sem pacote de fotos)",
+    "irmas: (atual.irmas||[]).concat([{ caminho:f.caminho, tamanho:f.tamanho||0 }])" in _fus231
+    and "!/^fotos_/i.test(String(f.nome))" in _fus231 and "(f.tamanho||0) !== (atual.tamanho||0)" in _fus231
+    and "if(atual.pasta && f.pasta) saida[posicao.get(k)] = { ...atual, filhos: __fundirFilhosDeNos(atual.filhos, f.filhos) };" in _fus231)
+chk("a regra de escolha da pasta nao mudou",
+    _so_funcao(novo, "onedriveDuplicatasParaIgnorar") == _so_funcao(orig, "onedriveDuplicatasParaIgnorar")
+    and _so_funcao(novo, "onedriveFundirDuplicatas") == _so_funcao(orig, "onedriveFundirDuplicatas"))
+_cl231 = _corpoDe(novo, "onedriveClassificarNovosSimples")
+chk("a classificacao propoe a copia irma uma vez por tamanho, nos 5 niveis (projeto, area, maquina, tarefa, risco)",
+    _cl231.count("registrarCopiasIrmas(") == 2 and "copiaIrmaJaConferida(c.caminho, c.tamanho)" in _cl231
+    and "    registrarCopiasIrmas(arq, tipo, itemLocal, ids);" in _cl231
+    and "if(riscoExistente) registrarCopiasIrmas(arq, " + chr(34) + "risco" + chr(34) + ", riscoExistente, idsRisco);" in _cl231
+    and _cl231.count("registrarTextoSeMudou(") == 4)
+_mi231 = _corpoDe(novo, "onedriveMesclarCopiaIrma")
+chk("a mesclagem da copia irma usa a mesclagem de sempre e nao mexe em assinatura, tamanho de referencia nem endereco",
+    "__onedriveMesclarItemNovoInterno(descritor, dados)" in _mi231
+    and all(x not in _mi231 for x in ["onedriveRegistrarAssinaturaDeDownload", "onedriveAnotarTamanho", "aplicarAtualizacaoRemota", "pasta"]))
+chk("o desvio para a copia irma e a primeira linha de onedriveMesclarItemNovo e o resto da funcao ficou igual",
+    "function onedriveMesclarItemNovo(descritor, dados){" + chr(10) + "  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados);" in novo
+    and _so_funcao(novo, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), "") == _so_funcao(orig, "onedriveMesclarItemNovo"))
+chk("aplicarAtualizacaoRemota, envio e escolha de endereco intocados",
+    _so_funcao(novo, "aplicarAtualizacaoRemota") == _so_funcao(orig, "aplicarAtualizacaoRemota")
+    and _so_funcao(novo, "onedriveRegistrarAssinaturaDeDownload") == _so_funcao(orig, "onedriveRegistrarAssinaturaDeDownload")
+    and _so_funcao(novo, "onedriveMesmoEnderecoLogico") == _so_funcao(orig, "onedriveMesmoEnderecoLogico")
+    and "if(registroAnterior && onedriveMesmoEnderecoLogico(registroAnterior.pasta, item.pasta))" + chr(10) + "      item.pasta = registroAnterior.pasta;" in novo)
+chk("memoria das copias conferidas fica fora do backup exportado",
+    '"oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);' in novo)
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 

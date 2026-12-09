@@ -64,6 +64,25 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 08/12/2026 22:25
+
+**Sincronização: o laudo revisado num aparelho passa a aparecer nos outros
+(ex.: começar no computador e continuar no celular).**
+
+- Causa: o projeto foi renomeado (Corteva Agriscience para Vylor) e ficou com
+  duas pastas na nuvem. Um aparelho continuava gravando na pasta antiga, e os
+  outros só liam a pasta nova quando o mesmo item existia nas duas. Na nuvem
+  havia 68 itens (máquinas, tarefas e riscos, quase todos com texto de laudo
+  aplicado) com a versão mais nova só na pasta antiga.
+- Agora, quando o mesmo item existe nas duas pastas com conteúdo diferente, o
+  aparelho confere também a cópia da pasta antiga (uma vez) e fica com a mais
+  nova pela data de edição. Nada é apagado e a versão mais nova nunca é
+  trocada por uma mais velha.
+- O aparelho que recebe a versão mais nova a regrava na pasta principal; a
+  partir daí todos os aparelhos se acertam sozinhos.
+- Primeira sincronização depois da atualização: confere uma vez as cópias
+  repetidas (cerca de 1.500 arquivos pequenos de texto, poucos MB).
+
 ## 06/12/2026 18:09
 
 **Laudo: usar uma foto do equipamento como foto do risco.**
