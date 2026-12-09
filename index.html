@@ -3655,7 +3655,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "09/12/2026 00:39";
+const APP_BUILD = "09/12/2026 00:41";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -13114,7 +13114,8 @@ function corrigirAcentosConhecidos(texto){
 }
 /* Onde a correção de acento entra: os textos do laudo (sugestão, texto
    aplicado e rascunho) dos 6 campos, e os textos de campo do RISCO que vão
-   para o laudo quando não há texto aplicado. Máquina e tarefa: só o laudo. */
+   para o laudo quando não há texto aplicado. Máquina e tarefa: o laudo e a
+   descrição de campo (nunca o nome, que forma o endereço na nuvem). */
 const ACENTOS_CAMPOS_RISCO = ["nome", "descricao", "descMedida", "descMedidaAuto", "sugestaoMitigacao", "sugestaoMitigacaoAuto"];
 const ACENTOS_LAUDO = {
   maquina: ["escopoSug", "escopoFin", "escopoEd"],
@@ -13134,9 +13135,11 @@ function acentosTextosAntigos(){
     (proj.areas || []).forEach(area=> (area.maquinas || []).forEach(maq=>{
       if(!maq) return;
       ACENTOS_LAUDO.maquina.forEach(k=> ver(maq, maq.laudoIA, k));
+      if(String(maq.nome || "").trim()) ver(maq, maq, "descricao");   // sem nome, a descrição vira o nome da pasta na nuvem: aí não mexe
       (maq.tarefas || []).forEach(tar=>{
         if(!tar) return;
         ACENTOS_LAUDO.tarefa.forEach(k=> ver(tar, tar.laudoIA, k));
+        ver(tar, tar, "descricao");   // a nota de campo da tarefa fica fora do endereço na nuvem (o nome da tarefa entra, e não é tocado)
         (tar.riscos || []).forEach(r=>{
           if(!r) return;
           ACENTOS_CAMPOS_RISCO.forEach(k=> ver(r, r, k));

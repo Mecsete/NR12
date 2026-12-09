@@ -16206,12 +16206,13 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         descMedida:"Proteção instalada em a valvula", descMedidaAuto:"Proteção instalada em a valvula",
         laudoIA:{ solucaoFin:"Nao e possivel remover a protecao.", solucaoEd:"Nao e possivel remover a protecao.", solucaoSt:"ok", duvSolucao:"nao sei" } };
       const rOk = { id:"rb", nome:"Queda", componente:"", local:"", atualizadoEm:1, laudoIA:{ solucaoFin:"Texto certo.", solucaoSt:"ok" } };
-      const tar = { id:"ta", tarefa:"Limpeza da maquina", atualizadoEm:1, laudoIA:{ tarefaSug:"Limpeza manual da maquina.", tarefaSt:"pend" }, riscos:[r, rOk] };
+      const tar = { id:"ta", tarefa:"Limpeza da maquina", descricao:"Limpeza da maquina parada", atualizadoEm:1, laudoIA:{ tarefaSug:"Limpeza manual da maquina.", tarefaSt:"pend" }, riscos:[r, rOk] };
       const maq = { id:"ma", nome:"Mesa de selecao", descricao:"Valvula de descarga", atualizadoEm:1,
         laudoIA:{ escopoFin:"Conjunto de valvulas pneumaticas.", escopoSt:"edit" }, tarefas:[tar] };
       const rArq = { id:"rc", nome:"Risco Ergonomico", atualizadoEm:1 };
+      const semNome = { id:"mb", nome:"", descricao:"Valvula sem nome", atualizadoEm:1, tarefas:[] };
       C.STATE.projetosSimples = [
-        { id:"pa", empresa:"X", areas:[{ id:"aa", nome:"Area de selecao", maquinas:[maq] }] },
+        { id:"pa", empresa:"X", areas:[{ id:"aa", nome:"Area de selecao", maquinas:[maq, semNome] }] },
         { id:"pz", empresa:"Y", areas:[{ id:"az", nome:"Z", maquinas:[{ id:"mz", nome:"M", tarefas:[{ id:"tz", tarefa:"T", riscos:[rArq] }] }] }] }
       ];
       vm.runInContext("__projArquivados.add('pz')", C);
@@ -16226,7 +16227,9 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         eq(tar.laudoIA.tarefaSug, "Limpeza manual da máquina."); eq(tar.laudoIA.tarefaSt, "pend");
         eq(maq.laudoIA.escopoFin, "Conjunto de válvulas pneumáticas."); eq(maq.laudoIA.escopoSt, "edit");
         eq(maq.nome, "Mesa de selecao", "nome de maquina muda a pasta na nuvem");
-        eq(maq.descricao, "Valvula de descarga", "descricao de maquina pode virar o nome da pasta");
+        eq(maq.descricao, "Válvula de descarga", "descricao de maquina com nome tambem vai para o laudo");
+        eq(semNome.descricao, "Valvula sem nome", "maquina sem nome: a descricao faz as vezes de nome da pasta na nuvem"); eq(semNome.atualizadoEm, 1);
+        eq(tar.descricao, "Limpeza da máquina parada");
         eq(tar.tarefa, "Limpeza da maquina", "nome de tarefa muda a pasta na nuvem");
         eq(C.STATE.projetosSimples[0].areas[0].nome, "Area de selecao");
         eq(r.componente, "Valvula", "componente e o alvo dos modelos: nao mexe");

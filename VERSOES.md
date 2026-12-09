@@ -64,6 +64,17 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 09/12/2026 00:41
+
+**Correção única dos textos antigos: inclui a descrição de campo da tarefa e
+da máquina.**
+
+- O acento que faltava ("maquina", "proxima", "frequencia"...) também é
+  corrigido na descrição de campo da tarefa e da máquina, que vai para o
+  laudo quando não há texto aplicado. O nome da máquina e da tarefa continua
+  intocado (forma o endereço dos arquivos na nuvem); máquina sem nome também
+  fica com a descrição como está, porque nela a descrição faz as vezes de nome.
+
 ## 09/12/2026 00:39
 
 **Aplicar em vários: ícone de ajuda.**

@@ -6517,7 +6517,8 @@ _ac234 = _so_funcao(novo, "acentosTextosAntigos")
 chk("acento: nome de maquina, tarefa, area e projeto ficam de fora (formam o endereco na nuvem)",
     'const ACENTOS_CAMPOS_RISCO = ["nome", "descricao", "descMedida", "descMedidaAuto", "sugestaoMitigacao", "sugestaoMitigacaoAuto"];' in novo
     and "ver(maq, maq.laudoIA, k)" in _ac234 and "ver(tar, tar.laudoIA, k)" in _ac234 and "ver(r, r, k)" in _ac234
-    and "ver(maq, maq," not in _ac234.replace("ver(maq, maq.laudoIA", "") and "ver(tar, tar," not in _ac234.replace("ver(tar, tar.laudoIA", "")
+    and _ac234.replace("ver(maq, maq.laudoIA", "").count("ver(maq, maq,") == 1 and 'if(String(maq.nome || "").trim()) ver(maq, maq, "descricao");' in _ac234
+    and _ac234.replace("ver(tar, tar.laudoIA", "").count("ver(tar, tar,") == 1 and 'ver(tar, tar, "descricao");' in _ac234
     and "area.nome" not in _ac234 and "proj.nome" not in _ac234
     and "if(!proj || projetoArquivado(proj.id)) return;" in _ac234)
 _dic234 = novo[novo.index("const ACENTOS_CORRECAO = (function(){"):novo.index("const ACENTOS_RE = ")]
