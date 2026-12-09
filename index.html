@@ -3651,7 +3651,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "08/12/2026 23:29";
+const APP_BUILD = "09/12/2026 00:29";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -12999,13 +12999,11 @@ function substituirAlvoNoModelo(modelo, alvoTexto){
    antigo montou. Nenhuma outra palavra muda, e a contração sai da mesma
    regra de substituirAlvoNoModelo (um lugar só para ela).
 
-   Nada roda sozinho. O engenheiro vê quantos textos mudam, com exemplos de
-   antes e depois, e confirma. Texto que já está no laudo (aplicado ou
-   editado) só muda se ele marcar a opção — a decisão continua a mesma, só a
-   concordância muda. Projeto arquivado não é tocado. Cada risco alterado é
-   carimbado uma vez, para a correção chegar aos outros aparelhos.
+   09/12/2026: sem botão. A correção roda sozinha uma vez por aparelho, junto
+   com a dos acentos — ver "CORREÇÃO ÚNICA, SEM BOTÃO", logo abaixo. Texto
+   que já está no laudo também é corrigido e continua aplicado: a decisão é a
+   mesma, só a concordância muda. Projeto arquivado não é tocado.
    ========================================================================= */
-let __ultimaConcordancia = null;
 const CONCORDANCIA_CAMPOS_RISCO = ["descMedida", "descMedidaAuto", "sugestaoMitigacao", "sugestaoMitigacaoAuto"];
 const CONCORDANCIA_SUG_LAUDO = ["existenteSug", "solucaoSug"];
 const CONCORDANCIA_TEXTO_LAUDO = ["existenteFin", "existenteEd", "solucaoFin", "solucaoEd"];
@@ -13048,81 +13046,117 @@ function concordanciaTextosAntigos(){
   });
   return achados;
 }
-function concordanciaResumo(achados){
-  const res = { campo:0, sugestao:0, laudo:0, riscos:0 };
-  const riscos = new Set();
-  (achados || []).forEach(x=>{
-    if(x.tipo === "laudo"){ if(/Fin$/.test(x.chave)) res.laudo++; }   // o rascunho (Ed) acompanha o Fin, não conta à parte
-    else res[x.tipo]++;
-    riscos.add(x.r);
+/* =========================================================================
+   ACENTOS QUE FALTAVAM (09/12/2026)
+
+   Alguns textos chegaram ao laudo sem acento ("nao", "valvula", "protecao",
+   "Risco Ergonomico"), vindos de digitação rápida em campo ou de respostas
+   importadas. A lista tem SÓ palavras que não existem sem o acento: trocar
+   nunca muda o sentido. Ficam de fora as que existem dos dois jeitos
+   (esta/está, e/é, inicio/início, continua/contínua, pratica/prática,
+   numero/número, ate/até, varias/várias...) — essas só o engenheiro decide.
+
+   Palavra toda em maiúsculas (sigla, TAG) não é tocada. Nome de máquina, de
+   tarefa, de área e de projeto também não: eles formam o nome das pastas na
+   nuvem, e mudar o nome muda o endereço dos arquivos (e das fotos).
+   ========================================================================= */
+const ACENTOS_CORRECAO = (function(){
+  const mapa = {};
+  ("nao:não sao:são estao:estão entao:então tambem:também apos:após atraves:através alguem:alguém ninguem:ninguém ja:já " +
+   "sera:será serao:serão podera:poderá poderao:poderão havera:haverá " +
+   "protecao:proteção protecoes:proteções selecao:seleção secao:seção secoes:seções extensao:extensão " +
+   "dilaceracao:dilaceração laceracao:laceração amputacao:amputação perfuracao:perfuração visualizacao:visualização " +
+   "movimentacao:movimentação manutencao:manutenção alteracao:alteração fixacao:fixação solucao:solução solucoes:soluções " +
+   "funcao:função funcoes:funções condicao:condição condicoes:condições operacao:operação operacoes:operações " +
+   "instalacao:instalação inspecao:inspeção sinalizacao:sinalização adequacao:adequação intervencao:intervenção " +
+   "posicao:posição acao:ação acoes:ações rotacao:rotação transmissao:transmissão projecao:projeção exposicao:exposição " +
+   "regiao:região regioes:regiões pressao:pressão caminhao:caminhão chao:chão maos:mãos pes:pés agua:água " +
+   "eletrico:elétrico eletrica:elétrica eletricos:elétricos eletricas:elétricas eletronico:eletrônico eletronica:eletrônica " +
+   "mecanico:mecânico mecanica:mecânica mecanicos:mecânicos mecanicas:mecânicas automatico:automático automatica:automática " +
+   "pneumatico:pneumático pneumatica:pneumática hidraulico:hidráulico hidraulica:hidráulica hidraulicos:hidráulicos " +
+   "hidraulicas:hidráulicas metalico:metálico metalica:metálica metalicos:metálicos metalicas:metálicas " +
+   "tecnico:técnico tecnica:técnica ergonomico:ergonômico ergonomica:ergonômica ergonomicos:ergonômicos " +
+   "ergonomicas:ergonômicas periodico:periódico periodica:periódica periodo:período obrigatorio:obrigatório " +
+   "obrigatoria:obrigatória codigo:código valvula:válvula valvulas:válvulas maquina:máquina maquinas:máquinas " +
+   "area:área areas:áreas nivel:nível niveis:níveis possivel:possível possiveis:possíveis inflamavel:inflamável " +
+   "inflamaveis:inflamáveis acessivel:acessível visivel:visível movel:móvel moveis:móveis facil:fácil habil:hábil " +
+   "util:útil uteis:úteis unico:único unica:única rapido:rápido rapida:rápida minimo:mínimo minima:mínima " +
+   "maximo:máximo maxima:máxima proximo:próximo proxima:próxima proximos:próximos proximas:próximas varios:vários " +
+   "fisico:físico fisica:física superficie:superfície superficies:superfícies residuo:resíduo residuos:resíduos " +
+   "frequencia:frequência emergencia:emergência saida:saída saidas:saídas esforco:esforço esforcos:esforços " +
+   "cabeca:cabeça espaco:espaço espacos:espaços dobradica:dobradiça dobradicas:dobradiças necessario:necessário " +
+   "necessaria:necessária incendio:incêndio incendios:incêndios operario:operário operarios:operários camara:câmara " +
+   "vibratoria:vibratória vibratorio:vibratório vibratorias:vibratórias vibratorios:vibratórios conteudo:conteúdo ruido:ruído ruidos:ruídos " +
+   "pneumaticos:pneumáticos pneumaticas:pneumáticas eletronicos:eletrônicos eletronicas:eletrônicas automaticos:automáticos " +
+   "automaticas:automáticas tecnicos:técnicos tecnicas:técnicas periodicos:periódicos periodicas:periódicas periodos:períodos " +
+   "obrigatorios:obrigatórios obrigatorias:obrigatórias codigos:códigos fisicos:físicos fisicas:físicas unicos:únicos unicas:únicas " +
+   "rapidos:rápidos rapidas:rápidas minimos:mínimos minimas:mínimas maximos:máximos maximas:máximas necessarios:necessários " +
+   "necessarias:necessárias acessiveis:acessíveis visiveis:visíveis")
+    .split(" ").forEach(par=>{ const i = par.indexOf(":"); mapa[par.slice(0, i)] = par.slice(i + 1); });
+  return mapa;
+})();
+const ACENTOS_RE = new RegExp("(^|[^0-9A-Za-zÀ-ÿ_])(" + Object.keys(ACENTOS_CORRECAO).join("|") + ")(?![0-9A-Za-zÀ-ÿ_])", "gi");
+function corrigirAcentosConhecidos(texto){
+  const t = String(texto == null ? "" : texto);
+  if(!t) return t;
+  return t.replace(ACENTOS_RE, (bruto, antes, palavra)=>{
+    const certo = ACENTOS_CORRECAO[palavra.toLowerCase()];
+    if(!certo) return bruto;
+    if(palavra === palavra.toLowerCase()) return antes + certo;
+    const resto = palavra.slice(1);
+    if(palavra.charAt(0) !== palavra.charAt(0).toLowerCase() && resto === resto.toLowerCase()) return antes + certo.charAt(0).toUpperCase() + certo.slice(1);
+    return bruto;   // toda em maiúsculas (sigla, TAG) ou mistura de caixa: não mexe
   });
-  res.riscos = riscos.size;
-  return res;
 }
-function aplicarConcordanciaTextosAntigos(incluirLaudo){
+/* Onde a correção de acento entra: os textos do laudo (sugestão, texto
+   aplicado e rascunho) dos 6 campos, e os textos de campo do RISCO que vão
+   para o laudo quando não há texto aplicado. Máquina e tarefa: só o laudo. */
+const ACENTOS_CAMPOS_RISCO = ["nome", "descricao", "descMedida", "descMedidaAuto", "sugestaoMitigacao", "sugestaoMitigacaoAuto"];
+const ACENTOS_LAUDO = {
+  maquina: ["escopoSug", "escopoFin", "escopoEd"],
+  tarefa:  ["tarefaSug", "tarefaFin", "tarefaEd"],
+  risco:   ["nomeSug", "nomeFin", "nomeEd", "riscoSug", "riscoFin", "riscoEd", "existenteSug", "existenteFin", "existenteEd", "solucaoSug", "solucaoFin", "solucaoEd"]
+};
+function acentosTextosAntigos(){
+  const achados = [];
+  const ver = (dono, obj, chave)=>{
+    const v = obj && obj[chave];
+    if(typeof v !== "string" || !v) return;
+    const novo = corrigirAcentosConhecidos(v);
+    if(novo !== v) achados.push({ dono, obj, chave, antes:v, depois:novo });
+  };
+  (STATE.projetosSimples || []).forEach(proj=>{
+    if(!proj || projetoArquivado(proj.id)) return;
+    (proj.areas || []).forEach(area=> (area.maquinas || []).forEach(maq=>{
+      if(!maq) return;
+      ACENTOS_LAUDO.maquina.forEach(k=> ver(maq, maq.laudoIA, k));
+      (maq.tarefas || []).forEach(tar=>{
+        if(!tar) return;
+        ACENTOS_LAUDO.tarefa.forEach(k=> ver(tar, tar.laudoIA, k));
+        (tar.riscos || []).forEach(r=>{
+          if(!r) return;
+          ACENTOS_CAMPOS_RISCO.forEach(k=> ver(r, r, k));
+          ACENTOS_LAUDO.risco.forEach(k=> ver(r, r.laudoIA, k));
+        });
+      });
+    }));
+  });
+  return achados;
+}
+/* Aplica as duas correções. Primeiro a concordância, depois o acento: o
+   alvo do risco pode ter palavra sem acento ("a valvula"), e a concordância
+   procura o alvo como ele está gravado. A decisão do laudo (st) nunca muda,
+   só o texto. Cada máquina/tarefa/risco alterado é carimbado uma vez, para
+   a correção chegar aos outros aparelhos. */
+function aplicarCorrecaoTextosAntigos(){
   const carimbados = new Set();
-  let textos = 0;
-  concordanciaTextosAntigos().forEach(x=>{
-    if(x.tipo === "laudo" && !incluirLaudo) return;
-    x.obj[x.chave] = x.depois;
-    textos++;
-    if(!carimbados.has(x.r)){ carimbados.add(x.r); x.r.atualizadoEm = agoraSync(); }
-  });
+  const carimbar = dono=>{ if(dono && !carimbados.has(dono)){ carimbados.add(dono); dono.atualizadoEm = agoraSync(); } };
+  let concordancia = 0, acentos = 0;
+  concordanciaTextosAntigos().forEach(x=>{ x.obj[x.chave] = x.depois; concordancia++; carimbar(x.r); });
+  acentosTextosAntigos().forEach(x=>{ x.obj[x.chave] = x.depois; acentos++; carimbar(x.dono); });
+  const textos = concordancia + acentos;
   if(textos) marcarAlterado();
-  return { textos, riscos: carimbados.size };
-}
-/* O pedaço que muda, com um pouco de contexto — para o exemplo do aviso. */
-function concordanciaTrecho(antes, depois){
-  let i = 0;
-  while(i < antes.length && antes[i] === depois[i]) i++;
-  const ini = Math.max(0, i - 35);
-  const fimA = Math.min(antes.length, i + 30), fimD = Math.min(depois.length, i + 28);
-  return { antes:(ini ? "…" : "") + antes.slice(ini, fimA) + (fimA < antes.length ? "…" : ""),
-           depois:(ini ? "…" : "") + depois.slice(ini, fimD) + (fimD < depois.length ? "…" : "") };
-}
-function laudoCardConcordanciaHtml(){
-  const n = concordanciaResumo(concordanciaTextosAntigos());
-  const total = n.campo + n.sugestao + n.laudo;
-  if(!total && !__ultimaConcordancia) return "";
-  return `<div class="card card-pad" style="margin-top:14px">
-    <div class="ia-tit">Concordância dos textos antigos</div>
-    ${total ? `<p class="ia-sub">Riscos montados antes de 10/09/2026 guardaram o texto da biblioteca sem a contração: "instalada <b>em o</b> eixo" em vez de "instalada <b>no</b> eixo". Encontrados ${total} texto${total===1?"":"s"} em ${n.riscos} risco${n.riscos===1?"":"s"}.</p>
-    <div class="ia-acoes"><button class="btn btn-secondary" onclick="App.abrirConcordanciaTextos()">${ic('check')} Revisar e corrigir</button></div>` : ""}
-    ${__ultimaConcordancia ? `<div class="field-hint" style="margin-top:8px;color:var(--ok, #2e7d32)">${escapeHtml(__ultimaConcordancia)}</div>` : ""}
-  </div>`;
-}
-function concordanciaModalHtml(){
-  const achados = concordanciaTextosAntigos();
-  const n = concordanciaResumo(achados);
-  /* Exemplos diferentes entre si: um por troca ("em o eixo", "de a esteira"...),
-     não o mesmo trecho repetido em vários riscos. */
-  const vistos = new Set();
-  const exemplos = achados.filter(x=> x.tipo !== "laudo").concat(achados.filter(x=> x.tipo === "laudo"))
-    .filter(x=>{
-      let i = 0;
-      while(i < x.antes.length && x.antes[i] === x.depois[i]) i++;
-      const chave = x.antes.slice(i).toLowerCase().split(/[^0-9a-zà-ÿ]+/).filter(Boolean).slice(0, 3).join(" ");
-      if(vistos.has(chave)) return false;
-      vistos.add(chave);
-      return true;
-    }).slice(0, 3)
-    .map(x=>{ const d = concordanciaTrecho(x.antes, x.depois);
-      return `<div style="font-size:12px;margin:6px 0;padding:6px 8px;background:var(--bg-soft);border-radius:6px"><div style="color:var(--ink-dim)">Antes: ${escapeHtml(d.antes)}</div><div>Depois: ${escapeHtml(d.depois)}</div></div>`; }).join("");
-  const linhas = [];
-  if(n.campo) linhas.push(`<li>${n.campo} texto${n.campo===1?"":"s"} de campo (mitigação existente e solução proposta, como o app montou)</li>`);
-  if(n.sugestao) linhas.push(`<li>${n.sugestao} sugest${n.sugestao===1?"ão":"ões"} do laudo</li>`);
-  return `<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.fecharModal()"><div class="modal-card">
-    <h3>${ic('check')} Corrigir a concordância dos textos antigos</h3>
-    <p style="font-size:13px;color:var(--ink-dim);margin:6px 0">Só muda a preposição antes do componente do risco ("em o" → "no", "de a" → "da", "a o" → "ao", "a a" → "à"). Nenhuma outra palavra é alterada.</p>
-    ${linhas.length ? `<ul style="font-size:13px;margin:4px 0 8px 18px">${linhas.join("")}</ul>` : ""}
-    ${n.laudo ? `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0 8px"><input type="checkbox" id="concIncluirLaudo" style="margin-top:3px"><span>Corrigir também <b>${n.laudo}</b> texto${n.laudo===1?"":"s"} que já ${n.laudo===1?"está":"estão"} no laudo (aplicado${n.laudo===1?"":"s"} ou editado${n.laudo===1?"":"s"} por você). A decisão continua a mesma; só a concordância muda.</span></label>` : ""}
-    ${exemplos}
-    <p style="font-size:12px;color:var(--ink-dim);margin:8px 0 12px">Os ${n.riscos} risco${n.riscos===1?"":"s"} alterado${n.riscos===1?"":"s"} sobe${n.riscos===1?"":"m"} na próxima sincronização (só texto, sem fotos).</p>
-    <div class="modal-actions">
-      <button class="btn btn-secondary" onclick="App.fecharModal()">Cancelar</button>
-      <button class="btn btn-primary" onclick="App.confirmarConcordanciaTextos()">Corrigir</button>
-    </div>
-  </div></div>`;
+  return { textos, concordancia, acentos, itens: carimbados.size };
 }
 /* Referência normativa formatada: NR-12 primeiro (é a exigência legal), as
    normas técnicas depois (são o meio de atender). */
@@ -29491,8 +29525,7 @@ function screenSimplesConfigIA(){
       <p>As instruções de preenchimento já vão <b>dentro do arquivo</b>, na primeira aba (<i>COMO PREENCHER</i>) — normalmente basta anexar a planilha. O botão "Copiar as instruções" copia o mesmo texto, para quando a IA não abrir a primeira aba sozinha. Para ver ou mudar esse texto, use a sub-aba Instruções.</p>
       <p>Peça para a IA responder <b>por família de equipamento</b>, um bloco de cada vez. Ela pode devolver a planilha várias vezes, parcial: o que já entrou nunca é reimportado. O aviso da importação diz quantas linhas voltaram <b>sem resposta</b> — é assim que se percebe que a IA parou no meio.</p>
     </div>` : ""}
-  </div>
-  ${laudoCardConcordanciaHtml()}` : ""}
+  </div>` : ""}
   ${aba==="plaqueta" ? `
   <div class="card card-pad">
     <div class="ia-tit">Dados de plaqueta</div>
@@ -32792,16 +32825,6 @@ Devolver agora?`)) return;
   confirmarGerarMesmoAssim(){ if(__acaoGerarPendente) __acaoGerarPendente(); __acaoGerarPendente = null; },
   confirmarReavaliacaoImporte(){ const a = __acaoReavaliarPendente; __acaoReavaliarPendente = null; App.fecharModal(); if(a && a.aoConfirmar) a.aoConfirmar(); },
   cancelarReavaliacaoImporte(){ const a = __acaoReavaliarPendente; __acaoReavaliarPendente = null; App.fecharModal(); if(a && a.aoCancelar) a.aoCancelar(); },
-  /* Concordância dos textos antigos da biblioteca (08/12/2026) — ver concordanciaTextosAntigos. */
-  abrirConcordanciaTextos(){ abrirOverlay(concordanciaModalHtml()); },
-  confirmarConcordanciaTextos(){
-    const el = document.getElementById("concIncluirLaudo");
-    const res = aplicarConcordanciaTextosAntigos(!!(el && el.checked));
-    App.fecharModal();
-    __ultimaConcordancia = res.textos ? (res.textos + " texto" + (res.textos===1?"":"s") + " corrigido" + (res.textos===1?"":"s") + " em " + res.riscos + " risco" + (res.riscos===1?"":"s") + ".") : "Nada foi alterado.";
-    render();
-    toast(res.textos ? "Concordância corrigida" : "Nada foi alterado", !!res.textos);
-  },
   tirarFotoDraft(field){
     const input = document.getElementById("fileGeneral");
     input.onchange = async ()=>{
@@ -38954,6 +38977,87 @@ function prepararTextareas(){
   avaliar();
 })();
 setInterval(()=>{ if(document.visibilityState==="visible"){ tentarSalvarSePendente(); sincronizarIncrementalNaPasta(); sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); onedriveAtualizarStatusPendenteSeWifi(); criarPontoDeRestauracaoSeNecessario("periódico"); podarPontosDeRestauracaoAgora(); carregarStatusArmazenamentoNaTela(); } }, 120000);
+/* =========================================================================
+   CORREÇÃO ÚNICA, SEM BOTÃO (09/12/2026)
+
+   Pedido do engenheiro: corrigir uma vez e pronto. Roda sozinha, uma vez por
+   aparelho, e só quando é seguro:
+     - o aparelho já abriu o que estava salvo (nunca sobre o STATE vazio da
+       abertura);
+     - com OneDrive conectado, só depois de RECEBER as novidades da nuvem
+       nesta sessão, com a fila de recebimento vazia. Carimbar um risco
+       desatualizado faria a versão velha dele vencer a mais nova, feita em
+       outro aparelho;
+     - nunca durante uma sincronização;
+     - com ponto de restauração salvo antes (se não salvar, não mexe).
+   Texto já aplicado no laudo continua aplicado. Projeto arquivado não é
+   tocado. O "já rodou" fica no localStorage, e não no STATE, de propósito:
+   restaurar um ponto ou um backup antigo não pode disparar a correção de
+   novo, porque ela carimbaria com a hora de agora riscos antigos, que então
+   passariam por cima das versões novas na nuvem.
+   O primeiro aparelho corrige e envia; os outros recebem já corrigido e, na
+   vez deles, não acham nada para mexer.
+   ========================================================================= */
+const CORRECAO_TEXTOS_CHAVE = "apr-correcao-textos-antigos-2026-12";
+let __correcaoTextosEstadoPronto = false;
+let __correcaoTextosRodando = false;
+let __correcaoTextosFalhas = 0;
+function correcaoTextosAntigosJaFeita(){
+  try{ return !!localStorage.getItem(CORRECAO_TEXTOS_CHAVE); }
+  catch(e){ return true; }   // sem como lembrar que já rodou, não roda
+}
+function correcaoTextosAntigosMarcarFeita(res){
+  try{ localStorage.setItem(CORRECAO_TEXTOS_CHAVE, JSON.stringify(res || {})); return true; }
+  catch(e){ return false; }
+}
+function correcaoTextosAntigosPodeRodar(){
+  if(!__correcaoTextosEstadoPronto) return false;
+  if(correcaoTextosAntigosJaFeita()) return false;
+  if(__sincronizandoAgora || __uploadAutoRodando || __downloadAutoRodando) return false;
+  if(!STATE || !Array.isArray(STATE.projetosSimples) || !STATE.projetosSimples.length) return false;
+  if(getOneDriveConta()){
+    if(!__downloadJaVarreuNestaSessao) return false;
+    if((STATE.oneDriveDeltaFila || []).length) return false;
+  }
+  return true;
+}
+async function correcaoTextosAntigosTalvez(){
+  if(__correcaoTextosRodando || __correcaoTextosFalhas >= 3) return null;
+  if(!correcaoTextosAntigosPodeRodar()) return null;
+  __correcaoTextosRodando = true;
+  try{
+    if(!concordanciaTextosAntigos().length && !acentosTextosAntigos().length){
+      correcaoTextosAntigosMarcarFeita({ em: Date.now(), textos: 0, itens: 0 });
+      return { textos: 0, concordancia: 0, acentos: 0, itens: 0 };
+    }
+    const salvou = await salvarPontoDeRestauracao("Antes da correção única de concordância e acentos dos textos antigos");
+    if(!salvou){ __correcaoTextosFalhas++; return null; }
+    /* Durante a espera acima uma sincronização pode ter começado, ou o STATE
+       pode ter sido trocado (volta do cache do navegador): confere tudo de
+       novo e só então varre e corrige, de uma vez, sem nenhuma espera no meio. */
+    if(!correcaoTextosAntigosPodeRodar()) return null;
+    const res = aplicarCorrecaoTextosAntigos();
+    if(!correcaoTextosAntigosMarcarFeita(Object.assign({ em: Date.now() }, res))) __correcaoTextosFalhas = 3;
+    if(res.textos){
+      try{
+        toast("Textos antigos corrigidos (uma vez só): " + res.textos + (res.textos === 1 ? " correção" : " correções") + " de concordância e acento em " + res.itens + (res.itens === 1 ? " item" : " itens") + ". Ponto de restauração salvo antes.");
+        renderAdiavelSeDigitando();
+      }catch(_){}
+    }
+    return res;
+  }finally{ __correcaoTextosRodando = false; }
+}
+/* Correção única dos textos antigos (09/12/2026) — ver correcaoTextosAntigosTalvez.
+   Só começa a olhar depois que o estado salvo foi aberto, e para sozinha
+   quando já rodou neste aparelho. */
+__estadoLocalCarregadoPromise.then(()=>{
+  __correcaoTextosEstadoPronto = true;
+  if(correcaoTextosAntigosJaFeita()) return;
+  const timer = setInterval(()=>{
+    if(correcaoTextosAntigosJaFeita() || __correcaoTextosFalhas >= 3){ clearInterval(timer); return; }
+    if(document.visibilityState === "visible") correcaoTextosAntigosTalvez().catch(e=> console.error("Correção única dos textos antigos não rodou nesta volta", e));
+  }, 20000);
+}).catch(()=>{});
 /* Envio contínuo: enquanto houver fila, sobe a cada 20s e segura a tela
    acesa, em vez de depender do ciclo de 2 min que o iPhone congela assim que
    a tela apaga. Ver o bloco de comentário em ENVIO_CONTINUO_INTERVALO_MS. */

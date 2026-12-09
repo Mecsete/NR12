@@ -64,6 +64,24 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 09/12/2026 00:29
+
+**Textos antigos corrigidos de uma vez, sem botão: concordância e acentos.**
+
+- Sai o quadro "Concordância dos textos antigos" (Laudo, aba IA) com o botão
+  de corrigir. No lugar, a correção roda sozinha, uma única vez em cada
+  aparelho, logo depois de ele receber as novidades da nuvem.
+- Corrige "instalada em o eixo" para "instalada no eixo" (e "de a", "a o")
+  nos textos de campo, nas sugestões e também nos textos já aplicados no
+  laudo — que continuam aplicados.
+- Corrige acento que faltava em palavras que não existem sem ele ("nao",
+  "valvula", "protecao", "possivel", "Risco Ergonomico"...), nos textos do
+  laudo e nos textos de campo do risco. Palavra que existe dos dois jeitos
+  (esta/está, inicio/início) não é tocada. Nome de máquina, tarefa, área e
+  projeto também não (mudaria o endereço dos arquivos na nuvem).
+- Antes de mexer, salva um ponto de restauração. Projeto arquivado não é
+  tocado. Um aviso diz quantas correções foram feitas.
+
 ## 08/12/2026 23:29
 
 **Aplicar em vários: os compatíveis aparecem primeiro.**

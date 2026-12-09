@@ -12536,7 +12536,6 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function getNormasIA(){ return []; }
         function fmtTamanhoTexto(){ return ""; }
         function conferirNormasHtml(){ return ""; }
-        function laudoCardConcordanciaHtml(){ return ""; }
       `, cx);
       vm.runInContext(constante("IA_SUBABAS"), cx);
       vm.runInContext("let __iaSubAba = 'textos'; let __iaComoAberto = { textos:false, plaqueta:false };", cx);
@@ -16045,7 +16044,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const uma = f("instalada em o eixo e de o eixo", "o eixo");
       eq(uma, "instalada no eixo e do eixo"); eq(f(uma, "o eixo"), uma);
     });
-    t("varredura e correcao: campo e sugestao corrigidos; texto do laudo so com a opcao; arquivado intocado; carimbo uma vez", ()=>{
+    t("correcao unica: campo, sugestao e texto ja aplicado corrigidos; decisao mantida; arquivado intocado; carimbo uma vez", ()=>{
       const guardado = C.STATE.projetosSimples;
       const mk = id=>({ id, nome:"Eixo exposto", componente:"Eixo", local:"", atualizadoEm:1,
         descMedida:"Proteção fixa instalada em o eixo, impedindo o acesso.", descMedidaAuto:"Proteção fixa instalada em o eixo, impedindo o acesso.",
@@ -16053,33 +16052,26 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         laudoIA:{ existenteSug:"Proteção fixa instalada em o eixo.", existenteSt:"pend",
                   solucaoFin:"Adequação da proteção existente de o eixo.", solucaoEd:"Adequação da proteção existente de o eixo.", solucaoSt:"edit" } });
       const r1 = mk("r1"), r2 = mk("r2");
-      const proj = (id, r)=>({ id, empresa:"X", areas:[{ id:"a"+id, nome:"A", maquinas:[{ id:"m"+id, nome:"M", tarefas:[{ id:"t"+id, tarefa:"T", riscos:[r] }] }] }] });
+      const proj = (id, r)=>({ id, empresa:"X", areas:[{ id:"a"+id, nome:"A", maquinas:[{ id:"m"+id, nome:"M", atualizadoEm:1, tarefas:[{ id:"t"+id, tarefa:"T", atualizadoEm:1, riscos:[r] }] }] }] });
       C.STATE.projetosSimples = [proj("p1", r1), proj("p2", r2)];
       vm.runInContext("__projArquivados.add('p2')", C);
       try{
         const ach = C.concordanciaTextosAntigos();
         eq(ach.filter(x=> x.r === r2).length, 0, "projeto arquivado entrou na varredura");
-        const n = C.concordanciaResumo(ach);
-        eq(n.campo, 4); eq(n.sugestao, 1); eq(n.laudo, 1); eq(n.riscos, 1);
-        ok(/em o eixo/.test(C.concordanciaModalHtml()) && /no eixo/.test(C.concordanciaModalHtml()), "aviso sem exemplo de antes e depois");
-        ok(C.concordanciaModalHtml().indexOf('id="concIncluirLaudo"') > 0, "sem a opcao do texto do laudo");
-        eq(C.concordanciaModalHtml().split("Antes: ").length - 1, 2, "exemplos repetidos no aviso (so ha duas trocas diferentes: em o eixo, de o eixo)");
-        ok(C.laudoCardConcordanciaHtml().indexOf("App.abrirConcordanciaTextos()") > 0);
-        const a1 = C.aplicarConcordanciaTextosAntigos(false);
+        eq(ach.length, 7, "4 de campo, 1 sugestao, texto aplicado e rascunho");
+        const a1 = C.aplicarCorrecaoTextosAntigos();
         eq(r1.descMedida, "Proteção fixa instalada no eixo, impedindo o acesso.");
         eq(r1.descMedida === r1.descMedidaAuto, true, "o texto automatico deixou de ser reconhecido como automatico");
         eq(r1.sugestaoMitigacao, "Adequação da proteção existente do eixo, eliminando a abertura");
         eq(r1.laudoIA.existenteSug, "Proteção fixa instalada no eixo.");
-        eq(r1.laudoIA.solucaoFin, "Adequação da proteção existente de o eixo.", "texto do laudo mudou sem a opcao");
-        eq(r1.laudoIA.solucaoSt, "edit"); eq(r1.laudoIA.existenteSt, "pend");
+        eq(r1.laudoIA.solucaoFin, "Adequação da proteção existente do eixo.", "o texto ja aplicado ficou com o erro");
+        eq(r1.laudoIA.solucaoEd, r1.laudoIA.solucaoFin);
+        eq(r1.laudoIA.solucaoSt, "edit", "a decisao mudou"); eq(r1.laudoIA.existenteSt, "pend");
         ok(r1.atualizadoEm > 1, "sem carimbo a correcao nao chega aos outros aparelhos");
-        eq(a1.textos, 5); eq(a1.riscos, 1);
-        const a2 = C.aplicarConcordanciaTextosAntigos(true);
-        eq(r1.laudoIA.solucaoFin, "Adequação da proteção existente do eixo."); eq(r1.laudoIA.solucaoEd, r1.laudoIA.solucaoFin);
-        eq(r1.laudoIA.solucaoSt, "edit", "a decisao mudou");
-        eq(a2.textos, 2);
+        eq(C.STATE.projetosSimples[0].areas[0].maquinas[0].atualizadoEm, 1, "carimbou a maquina sem mudar nada nela");
+        eq(a1.concordancia, 7); eq(a1.acentos, 0); eq(a1.textos, 7); eq(a1.itens, 1);
         eq(C.concordanciaTextosAntigos().length, 0, "sobrou texto para corrigir");
-        eq(C.aplicarConcordanciaTextosAntigos(true).textos, 0, "segunda passada mudou algo");
+        eq(C.aplicarCorrecaoTextosAntigos().textos, 0, "segunda passada mudou algo");
         ok(r2.descMedida.indexOf("em o eixo") > 0, "mexeu em projeto arquivado");
         eq(r2.atualizadoEm, 1, "carimbou projeto arquivado");
       } finally {
@@ -16177,6 +16169,155 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     } finally { C.STATE.projetosSimples = guardado; }
   }
 
+  /* 09/12/2026: correcao unica dos textos antigos (concordancia e acentos), sem botao */
+  {
+    console.log("\n[t230] correcao unica: acentos que faltavam e rotina que roda uma vez so, quando e seguro");
+    const g = x=> C.corrigirAcentosConhecidos(x);
+    t("O PONTO: palavra que nao existe sem acento ganha o acento, com a caixa certa", ()=>{
+      eq(g("Proteção nao prevista; valvula sem protecao"), "Proteção não prevista; válvula sem proteção");
+      eq(g("Nao há acesso"), "Não há acesso");
+      eq(g("Risco Ergonomico"), "Risco Ergonômico");
+      eq(g("nao nao"), "não não");
+      eq(g("acesso pos-operacao (residuos)"), "acesso pos-operação (resíduos)");
+      eq(g("Valvulas, maquinas e areas"), "Válvulas, máquinas e áreas");
+    });
+    t("nao mexe em sigla, em palavra que existe sem acento, nem dentro de palavra maior; repetir nao muda nada", ()=>{
+      ["NAO", "VALVULA 2", "esta e a inicio continua ate numero varias pratica critico", "naoconformidade", "valvulamento",
+       "Proteção já instalada", "", "VaLvula"].forEach(x=> eq(g(x), x, x));
+      eq(g(null), "");
+      const uma = g("nao e possivel; minimo de frequencia");
+      eq(uma, "não e possível; mínimo de frequência"); eq(g(uma), uma);
+    });
+    t("o dicionario so tem palavra sem acento que vira a mesma com acento, e nenhuma das que existem dos dois jeitos", ()=>{
+      const M = vm.runInContext("ACENTOS_CORRECAO", C);
+      const chaves = Object.keys(M);
+      ok(chaves.length > 100, "dicionario curto demais: " + chaves.length);
+      chaves.forEach(k=>{
+        ok(/^[a-z]+$/.test(k), "chave com acento ou maiuscula: " + k);
+        ok(M[k] !== k && M[k].normalize("NFD").replace(/[̀-ͯ]/g, "") === k, "par errado: " + k + " -> " + M[k]);
+      });
+      ["e","a","as","da","por","esta","tem","vem","ha","ate","inicio","continua","pratica","publico","numero","critico",
+       "especifico","valido","varias","forca","distancia","centrifuga","acumulo","pos","po","ma","la","so","fixa","trava","gira"]
+        .forEach(k=> ok(!(k in M), "palavra que existe sem acento entrou na lista: " + k));
+    });
+    t("varredura e aplicacao: laudo de maquina, tarefa e risco; nome de maquina e tarefa intocados; decisao mantida; carimbo uma vez", ()=>{
+      const guardado = C.STATE.projetosSimples;
+      const r = { id:"ra", nome:"Risco Ergonomico", componente:"Valvula", local:"", atualizadoEm:1, descricao:"Acesso as valvulas",
+        descMedida:"Proteção instalada em a valvula", descMedidaAuto:"Proteção instalada em a valvula",
+        laudoIA:{ solucaoFin:"Nao e possivel remover a protecao.", solucaoEd:"Nao e possivel remover a protecao.", solucaoSt:"ok", duvSolucao:"nao sei" } };
+      const rOk = { id:"rb", nome:"Queda", componente:"", local:"", atualizadoEm:1, laudoIA:{ solucaoFin:"Texto certo.", solucaoSt:"ok" } };
+      const tar = { id:"ta", tarefa:"Limpeza da maquina", atualizadoEm:1, laudoIA:{ tarefaSug:"Limpeza manual da maquina.", tarefaSt:"pend" }, riscos:[r, rOk] };
+      const maq = { id:"ma", nome:"Mesa de selecao", descricao:"Valvula de descarga", atualizadoEm:1,
+        laudoIA:{ escopoFin:"Conjunto de valvulas pneumaticas.", escopoSt:"edit" }, tarefas:[tar] };
+      const rArq = { id:"rc", nome:"Risco Ergonomico", atualizadoEm:1 };
+      C.STATE.projetosSimples = [
+        { id:"pa", empresa:"X", areas:[{ id:"aa", nome:"Area de selecao", maquinas:[maq] }] },
+        { id:"pz", empresa:"Y", areas:[{ id:"az", nome:"Z", maquinas:[{ id:"mz", nome:"M", tarefas:[{ id:"tz", tarefa:"T", riscos:[rArq] }] }] }] }
+      ];
+      vm.runInContext("__projArquivados.add('pz')", C);
+      try{
+        const a = C.aplicarCorrecaoTextosAntigos();
+        eq(r.descMedida, "Proteção instalada na válvula", "concordancia antes do acento: o alvo gravado e 'a valvula'");
+        eq(r.descMedida === r.descMedidaAuto, true);
+        eq(r.nome, "Risco Ergonômico"); eq(r.descricao, "Acesso as válvulas");
+        eq(r.laudoIA.solucaoFin, "Não e possível remover a proteção."); eq(r.laudoIA.solucaoEd, r.laudoIA.solucaoFin);
+        eq(r.laudoIA.solucaoSt, "ok", "a decisao mudou");
+        eq(r.laudoIA.duvSolucao, "nao sei", "mexeu na duvida");
+        eq(tar.laudoIA.tarefaSug, "Limpeza manual da máquina."); eq(tar.laudoIA.tarefaSt, "pend");
+        eq(maq.laudoIA.escopoFin, "Conjunto de válvulas pneumáticas."); eq(maq.laudoIA.escopoSt, "edit");
+        eq(maq.nome, "Mesa de selecao", "nome de maquina muda a pasta na nuvem");
+        eq(maq.descricao, "Valvula de descarga", "descricao de maquina pode virar o nome da pasta");
+        eq(tar.tarefa, "Limpeza da maquina", "nome de tarefa muda a pasta na nuvem");
+        eq(C.STATE.projetosSimples[0].areas[0].nome, "Area de selecao");
+        eq(r.componente, "Valvula", "componente e o alvo dos modelos: nao mexe");
+        ok(r.atualizadoEm > 1 && tar.atualizadoEm > 1 && maq.atualizadoEm > 1, "faltou carimbo");
+        eq(rOk.atualizadoEm, 1, "carimbou risco que nao mudou");
+        eq(rArq.nome, "Risco Ergonomico", "mexeu em projeto arquivado"); eq(rArq.atualizadoEm, 1);
+        eq(a.itens, 3); eq(a.concordancia, 2); eq(a.textos, a.concordancia + a.acentos);
+        eq(C.acentosTextosAntigos().length, 0, "sobrou texto");
+        eq(C.aplicarCorrecaoTextosAntigos().textos, 0, "segunda passada mudou algo");
+      } finally {
+        C.STATE.projetosSimples = guardado;
+        vm.runInContext("__projArquivados.delete('pz')", C);
+      }
+    });
+    /* a rotina que decide QUANDO rodar: contexto proprio, com o resto simulado */
+    const cg = vm.createContext({ console, JSON, Object, Date, Array, String });
+    vm.runInContext(`
+      var __sincronizandoAgora = false, __uploadAutoRodando = false, __downloadAutoRodando = false, __downloadJaVarreuNestaSessao = false;
+      var STATE = { projetosSimples:[{ id:"p" }], oneDriveDeltaFila:[] };
+      var __conta = { nome:"x" }; function getOneDriveConta(){ return __conta; }
+      var __ls = {}, __lsQuebrado = false;
+      var localStorage = { getItem(k){ if(__lsQuebrado) throw new Error("x"); return (k in __ls) ? __ls[k] : null; }, setItem(k, v){ if(__lsQuebrado) throw new Error("x"); __ls[k] = String(v); } };
+      var __pontos = 0, __pontoOk = true, __durantePonto = null;
+      async function salvarPontoDeRestauracao(){ __pontos++; if(__durantePonto) __durantePonto(); return __pontoOk; }
+      var __pendentes = 2, __aplicou = 0;
+      function concordanciaTextosAntigos(){ return new Array(__pendentes).fill(1); }
+      function acentosTextosAntigos(){ return []; }
+      function aplicarCorrecaoTextosAntigos(){ __aplicou++; const n = __pendentes; __pendentes = 0; return { textos:n, concordancia:n, acentos:0, itens:1 }; }
+      var __toasts = []; function toast(m){ __toasts.push(m); } function renderAdiavelSeDigitando(){}
+    `, cg);
+    vm.runInContext((/\nconst CORRECAO_TEXTOS_CHAVE\s*=\s*"[^"]*";/.exec(HTML) || [""])[0], cg);
+    vm.runInContext((/\nlet __correcaoTextosEstadoPronto = false;\nlet __correcaoTextosRodando = false;\nlet __correcaoTextosFalhas = 0;/.exec(HTML) || [""])[0], cg);
+    ["correcaoTextosAntigosJaFeita", "correcaoTextosAntigosMarcarFeita", "correcaoTextosAntigosPodeRodar", "correcaoTextosAntigosTalvez"]
+      .forEach(n=> vm.runInContext(funcao(n), cg));
+    const R = s=> vm.runInContext(s, cg);
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }
+      catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    await ta("O PONTO: nao roda antes de abrir o estado salvo, antes de receber da nuvem, com fila ou durante sincronizacao", async ()=>{
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou antes do estado salvo abrir");
+      R("__correcaoTextosEstadoPronto = true");
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou sem ter recebido as novidades da nuvem");
+      R("__downloadJaVarreuNestaSessao = true; STATE.oneDriveDeltaFila = [{ caminho:'x' }]");
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou com item anunciado ainda por receber");
+      R("STATE.oneDriveDeltaFila = []");
+      for(const f of ["__sincronizandoAgora", "__uploadAutoRodando", "__downloadAutoRodando"]){
+        R(f + " = true");
+        eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou durante " + f);
+        R(f + " = false");
+      }
+      R("STATE = { projetosSimples:[] }");
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou sobre o STATE vazio");
+      R("STATE = { projetosSimples:[{ id:'p' }], oneDriveDeltaFila:[] }");
+      eq(R("__aplicou"), 0); eq(R("__pontos"), 0);
+    });
+    await ta("sem ponto de restauracao nao mexe; com ele corrige uma vez, avisa e nao roda de novo", async ()=>{
+      R("__pontoOk = false");
+      eq(await R("correcaoTextosAntigosTalvez()"), null);
+      eq(R("__aplicou"), 0, "corrigiu sem ponto de restauracao"); eq(R("__pontos"), 1); eq(R("correcaoTextosAntigosJaFeita()"), false);
+      R("__pontoOk = true");
+      const res = await R("correcaoTextosAntigosTalvez()");
+      eq(res.textos, 2); eq(R("__aplicou"), 1); eq(R("__pontos"), 2);
+      eq(R("correcaoTextosAntigosJaFeita()"), true, "nao ficou marcado como feito");
+      eq(JSON.parse(R("__ls[CORRECAO_TEXTOS_CHAVE]")).textos, 2);
+      eq(R("__toasts.length"), 1);
+      R("__pendentes = 5");
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou duas vezes no mesmo aparelho");
+      eq(R("__aplicou"), 1);
+    });
+    await ta("se a sincronizacao comeca durante o ponto de restauracao, desiste e tenta depois", async ()=>{
+      R("__ls = {}; __pendentes = 3; __durantePonto = ()=>{ __uploadAutoRodando = true; }");
+      eq(await R("correcaoTextosAntigosTalvez()"), null);
+      eq(R("__aplicou"), 1, "corrigiu no meio da sincronizacao"); eq(R("correcaoTextosAntigosJaFeita()"), false);
+      R("__durantePonto = null; __uploadAutoRodando = false");
+      eq((await R("correcaoTextosAntigosTalvez()")).textos, 3); eq(R("__aplicou"), 2);
+    });
+    await ta("nada para corrigir: so marca como feito, sem ponto de restauracao; sem OneDrive nao espera a nuvem", async ()=>{
+      R("__ls = {}; __pendentes = 0; __conta = null; __downloadJaVarreuNestaSessao = false");
+      const p = R("__pontos");
+      eq((await R("correcaoTextosAntigosTalvez()")).textos, 0);
+      eq(R("__pontos"), p, "ponto de restauracao a toa"); eq(R("correcaoTextosAntigosJaFeita()"), true);
+    });
+    await ta("sem localStorage nao ha como lembrar: nao roda; tres falhas do ponto de restauracao e para", async ()=>{
+      R("__ls = {}; __pendentes = 4; __lsQuebrado = true");
+      eq(await R("correcaoTextosAntigosTalvez()"), null); eq(R("__aplicou"), 2);
+      R("__lsQuebrado = false; __pontoOk = false");
+      for(let i = 0; i < 4; i++) await R("correcaoTextosAntigosTalvez()");
+      eq(R("__correcaoTextosFalhas"), 3, "continuou tentando");
+      R("__pontoOk = true");
+      eq(await R("correcaoTextosAntigosTalvez()"), null); eq(R("__aplicou"), 2);
+    });
+  }
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

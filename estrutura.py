@@ -151,7 +151,10 @@ print("\n=== 4. MOTOR DE SINCRONIZACAO ===")
 # vezes -- o mesmo que ja aconteceu com este contador e com
 # exclusoesConfirmadas antes. E a armadilha que o CLAUDE.md avisa: numero de
 # entrega antiga nao vale para a referencia nova.
-_extra = {"oneDriveDeltaFila": 0, "exclusoesConfirmadas": 0}
+# oneDriveDeltaFila +1 em 09/12/2026 (correcao unica dos textos antigos): a
+# rotina so roda com a fila de recebimento VAZIA -- le o tamanho, nao mexe
+# nela (ver secao 234). Zerar na proxima geracao de original.html.
+_extra = {"oneDriveDeltaFila": 1, "exclusoesConfirmadas": 0}
 for marca in ["oneDriveDeltaFila", "tombstone", "exclusoesConfirmadas", "__backupV2AplicarLinha"]:
     a, b = orig.count(marca) + _extra.get(marca, 0), novo.count(marca)
     chk("'%s' inalterado (%d)" % (marca, a), a == b, "orig+extra=%d novo=%d" % (a, b))
@@ -6466,17 +6469,8 @@ chk("a regra da contracao e a montagem dos textos nao mudaram",
 _cc232 = _so_funcao(novo, "corrigirContracaoDoAlvo")
 chk("a correcao usa a mesma contracao do modelo e so encosta no alvo do risco",
     'substituirAlvoNoModelo(prep.toLowerCase() + " {alvo}", alvoNoTexto)' in _cc232 and '"(^|[^0-9A-Za-zÀ-ÿ])(em|de|a)' in _cc232)
-_ap232 = _so_funcao(novo, "aplicarConcordanciaTextosAntigos")
-chk("texto do laudo so muda com a opcao marcada; carimbo uma vez por risco",
-    'if(x.tipo === "laudo" && !incluirLaudo) return;' in _ap232 and "if(!carimbados.has(x.r)){ carimbados.add(x.r); x.r.atualizadoEm = agoraSync(); }" in _ap232
-    and "laudoSet" not in _ap232)
 chk("projeto arquivado fica de fora da varredura",
     "if(!proj || projetoArquivado(proj.id)) return;" in _so_funcao(novo, "concordanciaTextosAntigos"))
-chk("nada roda sozinho: so pelo botao, com aviso e confirmacao",
-    novo.count("aplicarConcordanciaTextosAntigos(") == 2 and novo.count("App.abrirConcordanciaTextos()") == 1
-    and novo.count("App.confirmarConcordanciaTextos()") == 1 and novo.count("${laudoCardConcordanciaHtml()}") == 1
-    and 'id="concIncluirLaudo"' in novo
-    and _corpoDe(novo, "screenSimplesConfigIA").index("${laudoCardConcordanciaHtml()}") < _corpoDe(novo, "screenSimplesConfigIA").index('${aba==="plaqueta" ? `'))
 chk("motor de sincronizacao intocado",
     all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["aplicarAtualizacaoRemota", "onedriveMesclarItemNovo", "onedriveClassificarNovosSimples", "onedriveEnvioEncolheDemais"]))
 
@@ -6489,7 +6483,7 @@ chk("quem aplica nao mudou nem uma linha (a classificacao so ordena a lista)",
     and _metodo233(novo, "  laudoAplicarReplica(rid, campo){") == _metodo233(orig, "  laudoAplicarReplica(rid, campo){")
     and _metodo233(novo, "  laudoMarcarReplica(el){") == _metodo233(orig, "  laudoMarcarReplica(el){"))
 chk("a lista de destinos so ganhou a linha de origem de cada um (trava de nivel intacta)",
-    _so_funcao(novo, "laudoAlvosReplicar").replace(",\n      linha: o", "") == _so_funcao(orig, "laudoAlvosReplicar"))
+    _so_funcao(novo, "laudoAlvosReplicar").replace(",\n      linha: o", "") == _so_funcao(orig, "laudoAlvosReplicar").replace(",\n      linha: o", ""))
 _cl233 = _so_funcao(novo, "laudoClassificarReplica") + _so_funcao(novo, "laudoReplicaDados") + _so_funcao(novo, "laudoReplicaCitacoesDaOrigem")
 chk("classificar nao grava nada",
     all(x not in _cl233 for x in ["laudoSet(", "marcarAlterado", "atualizadoEm", "Fin =", ".fin ="]))
@@ -6506,6 +6500,56 @@ chk("abrir comeca com os demais escondidos e nada marcado",
 chk("o aviso de substituicao continua, e quem ja tem o mesmo texto e dito",
     "Já tem texto — será substituído" in _sh233 and "Já tem este mesmo texto" in _sh233)
 
+print("\n=== 234. CORRECAO UNICA DOS TEXTOS ANTIGOS, SEM BOTAO (09/12/2026) ===")
+chk("o botao, o aviso e a opcao da concordancia sairam por inteiro",
+    all(novo.count(x) == 0 for x in ["abrirConcordanciaTextos", "confirmarConcordanciaTextos", "laudoCardConcordanciaHtml",
+                                      "concordanciaModalHtml", "concIncluirLaudo", "__ultimaConcordancia", "aplicarConcordanciaTextosAntigos"]))
+chk("a tela da IA voltou a ser como antes do botao",
+    _corpoDe(novo, "screenSimplesConfigIA") == _corpoDe(orig, "screenSimplesConfigIA").replace(chr(10) + "  ${laudoCardConcordanciaHtml()}", ""))
+_ap234 = _so_funcao(novo, "aplicarCorrecaoTextosAntigos")
+chk("aplicar: concordancia antes do acento, carimbo uma vez por item, decisao do laudo nao muda",
+    "concordanciaTextosAntigos().forEach" in _ap234 and "acentosTextosAntigos().forEach" in _ap234
+    and _ap234.index("concordanciaTextosAntigos().forEach") < _ap234.index("acentosTextosAntigos().forEach")
+    and "if(dono && !carimbados.has(dono)){ carimbados.add(dono); dono.atualizadoEm = agoraSync(); }" in _ap234
+    and all(x not in _ap234 for x in ["laudoSet", "St =", "St=", ".st"]))
+_ac234 = _so_funcao(novo, "acentosTextosAntigos")
+chk("acento: nome de maquina, tarefa, area e projeto ficam de fora (formam o endereco na nuvem)",
+    'const ACENTOS_CAMPOS_RISCO = ["nome", "descricao", "descMedida", "descMedidaAuto", "sugestaoMitigacao", "sugestaoMitigacaoAuto"];' in novo
+    and "ver(maq, maq.laudoIA, k)" in _ac234 and "ver(tar, tar.laudoIA, k)" in _ac234 and "ver(r, r, k)" in _ac234
+    and "ver(maq, maq," not in _ac234.replace("ver(maq, maq.laudoIA", "") and "ver(tar, tar," not in _ac234.replace("ver(tar, tar.laudoIA", "")
+    and "area.nome" not in _ac234 and "proj.nome" not in _ac234
+    and "if(!proj || projetoArquivado(proj.id)) return;" in _ac234)
+_dic234 = novo[novo.index("const ACENTOS_CORRECAO = (function(){"):novo.index("const ACENTOS_RE = ")]
+_pares234 = __import__("re").findall(r'([a-z]+):(\S+?)(?=[ "])', _dic234)
+_sem234 = lambda v: "".join(c for c in __import__("unicodedata").normalize("NFD", v) if not __import__("unicodedata").combining(c))
+chk("dicionario: so palavra que nao existe sem acento, cada uma vira ela mesma acentuada",
+    len(_pares234) > 100 and all(_sem234(v) == k and v != k for k, v in _pares234)
+    and not (set(k for k, v in _pares234) & {"e", "a", "as", "da", "por", "esta", "tem", "vem", "ha", "ate", "inicio", "continua",
+         "pratica", "publico", "numero", "critico", "especifico", "valido", "varias", "forca", "distancia", "centrifuga", "acumulo", "pos", "po", "so"}))
+_pr234 = _so_funcao(novo, "correcaoTextosAntigosPodeRodar")
+chk("rotina so roda com o estado salvo aberto, fora de sincronizacao, e depois de receber da nuvem com a fila vazia",
+    "if(!__correcaoTextosEstadoPronto) return false;" in _pr234 and "if(correcaoTextosAntigosJaFeita()) return false;" in _pr234
+    and "if(__sincronizandoAgora || __uploadAutoRodando || __downloadAutoRodando) return false;" in _pr234
+    and "if(!__downloadJaVarreuNestaSessao) return false;" in _pr234 and "if((STATE.oneDriveDeltaFila || []).length) return false;" in _pr234)
+_tv234 = _so_funcao(novo, "correcaoTextosAntigosTalvez")
+chk("ponto de restauracao antes; confere de novo depois da espera; corrige sem espera no meio",
+    'await salvarPontoDeRestauracao(' in _tv234 and "if(!salvou){ __correcaoTextosFalhas++; return null; }" in _tv234
+    and _tv234.index("await salvarPontoDeRestauracao(") < _tv234.rindex("if(!correcaoTextosAntigosPodeRodar()) return null;")
+        < _tv234.index("const res = aplicarCorrecaoTextosAntigos();")
+    and _tv234.count("await ") == 1)
+chk("o 'ja rodou' fica no localStorage do aparelho, nunca no STATE (restaurar ponto ou backup nao dispara de novo)",
+    "localStorage.getItem(CORRECAO_TEXTOS_CHAVE)" in _so_funcao(novo, "correcaoTextosAntigosJaFeita")
+    and "localStorage.setItem(CORRECAO_TEXTOS_CHAVE" in _so_funcao(novo, "correcaoTextosAntigosMarcarFeita")
+    and all("STATE.ui" not in _so_funcao(novo, f) for f in ["correcaoTextosAntigosJaFeita", "correcaoTextosAntigosMarcarFeita", "correcaoTextosAntigosPodeRodar", "correcaoTextosAntigosTalvez"]))
+chk("agendada um lugar so, depois de abrir o estado salvo, e so chamada por ela",
+    novo.count("correcaoTextosAntigosTalvez()") == 2 and novo.count("async function correcaoTextosAntigosTalvez(){") == 1
+    and novo.count("correcaoTextosAntigosTalvez().catch(") == 1 and novo.count("__correcaoTextosEstadoPronto = true;") == 1
+    and novo.index("__estadoLocalCarregadoPromise.then(()=>{" + chr(10) + "  __correcaoTextosEstadoPronto = true;") > novo.index("let __estadoLocalCarregadoPromise = carregarEstadoSalvo()"))
+chk("motor de sincronizacao, pontos de restauracao e ciclo de 2 minutos intocados",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "onedriveSincronizarModulo",
+        "onedriveMesclarItemNovo", "onedriveDeltaProcessarFila", "onedriveSincronizarAgora", "envioContinuoTique", "salvarPontoDeRestauracao",
+        "restaurarPontoDeRestauracao", "concordanciaTextosAntigos", "corrigirContracaoDoAlvo", "alvosDoRiscoParaConcordancia"])
+    and [l for l in novo.split(chr(10)) if l.startswith("setInterval(()=>{ if(document.visibilityState===")] == [l for l in orig.split(chr(10)) if l.startswith("setInterval(()=>{ if(document.visibilityState===")])
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 
