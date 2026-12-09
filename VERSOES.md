@@ -64,6 +64,23 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 08/12/2026 23:29
+
+**Aplicar em vários: os compatíveis aparecem primeiro.**
+
+- A lista abre só com os itens em que a mesma resposta serve:
+  - **Mesmo dado de campo**: o levantamento de campo é igual ao do item de
+    origem (equipamento sem a TAG, tipo, descrições, medidas marcadas). Tem
+    "Marcar todos".
+  - **Parecidos — confira**: mesmo equipamento (e mesma tarefa ou mesmo
+    risco), mas com algum dado de campo diferente — a tela diz qual — ou com
+    o texto citando algo que é só da origem (ex.: "Secador 100" indo para o
+    Secador 300).
+- O resto fica no botão "Mostrar os demais". O filtro de texto procura em
+  todos.
+- Item que já tem exatamente esse texto não é oferecido de novo.
+- O aviso "Já tem texto — será substituído" deixou de grudar no texto ao lado.
+
 ## 08/12/2026 23:13
 
 **Biblioteca de medidas: "instalada em o eixo" vira "instalada no eixo".**

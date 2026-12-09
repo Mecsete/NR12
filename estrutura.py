@@ -6480,6 +6480,32 @@ chk("nada roda sozinho: so pelo botao, com aviso e confirmacao",
 chk("motor de sincronizacao intocado",
     all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["aplicarAtualizacaoRemota", "onedriveMesclarItemNovo", "onedriveClassificarNovosSimples", "onedriveEnvioEncolheDemais"]))
 
+print("\n=== 233. APLICAR EM VARIOS: COMPATIVEIS PRIMEIRO (08/12/2026) ===")
+def _metodo233(txt, cab):
+    p = txt.split(cab)
+    return p[1].split(chr(10) + "  },")[0] if len(p) == 2 else None
+chk("quem aplica nao mudou nem uma linha (a classificacao so ordena a lista)",
+    _metodo233(novo, "  laudoAplicarReplica(rid, campo){") is not None
+    and _metodo233(novo, "  laudoAplicarReplica(rid, campo){") == _metodo233(orig, "  laudoAplicarReplica(rid, campo){")
+    and _metodo233(novo, "  laudoMarcarReplica(el){") == _metodo233(orig, "  laudoMarcarReplica(el){"))
+chk("a lista de destinos so ganhou a linha de origem de cada um (trava de nivel intacta)",
+    _so_funcao(novo, "laudoAlvosReplicar").replace(",\n      linha: o", "") == _so_funcao(orig, "laudoAlvosReplicar"))
+_cl233 = _so_funcao(novo, "laudoClassificarReplica") + _so_funcao(novo, "laudoReplicaDados") + _so_funcao(novo, "laudoReplicaCitacoesDaOrigem")
+chk("classificar nao grava nada",
+    all(x not in _cl233 for x in ["laudoSet(", "marcarAlterado", "atualizadoEm", "Fin =", ".fin ="]))
+_sh233 = _corpoDe(novo, "laudoSheetReplicarHtml")
+chk("todos os destinos continuam desenhados: os demais ficam escondidos, nao fora da lista",
+    'id="laudoReplicaDemais" style="${__laudoReplicaVerTodos ? "" : "display:none"}"' in _sh233
+    and "cls.exatos" in _sh233 and "cls.parecidos" in _sh233 and "cls.demais" in _sh233
+    and _sh233.count('class="sheet-rolagem"') == 1)
+chk("Marcar todos da faixa inteira so no mesmo dado de campo",
+    'secao("e", "Mesmo dado de campo"' in _sh233 and ', cls.exatos, true)' in _sh233
+    and ', cls.parecidos, false)' in _sh233 and 'cls.demais, false)' in _sh233)
+chk("abrir comeca com os demais escondidos e nada marcado",
+    "__laudoReplicaVerTodos = false;\n    __laudoReplicaSel = new Set();\n    abrirOverlay(laudoSheetReplicarHtml(item, campo));" in novo)
+chk("o aviso de substituicao continua, e quem ja tem o mesmo texto e dito",
+    "Já tem texto — será substituído" in _sh233 and "Já tem este mesmo texto" in _sh233)
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 

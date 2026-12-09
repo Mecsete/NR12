@@ -16101,6 +16101,82 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 08/12/2026: aplicar em varios mostra primeiro os compativeis */
+  {
+    console.log("\n[t229] aplicar em varios: mesmo dado de campo primeiro, parecidos depois, demais escondidos");
+    const guardado = C.STATE.projetosSimples;
+    const R = (id, x)=> Object.assign({ id, nome:"Esmagamento", local:"Frente", componente:"Eixo", evento:"Esmagamento", parteCorpo:"Mãos",
+      descricao:"Mão no eixo em movimento", sugestaoMitigacao:"Proteção fixa", medidaPropostaTipo:"prot_fixa", atualizadoEm:1 }, x || {});
+    const M = (id, nome, desc, riscos, tarefa)=> ({ id, nome, descricao:desc, tipoEquip:"Transportador", tarefas:[{ id:"t"+id, tarefa: tarefa || "Operação", descricao:"Operação normal", riscos }] });
+    const A = (id, nome, maqs)=> ({ id, nome, maquinas:maqs });
+    const r1 = R("r1"), r3 = R("r3", { descricao:"mão no eixo em movimento." }), r4 = R("r4", { descricao:"Mão na corrente" }),
+          r5 = R("r5"), r6 = R("r6"), r7 = R("r7"),
+          r8 = R("r8", { local:"", componente:"", evento:"", parteCorpo:"", descricao:"", sugestaoMitigacao:"", medidaPropostaTipo:"" }),
+          r9 = R("r9", { nome:"Queda do carrinho", componente:"Carrinho", evento:"Queda", parteCorpo:"Corpo inteiro" });
+    const m1 = M("m1", "Controlador de fluxo", "Carrinho sobre rodinhas", [r1]);
+    const m3 = M("m3", "Controlador de fluxo 2", "Carrinho sobre rodinhas", [r3]);
+    const m4 = M("m4", "Controlador de fluxo", "Carrinho sobre trilho", [r4]);
+    const m5 = M("m5", "Debulhador", "Cilindro debulhador", [r5]);
+    const m6 = M("m6", "Controlador de fluxo", "Carrinho sobre rodinhas", [r6]);
+    const m7 = M("m7", "Controlador de fluxo", "Carrinho sobre rodinhas", [r7], "Limpeza");
+    const m8 = M("m8", "Controlador de fluxo ", "", [r8, r9]); delete m8.tipoEquip;
+    m7.tipoEquip = vm.runInContext("OUTRO", C); m7.tipoEquipOutro = "Carinho de regulagem";
+    m5.tipoEquip = "Debulhador";
+    C.STATE.projetosSimples = [{ id:"p1", empresa:"X", nome:"X", areas:[
+      A("a1", "Secador 100", [m1]), A("a3", "Secador 300", [m3, m6, m7]), A("a4", "Secador 400", [m4, m8]), A("a5", "Debulha", [m5]) ] }];
+    try{
+      const linhas = C.linhasEscopoSimples();
+      const L = id=> linhas.find(o=> o.risco.id === id);
+      const it = L("r1");
+      C.laudoSet(it, "solucao", { fin:"Instalar proteção fixa no eixo.", st:"ok" });
+      C.laudoSet(L("r6"), "solucao", { fin:"instalar proteção fixa no eixo", st:"ok" });
+      t("O PONTO: risco igual vai para 'mesmo dado de campo'; diferente so na descricao vai para parecidos; outro equipamento fica nos demais", ()=>{
+        const cls = C.laudoClassificarReplica(it, "solucao", C.laudoAlvosReplicar(it, "solucao"));
+        eq(cls.exatos.map(a=> a.chave).join(","), "r3", "TAG no nome, maiuscula e ponto final nao separam o mesmo dado");
+        eq(cls.parecidos.map(a=> a.chave).join(","), "r7,r4,r8", "o mais parecido primeiro (r7 e r4 empatam: vale a ordem do cadastro); r8 so coincide no nome do risco e o equipamento ficou sem tipo");
+        eq(L("r4") && cls.parecidos.find(a=> a.chave === "r4").difere.join(","), "descrição do risco");
+        eq(cls.parecidos.find(a=> a.chave === "r7").difere.join(","), "tarefa");
+        eq(cls.demais.map(a=> a.chave).sort().join(","), "r5,r6,r9", "outro equipamento, mesmo texto, e outro risco do mesmo equipamento");
+        eq(cls.jaTem, 1, "r6 ja tem o mesmo texto");
+      });
+      t("a tela: faixas na ordem, demais desenhados porem escondidos, cada destino com sua caixa", ()=>{
+        vm.runInContext("__laudoReplicaVerTodos = false; __laudoReplicaSel = new Set(); __laudoReplicaAgrupar = 'area';", C);
+        const h = C.laudoSheetReplicarHtml(it, "solucao");
+        const iE = h.indexOf("Mesmo dado de campo (1)"), iP = h.indexOf("Parecidos — confira (3)"), iD = h.indexOf('id="laudoReplicaDemais" style="display:none"');
+        ok(iE > 0 && iP > iE && iD > iP, "ordem das faixas: " + [iE, iP, iD]);
+        ok(h.indexOf("Mostrar os demais (3)") > 0);
+        ok(h.indexOf("Já tem este mesmo texto") > 0);
+        eq((h.match(/type="checkbox"/g) || []).length, C.laudoAlvosReplicar(it, "solucao").length, "algum destino ficou sem caixa: a marcacao dele se perderia");
+        eq((h.match(/Marcar todos/g) || []).length - (h.match(/class="rep-grupo"/g) || []).length, 1, "Marcar todos da faixa so nos de mesmo dado de campo");
+        vm.runInContext("__laudoReplicaVerTodos = true;", C);
+        ok(C.laudoSheetReplicarHtml(it, "solucao").indexOf('id="laudoReplicaDemais" style=""') > 0, "o botao nao mostra os demais");
+        vm.runInContext("__laudoReplicaVerTodos = false;", C);
+      });
+      t("texto que cita a area ou TAG da origem nao entra como certeza", ()=>{
+        C.laudoSet(it, "escopo", { fin:"Controlador de fluxo do Secador 100: carrinho sobre rodinhas.", st:"ok" });
+        const cls = C.laudoClassificarReplica(it, "escopo", C.laudoAlvosReplicar(it, "escopo"));
+        eq(cls.exatos.length, 0, "levaria 'Secador 100' para o Secador 300");
+        const m3c = cls.parecidos.find(a=> a.chave === "m3");
+        ok(m3c && m3c.cita.join(",") === "Secador 100", "sem o aviso da citacao: " + JSON.stringify(m3c && m3c.cita));
+        eq(cls.parecidos.find(a=> a.chave === "m4").difere.join(","), "descrição do equipamento");
+        ok(cls.demais.some(a=> a.chave === "m5"));
+        C.laudoSet(it, "escopo", { fin:"Controlador de fluxo: carrinho sobre rodinhas que posiciona as espigas.", st:"ok" });
+        const cls2 = C.laudoClassificarReplica(it, "escopo", C.laudoAlvosReplicar(it, "escopo"));
+        eq(cls2.exatos.map(a=> a.chave).sort().join(","), "m3,m6,m7", "texto generico: mesmo equipamento e mesma descricao sao certeza");
+      });
+      t("nada e gravado ao abrir e classificar", ()=>{
+        const antes = JSON.stringify(C.STATE.projetosSimples, (k, v)=> k === "linha" ? undefined : v);
+        C.laudoSheetReplicarHtml(it, "solucao"); C.laudoSheetReplicarHtml(it, "escopo"); C.laudoSheetReplicarHtml(it, "existente");
+        eq(JSON.stringify(C.STATE.projetosSimples, (k, v)=> k === "linha" ? undefined : v), antes);
+      });
+      t("normalizacao: TAG, acento, caixa e ponto final", ()=>{
+        eq(C.replicaSemTag("Silo 2102"), "silo");
+        eq(C.replicaNorm("  Proteção  Fixa. "), "protecao fixa");
+        eq(C.replicaNorm(["b", "A", ""]), "a | b");
+      });
+    } finally { C.STATE.projetosSimples = guardado; }
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

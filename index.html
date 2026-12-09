@@ -471,6 +471,16 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .rep-item .rep-cam{font-size:11px;font-weight:700;color:var(--ink-faint);margin-top:1px;}
 .rep-item .rep-atual{font-size:11.5px;color:var(--ink-dim);margin-top:3px;line-height:1.35;}
 .rep-item .rep-aviso{font-size:11px;font-weight:800;color:#B26A00;margin-top:3px;}
+.rep-item .rep-aviso,.rep-item .rep-atual,.rep-item .rep-cita,.rep-item .rep-dif{display:block;}
+.rep-item .rep-cita{font-size:11px;font-weight:800;color:var(--danger, #c0392b);margin-top:3px;}
+.rep-item .rep-dif{font-size:11px;font-weight:700;color:#B26A00;margin-top:3px;}
+.rep-item .rep-igual{color:var(--ok, #2e7d32);}
+.rep-secao{display:flex;align-items:center;gap:8px;margin:4px 2px 2px;font-size:12.5px;font-weight:800;color:var(--ink);}
+.rep-secao .rep-secao-tit{flex:1;min-width:0;}
+.rep-secao .rep-todos{flex-shrink:0;font-size:11px;font-weight:800;color:var(--accent);background:none;border:none;padding:3px 5px;}
+.rep-secao-dica{font-size:11.5px;color:var(--ink-dim);margin:0 2px 8px;line-height:1.35;}
+.rep-vazio{font-size:12.5px;color:var(--ink-dim);padding:6px 2px;}
+.rep-ver-todos{margin:6px 0 10px;}
 /* Escolhas do modal de exportação */
 .exp-rot{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:7px;}
 .exp-op{display:flex;align-items:flex-start;gap:10px;padding:10px 11px;border:1.5px solid var(--line-strong);
@@ -3641,7 +3651,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "08/12/2026 23:13";
+const APP_BUILD = "08/12/2026 23:29";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -28674,7 +28684,8 @@ function laudoAlvosReplicar(item, campo){
       maquina:nomeM, tarefa:nomeT, risco:nomeR,
       titulo: nivel==="maquina" ? nomeM : nivel==="tarefa" ? nomeT : nomeR,
       caminho: nivel==="maquina" ? (o.area.nome||"") : nivel==="tarefa" ? nomeM : (nomeM + " · " + nomeT),
-      atual: String(laudoTextoFinal(o, campo) || "").trim()
+      atual: String(laudoTextoFinal(o, campo) || "").trim(),
+      linha: o
     });
   });
   return out;
@@ -28691,6 +28702,135 @@ function laudoAgruparAlvos(alvos, por){
     .map(([nome, itens])=>({ nome, itens }))
     .sort((x,y)=> x.nome.localeCompare(y.nome,"pt-BR"));
 }
+/* =========================================================================
+   APLICAR EM VÁRIOS — OS COMPATÍVEIS PRIMEIRO (08/12/2026)
+
+   Pedido do Luiz: a lista trazia todas as máquinas, tarefas ou riscos do
+   aparelho, e achar onde a mesma resposta serve era procurar um por um.
+   Agora a lista abre só com os compatíveis, em duas faixas:
+
+   - "Mesmo dado de campo": o que foi levantado em campo e alimenta ESTE
+     campo do laudo é igual ao do item de origem, sem contar maiúscula,
+     acento, espaço ou ponto final — equipamento sem a TAG, tipo,
+     descrições, medidas marcadas. A mesma resposta vale.
+   - "Parecidos — confira": mesmo equipamento (e, conforme o campo, mesma
+     tarefa ou mesmo risco: nome, local, componente, evento, parte do
+     corpo), mas algum detalhe de campo é diferente, e a tela diz qual.
+     Cai aqui também o item de dado igual quando o texto cita TAG, número
+     ou área que é só da origem ("Secador 100" indo para o Secador 300).
+
+   O resto fica a um botão ("Mostrar os demais"), desenhado mas escondido:
+   a marcação continua valendo e o filtro de texto procura nele também.
+   Item que já tem exatamente este texto não é oferecido de novo. Nada é
+   marcado sozinho, e quem aplica continua sendo laudoAplicarReplica, sem
+   nenhuma mudança: a classificação só ordena a lista.
+   ========================================================================= */
+let __laudoReplicaVerTodos = false;
+function replicaNorm(v){
+  if(Array.isArray(v)) return v.map(x=> replicaNorm(x)).filter(Boolean).sort().join(" | ");
+  if(v && typeof v === "object") return Object.keys(v).sort().map(k=> k + ":" + replicaNorm(v[k])).join(" ; ");
+  return String(v == null ? "" : v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/\s+/g, " ").trim().replace(/[\s.;,!]+$/, "");
+}
+/* Nome sem TAG: sai toda palavra com algarismo ("Silo 2102" fica "silo"). */
+function replicaSemTag(v){ return replicaNorm(String(v || "").split(/\s+/).filter(t=> !/\d/.test(t)).join(" ")); }
+/* equip: o que diz que é o MESMO equipamento (nome sem TAG e tipo).
+   base: o que diz que é a mesma tarefa ou o mesmo risco.
+   det: o resto do dado de campo que alimenta este campo do laudo. */
+function laudoReplicaDados(linha, campo){
+  const m = (linha && linha.maquina) || {}, t = (linha && linha.tarefa) || {}, r = (linha && linha.risco) || {};
+  const nivel = laudoNivelDoCampo(campo);
+  /* Tipo digitado em "Outro" é texto livre e muda de área para área
+     ("Controlador de fluxo" num secador, "Carinho de regulagem" no outro):
+     só o tipo escolhido da lista serve para separar equipamentos. */
+  const equip = { nome: replicaSemTag(nomeMaquinaS(m)), tipo: (m.tipoEquip && m.tipoEquip !== OUTRO) ? replicaNorm(m.tipoEquip) : "" };
+  const base = [];
+  const det = [];
+  if(nivel === "maquina"){
+    det.push(["descrição do equipamento", replicaNorm(m.descricao)]);
+  } else if(nivel === "tarefa"){
+    base.push(["tarefa", replicaNorm(valOuOutro(t.tarefa, t.tarefaOutro))]);
+    det.push(["descrição da tarefa", replicaNorm(t.descricao)], ["frequência", replicaNorm(valOuOutro(t.frequencia, t.frequenciaOutro))]);
+  } else {
+    base.push(["risco", replicaNorm(r.nome === OUTRO ? r.nomeOutro : r.nome)], ["local", replicaNorm(r.local)],
+      ["componente", replicaNorm(r.componente)], ["evento", replicaNorm(r.evento)], ["parte do corpo", replicaNorm(r.parteCorpo)]);
+    det.push(["tarefa", replicaNorm(valOuOutro(t.tarefa, t.tarefaOutro))], ["descrição do risco", replicaNorm(r.descricao)]);
+    if(campo === "existente"){
+      const marcadas = (Array.isArray(r.medidasExistentes) ? r.medidasExistentes : (r.medidaExistenteTipo ? [r.medidaExistenteTipo] : []))
+        .concat(Array.isArray(r.medidasExistentesOutros) ? r.medidasExistentesOutros : []);
+      det.push(["há medida existente", replicaNorm(r.medidaImplementada)], ["descrição da mitigação existente", replicaNorm(r.descMedida)],
+        ["medidas existentes marcadas", replicaNorm(marcadas)],
+        ["situação da mitigação existente", replicaNorm([r.medidaExistenteSituacao || (marcadas.length ? "ok" : ""), r.medidaExistenteRessalva, r.medidaExistenteSituacoes || ""])]);
+    }
+    if(campo === "solucao") det.push(["solução de campo", replicaNorm(r.sugestaoMitigacao)], ["medida proposta marcada", replicaNorm(r.medidaPropostaTipo)]);
+  }
+  return { nivel, equip, base, det };
+}
+/* Mesmo equipamento: mesmo nome sem a TAG; o tipo só conta quando os dois
+   lados têm tipo da lista (muito equipamento ficou sem tipo em campo). Mesma tarefa:
+   mesmo nome de tarefa. Mesmo risco: em campo o mesmo risco é escrito de
+   jeitos diferentes em cada área, então basta coincidir o nome, o
+   componente ou o evento; o que difere aparece na tela. */
+function laudoReplicaParecido(o, d){
+  if(!o.equip.nome || o.equip.nome !== d.equip.nome) return false;
+  if(o.equip.tipo && d.equip.tipo && o.equip.tipo !== d.equip.tipo) return false;
+  if(o.nivel === "tarefa") return o.base[0][1] === d.base[0][1];
+  if(o.nivel === "risco") return [0, 2, 3].some(i=> !!o.base[i][1] && o.base[i][1] === d.base[i][1]);
+  return true;
+}
+function replicaTokensNumero(s){
+  return (String(s || "").match(/[A-Za-z0-9.\-\/]*\d[A-Za-z0-9.\-\/]*/g) || [])
+    .map(x=> x.replace(/^[.\-\/]+|[.\-\/]+$/g, "").toLowerCase()).filter(Boolean);
+}
+function replicaContexto(linha, nivel){
+  const a = (linha && linha.area) || {}, m = (linha && linha.maquina) || {}, t = (linha && linha.tarefa) || {};
+  const partes = [a.nome, a.local, nomeMaquinaS(m), m.descricao];
+  if(nivel !== "maquina") partes.push(valOuOutro(t.tarefa, t.tarefaOutro), t.descricao);
+  return partes.map(x=> String(x || "")).join(" ");
+}
+/* Pedaço do texto que só vale para a origem: número ou TAG que está no nome
+   ou na descrição da área, do equipamento ou da tarefa de ORIGEM e não nos
+   do destino; ou o nome da área de origem, quando o destino é de outra. */
+function laudoReplicaCitacoesDaOrigem(texto, origem, alvo, nivel){
+  const t = String(texto || "");
+  const o = new Set(replicaTokensNumero(replicaContexto(origem, nivel)));
+  const d = new Set(replicaTokensNumero(replicaContexto(alvo, nivel)));
+  const out = [];
+  replicaTokensNumero(t).forEach(tk=>{
+    if(!o.has(tk) || d.has(tk)) return;
+    const esc = tk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const achado = new RegExp("(?:[A-Za-zÀ-ÿ]+\\s+)?" + esc, "i").exec(t);
+    const frase = achado ? achado[0] : tk;
+    if(out.indexOf(frase) < 0) out.push(frase);
+  });
+  const areaO = (origem && origem.area) || {}, areaD = (alvo && alvo.area) || {};
+  const ao = replicaSemTag(areaO.nome), ad = replicaSemTag(areaD.nome);
+  if(ao && ao !== ad && !out.some(f=> replicaNorm(f).indexOf(ao) >= 0)){
+    const esc = ao.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if(new RegExp("(^|[^a-z0-9])" + esc + "($|[^a-z0-9])").test(replicaNorm(t))) out.push(String(areaO.nome || "").trim());
+  }
+  return out;
+}
+function laudoClassificarReplica(item, campo, alvos){
+  const nivel = laudoNivelDoCampo(campo);
+  const texto = String(laudoTextoFinal(item, campo) || "").trim();
+  const tNorm = replicaNorm(texto);
+  const orig = laudoReplicaDados(item, campo);
+  const res = { exatos:[], parecidos:[], demais:[], jaTem:0 };
+  (alvos || []).forEach(a=>{
+    const d = laudoReplicaDados(a.linha, campo);
+    a.mesmoTexto = !!a.atual && replicaNorm(a.atual) === tNorm;
+    const parecido = laudoReplicaParecido(orig, d);
+    a.difere = parecido ? orig.base.concat(orig.det).filter((p, i)=> p[1] !== d.base.concat(d.det)[i][1]).map(p=> p[0]) : [];
+    a.cita = parecido ? laudoReplicaCitacoesDaOrigem(texto, item, a.linha, nivel) : [];
+    if(a.mesmoTexto){ res.jaTem++; res.demais.push(a); return; }
+    if(!parecido){ res.demais.push(a); return; }
+    if(!a.difere.length && !a.cita.length) res.exatos.push(a); else res.parecidos.push(a);
+  });
+  /* O mais parecido primeiro (menos diferenças); empate mantém a ordem do cadastro. */
+  res.parecidos = res.parecidos.map((a, i)=> ({ a, i })).sort((x, y)=> (x.a.difere.length - y.a.difere.length) || (x.i - y.i)).map(x=> x.a);
+  return res;
+}
 function laudoSheetReplicarHtml(item, campo){
   const def = laudoCampoDef(campo);
   const nivel = laudoNivelDoCampo(campo);
@@ -28698,27 +28838,44 @@ function laudoSheetReplicarHtml(item, campo){
   if(!opcoes.some(o=>o.k === __laudoReplicaAgrupar)) __laudoReplicaAgrupar = opcoes[opcoes.length-1].k;
   const texto = laudoTextoFinal(item, campo);
   const alvos = laudoAlvosReplicar(item, campo);
-  const grupos = laudoAgruparAlvos(alvos, __laudoReplicaAgrupar);
+  const cls = laudoClassificarReplica(item, campo, alvos);
+  const rotN = LAUDO_NIVEL_ROTULO[nivel];
   const linha = (a)=>`<label class="rep-item" data-busca="${escapeHtml((a.titulo+" "+a.caminho+" "+a.atual).toLowerCase())}">
       <input type="checkbox" value="${escapeHtml(a.chave)}" data-rid="${escapeHtml(a.rid)}" ${__laudoReplicaSel.has(a.chave)?"checked":""} onchange="App.laudoMarcarReplica(this)">
       <span class="rep-txt">
         <span class="rep-tit">${escapeHtml(a.titulo)}</span>
         ${a.caminho? `<span class="rep-cam">${escapeHtml(a.caminho)}</span>`:""}
-        ${a.atual
+        ${a.cita && a.cita.length ? `<span class="rep-cita">O texto cita ${a.cita.map(c=> "\u201c" + escapeHtml(c) + "\u201d").join(", ")}, que é da origem — confira</span>` : ""}
+        ${a.difere && a.difere.length ? `<span class="rep-dif">Diferente no campo: ${escapeHtml(a.difere.join(", "))}</span>` : ""}
+        ${a.mesmoTexto
+          ? `<span class="rep-aviso rep-igual">Já tem este mesmo texto</span>`
+          : a.atual
           ? `<span class="rep-aviso">Já tem texto — será substituído</span><span class="rep-atual">${escapeHtml(a.atual.slice(0,110))}${a.atual.length>110?"…":""}</span>`
           : `<span class="rep-atual">Ainda sem texto.</span>`}
       </span>
     </label>`;
-  const corpo = grupos.map((g, i)=> g.nome
+  const blocoGrupos = (lista, pre)=> laudoAgruparAlvos(lista, __laudoReplicaAgrupar).map((g, i)=> g.nome
     ? `<details class="rep-grupo" open>
         <summary>
           <span class="rep-seta">${ic('chevR')}</span>
           <span class="rep-nome">${escapeHtml(g.nome)} (${g.itens.length})</span>
-          <button type="button" class="rep-todos" onclick="App.laudoMarcarGrupoReplica(event, ${i})">Marcar todos</button>
+          <button type="button" class="rep-todos" onclick="App.laudoMarcarGrupoReplica(event, '${pre}${i}')">Marcar todos</button>
         </summary>
-        <div data-grupo="${i}">${g.itens.map(linha).join("")}</div>
+        <div data-grupo="${pre}${i}">${g.itens.map(linha).join("")}</div>
       </details>`
-    : `<div data-grupo="${i}">${g.itens.map(linha).join("")}</div>`).join("");
+    : `<div data-grupo="${pre}${i}">${g.itens.map(linha).join("")}</div>`).join("");
+  /* "Marcar todos" da faixa inteira só nos de mesmo dado de campo: parecido
+     se confere um por um. */
+  const secao = (id, titulo, dica, lista, todos)=> !lista.length ? "" : `<div class="rep-secao"><span class="rep-secao-tit">${titulo} (${lista.length})</span>${todos ? `<button type="button" class="rep-todos" onclick="App.laudoMarcarGrupoReplica(event, '${id}')">Marcar todos</button>` : ""}</div>
+      ${dica ? `<div class="rep-secao-dica">${dica}</div>` : ""}
+      <div data-grupo="${id}">${blocoGrupos(lista, id)}</div>`;
+  const corpo = (cls.exatos.length || cls.parecidos.length
+      ? secao("e", "Mesmo dado de campo", `O que foi levantado em campo é igual ao deste item: a mesma resposta vale.`, cls.exatos, true)
+        + secao("p", "Parecidos — confira", `Mesmo ${nivel==="maquina" ? "equipamento" : nivel==="tarefa" ? "equipamento e tarefa" : "equipamento e risco"}, mas algum dado de campo é diferente ou o texto cita algo que é só da origem — veja em cada um.`, cls.parecidos, false)
+      : `<p class="rep-vazio">Nenhum${nivel==="maquina"||nivel==="tarefa" ? "a" : ""} ${rotN} com o mesmo dado de campo deste item.</p>`)
+    + (cls.jaTem ? `<p class="rep-vazio">${cls.jaTem} ${rotN}${cls.jaTem===1?"":"s"} já ${cls.jaTem===1?"tem":"têm"} este mesmo texto.</p>` : "")
+    + (cls.demais.length ? `<button type="button" class="btn btn-secondary btn-block rep-ver-todos" id="laudoReplicaVerTodosBtn" data-n="${cls.demais.length}" onclick="App.laudoReplicaVerTodos()">${__laudoReplicaVerTodos ? "Esconder os demais" : "Mostrar os demais (" + cls.demais.length + ")"}</button>
+      <div id="laudoReplicaDemais" style="${__laudoReplicaVerTodos ? "" : "display:none"}">${secao("d", "Demais", "", cls.demais, false)}</div>` : "");
   return `<div class="sheet-overlay" id="overlayInner" onclick="if(event.target===this)App.fecharModal()">
     <div class="sheet sheet-col" style="max-height:88vh">
       <div class="sheet-handle"></div>
@@ -34545,6 +34702,7 @@ Devolver agora?`)) return;
   laudoAbrirReplicar(rid, campo){
     const item = laudoItemPorId(rid); if(!item) return;
     if(!String(laudoTextoFinal(item, campo)||"").trim()){ toast("Aplique um texto neste item primeiro", false); return; }
+    __laudoReplicaVerTodos = false;
     __laudoReplicaSel = new Set();
     abrirOverlay(laudoSheetReplicarHtml(item, campo));
   },
@@ -34567,6 +34725,16 @@ Devolver agora?`)) return;
     document.querySelectorAll("#laudoReplicaLista .rep-item").forEach(el=>{
       el.style.display = (!t || (el.getAttribute("data-busca")||"").indexOf(t) >= 0) ? "" : "none";
     });
+    /* Quem digita está procurando: o filtro alcança também os demais. */
+    const demais = document.getElementById("laudoReplicaDemais");
+    if(demais) demais.style.display = (t || __laudoReplicaVerTodos) ? "" : "none";
+  },
+  laudoReplicaVerTodos(){
+    __laudoReplicaVerTodos = !__laudoReplicaVerTodos;
+    const demais = document.getElementById("laudoReplicaDemais");
+    if(demais) demais.style.display = __laudoReplicaVerTodos ? "" : "none";
+    const b = document.getElementById("laudoReplicaVerTodosBtn");
+    if(b) b.textContent = __laudoReplicaVerTodos ? "Esconder os demais" : ("Mostrar os demais (" + (b.getAttribute("data-n") || "") + ")");
   },
   laudoAgruparReplica(rid, campo, por){
     /* As marcações continuam válidas porque são guardadas por chave do item, e
