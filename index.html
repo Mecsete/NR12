@@ -456,6 +456,10 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .laudo-acoes .btn{flex:1;min-width:150px;}
 .laudo-lista{display:block;}
 .laudo-card{margin-bottom:8px;position:relative;}
+.laudo-card.laudo-card-fora{overflow:hidden;}
+.laudo-card.laudo-card-fora .laudo-card-in{opacity:.45;}
+.laudo-card.laudo-card-fora::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 1.5px),rgba(198,40,40,.45) calc(50% - 1.5px),rgba(198,40,40,.45) calc(50% + 1.5px),transparent calc(50% + 1.5px));}
+.laudo-fora-tag{font-size:10.5px;font-weight:800;color:#B3261E;margin-left:2px;}
 .laudo-hrn-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .laudo-copia-item{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--bg-soft);padding:10px 6px;color:var(--ink);}
 .laudo-copia-item:active{background:var(--bg-soft);}
@@ -3664,7 +3668,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "10/12/2026 19:42";
+const APP_BUILD = "10/12/2026 20:05";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -26207,6 +26211,12 @@ function laudoItemPorId(riscoId){
   return laudoItensDoEscopo().find(it=> it.risco.id === riscoId) || linhasEscopoSimples().find(it=> it.risco.id === riscoId) || null;
 }
 
+/* RISCO FORA DO LAUDO (10/12/2026) — "Tirar do laudo" nos 3 pontos do cartão.
+   O risco continua no app com tudo o que tem (textos, fotos, HRN, número);
+   só não sai no Excel, no Word nem na impressão do laudo. Caso de uso: a foto
+   se perdeu e o engenheiro segura o risco até consegui-la. O campo viaja na
+   sincronização como qualquer outro dado do risco (carimbo atualizadoEm). */
+function riscoForaDoLaudo(r){ return !!(r && r.foraDoLaudo === true); }
 function hrnDoItem({tarefa,risco}){
   const nomeRisco = risco.nome===OUTRO? risco.nomeOutro : risco.nome;
   // Probabilidade e Grau usam o que o usuário escolheu no risco (nome da classificação);
@@ -27059,7 +27069,7 @@ async function exportarSimplesXLSXFotos(){
 async function _exportarSimplesXLSXFotosReal(){
   const idsSelecionados = getAreasSelecionadasExport();
   if(idsSelecionados.length===0){ toast("Selecione ao menos uma área em Configurações", false); return; }
-  let linhasRaw = linhasEscopoSimples().filter(item=>idsSelecionados.includes(item.area.id));
+  let linhasRaw = linhasEscopoSimples().filter(item=>idsSelecionados.includes(item.area.id) && !riscoForaDoLaudo(item.risco));
   if(linhasRaw.length===0){ toast("Nada para exportar ainda", false); return; }
   const modeloXlsmB64 = await lerModeloExcelCorteva();
   /* Painel único para a exportação inteira: a geração de textos da IA (que é
@@ -27592,7 +27602,7 @@ function laudoAbaRevisao(){
     const hrn = hrnDoItem({tarefa:it.tarefa, risco:it.risco});
     const meta = NIVEL_HRN_META[hrn.nivel] || {cor:"#E8EAF0", texto:"#1E2148"};
     const trilha = [it.area.nome||"—", nomeMaquinaS(it.maquina)||"—", valOuOutro(it.tarefa.tarefa, it.tarefa.tarefaOutro)||"—"].join(" · ");
-    return `<div class="card laudo-card" style="border-left:4px solid ${pronto?'#2E7D32':(r.gerados===0?'#C5C9D6':'#E9A23B')}">
+    return `<div class="card laudo-card${riscoForaDoLaudo(it.risco) ? " laudo-card-fora" : ""}" style="border-left:4px solid ${pronto?'#2E7D32':(r.gerados===0?'#C5C9D6':'#E9A23B')}">
       <button class="card-menu-btn" onclick="event.stopPropagation();App.menuLaudoCard('${it.risco.id}','${it.tarefa.id}')" title="Mais opções">${ic('dots')}</button>
       <button class="laudo-card-in" onclick="App.laudoAbrirItem('${it.risco.id}')">
         <div class="laudo-thumbs">
@@ -27611,6 +27621,7 @@ function laudoAbaRevisao(){
             ${laudoSiglaChip(it,"escopo","E")}${laudoSiglaChip(it,"tarefa","T")}${laudoSiglaChip(it,"nome","N")}${laudoSiglaChip(it,"risco","R")}${laudoSiglaChip(it,"existente","M")}${laudoSiglaChip(it,"solucao","S")}
             ${nFotos>0? `<span style="font-size:10.5px;font-weight:700;color:var(--ink-faint);margin-left:2px">${nFotos} foto${nFotos>1?'s':''}</span>`:""}
             ${r.duv>0? `<span style="font-size:10.5px;font-weight:700;color:#B26A00;margin-left:2px">${r.duv} dúvida${r.duv>1?'s':''}</span>` : ""}
+            ${riscoForaDoLaudo(it.risco)? `<span class="laudo-fora-tag">Fora do laudo</span>` : ""}
           </div>
         </div>
       </button>
@@ -28414,6 +28425,11 @@ function laudoAjudaHtml(tipo){
       <p>Textos que você já aplicou ou editou em outros itens e que a IA recebeu como exemplo, para escrever no mesmo padrão. O número é a semelhança com este item: quanto maior, mais parecido.</p>
       <p>Confira se a semelhança faz sentido — quem assina o laudo é você. Para a IA escrever cada texto do zero, desligue “Usar casos anteriores como referência” na aba IA.</p>
       ${ex("Ex.: “Esteira CV-2534 · Prensamento dos dedos (82%)” — a IA seguiu a redação que você aprovou nesse risco.")}`,
+    foraDoLaudo: `<div class="rep-ajuda-tit">Fora do laudo</div>
+      <p>O risco continua no app com tudo o que tem: textos, fotos, HRN e número. Só não sai no Excel, no Word nem na impressão do laudo.</p>
+      <p>Use quando falta algo para emitir, como uma foto perdida. O número dele não passa para outro risco: no laudo fica um salto na numeração até ele voltar.</p>
+      <p>Para voltar, toque em Voltar para o laudo aqui ou nos 3 pontos do cartão. Depois da sincronização, vale nos outros aparelhos também.</p>
+      ${ex("Ex.: a foto do risco 333.1.1 se perdeu — tire do laudo, emita o resto e, quando conseguir a foto, volte com ele.")}`,
   };
   return A[tipo] || "";
 }
@@ -28612,6 +28628,12 @@ function screenSimplesLaudoItem(){
       </div>`:""}
     </div>
   </div>
+  ${riscoForaDoLaudo(item.risco) ? `<div class="card card-pad" style="background:#FDE7E5;border-color:#E8A39D">
+      <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:13.5px;color:#B3261E">${ic('close')} Fora do laudo${laudoAjudaBtn("foraDoLaudo", item.risco.id, "O que é Fora do laudo", "margin-left:auto")}</div>
+      <div style="font-size:12.5px;color:#5C1F1A;margin-top:3px">Este risco não sai no Excel, no Word nem na impressão do laudo.</div>
+      ${laudoAjudaCaixa("foraDoLaudo", item.risco.id)}
+      <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="App.laudoForaDoLaudo('${item.risco.id}', false)">${ic('check')} Voltar para o laudo</button>
+    </div>` : ""}
   ${lm.duvEquip? `<div class="card card-pad" style="background:#FFF3D6;border-color:#E9C46A">
       <div style="font-size:10.5px;font-weight:800;color:#8A5B00;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">Dúvida da IA sobre o equipamento</div>
       <div style="font-size:13px;color:#5C3D00">${escapeHtml(lm.duvEquip)}</div>
@@ -31961,7 +31983,7 @@ function b64ParaBytes(b64){
 async function _exportarSimplesDOCXReal(){
   const idsSelecionados = getAreasSelecionadasExport();
   if(idsSelecionados.length===0){ toast("Selecione ao menos uma área em Configurações", false); return; }
-  let linhasRaw = linhasEscopoSimples().filter(item=>idsSelecionados.includes(item.area.id));
+  let linhasRaw = linhasEscopoSimples().filter(item=>idsSelecionados.includes(item.area.id) && !riscoForaDoLaudo(item.risco));
   if(linhasRaw.length===0){ toast("Nada para exportar ainda", false); return; }
   const painelWord = progressoAbrir("Preparando a exportação", 0);
   zerarFotosPerdidasExport();
@@ -34720,8 +34742,32 @@ Devolver agora?`)) return;
       {label:"Copiar risco", icon:"copy", onclick:`App.laudoCopiarRisco('${rid}')`},
       {label:"Copiar para vários equipamentos", icon:"copy", onclick:`App.laudoCopiaMultiAbrir('${rid}')`},
       {label:"Mover para outra máquina ou tarefa", icon:"arrowR", onclick:`App.laudoMoverRisco('${rid}')`},
+      riscoForaDoLaudo(item.risco)
+        ? {label:"Voltar para o laudo", icon:"check", onclick:`App.laudoForaDoLaudo('${rid}', false)`}
+        : {label:"Tirar do laudo (desativar)", icon:"close", onclick:`App.laudoForaDoLaudo('${rid}', true)`},
       {label:"Excluir risco", icon:"trash", onclick:`App.removerRiscoS('${rid}','${tarefaId}')`, danger:true},
     ]);
+  },
+  /* Tirar do laudo / voltar (10/12/2026). Só marca o risco: nada é apagado.
+     Tirar pede confirmação; voltar não (não esconde nada). */
+  laudoForaDoLaudo(rid, fora){
+    const item = laudoItemPorId(rid); if(!item) return;
+    if(recusarSeArquivado(item.proj.id)) return;
+    const r = item.risco;
+    if(fora){
+      if(riscoForaDoLaudo(r)) return;
+      const nome = [numeroDoRisco(item), nomeRiscoNaTela(r)].filter(Boolean).join(" ");
+      if(!confirm("Tirar este risco do laudo?\n\n" + (nome || "Risco sem nome")
+        + "\n\nEle continua no app com tudo o que tem (textos, fotos, HRN), mas não sai no Excel, no Word nem na impressão do laudo. O cartão fica apagado, com uma faixa vermelha."
+        + "\n\nPara voltar: 3 pontos do cartão → Voltar para o laudo.")) return;
+      r.foraDoLaudo = true;
+    }else{
+      if(!riscoForaDoLaudo(r)) return;
+      r.foraDoLaudo = false;
+    }
+    r.atualizadoEm = agoraSync();   // carimbo: sem ele a marca não sincroniza
+    marcarAlterado(); render();
+    toast(fora ? "Risco fora do laudo — continua no app" : "Risco de volta ao laudo");
   },
   /* Atalhos do laudo para o cadastro. Passam por laudoSincronizarAtuais
      porque, sem isso, abrirModalMaquinaS/TarefaS não localizam o item e o
@@ -40921,7 +40967,7 @@ function lpMaiorPLrDoEquipamento(itens){
 
   /* ---------- tela da aba ---------- */
   function areasDoEscopo(){
-    const itens = laudoItensDoEscopo();
+    const itens = laudoItensDoEscopo().filter(it=> !riscoForaDoLaudo(it.risco));   // fora do laudo não imprime (10/12/2026)
     const mapa = new Map();
     itens.forEach(it=>{ if(!mapa.has(it.area.id)) mapa.set(it.area.id, { area:it.area, proj:it.proj, itens:[] }); mapa.get(it.area.id).itens.push(it); });
     return Array.from(mapa.values()).sort((a,b)=> (a.area.nome||"").localeCompare(b.area.nome||"","pt-BR"));

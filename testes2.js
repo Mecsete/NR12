@@ -16598,6 +16598,62 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 10/12/2026: risco fora do laudo */
+  {
+    console.log("\n[t235] risco fora do laudo: marca com confirmacao, cartao apagado, fora do Excel/Word/impressao");
+    const X = vm.createContext({ Array, Object, String, JSON, Math });
+    vm.runInContext('var __conf = true, __confs = 0, __toasts = [], __render = 0, __alt = 0, __carimbo = 5000, __itens = {};'
+      + ' function confirm(m){ __confs++; return __conf; } function toast(m){ __toasts.push(m); } function render(){ __render++; } function marcarAlterado(){ __alt++; }'
+      + ' function agoraSync(){ return ++__carimbo; } function recusarSeArquivado(p){ return p === "arq"; } function laudoItemPorId(id){ return __itens[id] || null; }'
+      + ' function numeroDoRisco(it){ return "333.1.1"; } function nomeRiscoNaTela(r){ return r.nome; }', X);
+    vm.runInContext(funcao("riscoForaDoLaudo"), X);
+    const met = HTML.slice(HTML.indexOf("  laudoForaDoLaudo(rid, fora){"), HTML.indexOf("  /* Atalhos do laudo para o cadastro."));
+    vm.runInContext("var App = {" + met + "};", X);
+    const novoIt = (proj)=>{ const r = { id:"r1", nome:"Queda de objeto", foto:"idbfoto:abc", fotosOutras:["idbfoto:x"], laudoIA:{ riscoFin:"texto" }, atualizadoEm:1 };
+      X.__itens = { r1:{ proj:{ id: proj || "p1" }, risco:r } }; return r; };
+    t("so o true conta como fora (vazio, false e outros valores ficam no laudo)", ()=>{
+      [undefined, null, false, "true", 1].forEach(v=>{ X.__v = v; eq(vm.runInContext("riscoForaDoLaudo({ foraDoLaudo: __v })", X), false, String(v)); });
+      eq(vm.runInContext("riscoForaDoLaudo({ foraDoLaudo: true })", X), true);
+      eq(vm.runInContext("riscoForaDoLaudo(null)", X), false);
+    });
+    t("tirar pede confirmacao; cancelar nao muda nada", ()=>{
+      const r = novoIt(); X.__conf = false; X.__confs = 0;
+      vm.runInContext('App.laudoForaDoLaudo("r1", true)', X);
+      eq(X.__confs, 1); eq(r.foraDoLaudo, undefined); eq(r.atualizadoEm, 1);
+    });
+    t("confirmar marca, carimba para sincronizar e nao apaga nada do risco", ()=>{
+      const r = novoIt(); X.__conf = true;
+      const antes = JSON.stringify(Object.assign({}, r));
+      vm.runInContext('App.laudoForaDoLaudo("r1", true)', X);
+      eq(r.foraDoLaudo, true); ok(r.atualizadoEm > 1, "sem carimbo nao sincroniza");
+      const depois = Object.assign({}, r); delete depois.foraDoLaudo; delete depois.atualizadoEm;
+      const a = JSON.parse(antes); delete a.atualizadoEm;
+      eq(JSON.stringify(depois), JSON.stringify(a), "nada do risco pode mudar alem da marca");
+    });
+    t("voltar nao pede confirmacao e grava false (para a volta tambem sincronizar)", ()=>{
+      const r = novoIt(); r.foraDoLaudo = true; X.__confs = 0; const c = r.atualizadoEm;
+      vm.runInContext('App.laudoForaDoLaudo("r1", false)', X);
+      eq(X.__confs, 0); eq(r.foraDoLaudo, false); ok(r.atualizadoEm > c);
+    });
+    t("projeto arquivado: nada acontece", ()=>{
+      const r = novoIt("arq"); X.__confs = 0;
+      vm.runInContext('App.laudoForaDoLaudo("r1", true)', X);
+      eq(X.__confs, 0); eq(r.foraDoLaudo, undefined);
+    });
+    t("Excel e Word deixam o risco de fora; a impressao tambem; a lista do Laudo continua mostrando", ()=>{
+      eq(HTML.split("filter(item=>idsSelecionados.includes(item.area.id) && !riscoForaDoLaudo(item.risco));").length - 1, 2);
+      ok(HTML.indexOf("const itens = laudoItensDoEscopo().filter(it=> !riscoForaDoLaudo(it.risco));") > 0);
+      ok(funcao("laudoItensDoEscopo").indexOf("riscoForaDoLaudo") < 0);
+    });
+    t("cartao apagado com faixa, etiqueta, menu com as duas opcoes e aviso com ajuda na tela do risco", ()=>{
+      ok(HTML.indexOf('<div class="card laudo-card${riscoForaDoLaudo(it.risco) ? " laudo-card-fora" : ""}"') > 0);
+      ok(HTML.indexOf(".laudo-card.laudo-card-fora::after{") > 0 && HTML.indexOf(".laudo-card.laudo-card-fora .laudo-card-in{opacity:.45;}") > 0);
+      ok(HTML.indexOf('{label:"Tirar do laudo (desativar)", icon:"close", onclick:`App.laudoForaDoLaudo(\'${rid}\', true)`}') > 0);
+      ok(HTML.indexOf('{label:"Voltar para o laudo", icon:"check", onclick:`App.laudoForaDoLaudo(\'${rid}\', false)`}') > 0);
+      ok(HTML.indexOf('laudoAjudaBtn("foraDoLaudo", item.risco.id') > 0 && HTML.indexOf('laudoAjudaCaixa("foraDoLaudo", item.risco.id)') > 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

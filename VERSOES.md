@@ -64,6 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 10/12/2026 20:05
+
+**Tirar um risco do laudo sem apagar (desativar).**
+
+- Nos 3 pontos do cartão do Laudo: “Tirar do laudo (desativar)”, com confirmação. O risco continua no app com textos, fotos, HRN e número, mas não sai no Excel, no Word nem na impressão do laudo.
+- O cartão fica apagado, com uma faixa vermelha discreta na diagonal e a etiqueta “Fora do laudo”. Na tela do risco aparece o aviso, com o “i” de ajuda e o botão “Voltar para o laudo” (também nos 3 pontos).
+- A numeração não muda: enquanto o risco estiver fora, o laudo pula o número dele. Sincroniza entre aparelhos como qualquer dado do risco.
+
 ## 10/12/2026 19:42
 
 **Aplicar em vários: sugestão da IA igual, ainda sem aplicar, não esconde mais o item.**
