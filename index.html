@@ -268,6 +268,15 @@ details.section .section-body{padding:2px 14px 16px;border-top:1px solid var(--l
 .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
 .photo-thumb .rm{position:absolute;top:4px;right:4px;background:rgba(30,33,72,.7);color:#fff;border:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
 .photo-thumb .rm svg{width:13px;height:13px;}
+.photo-thumb .troca{position:absolute;bottom:4px;left:4px;background:rgba(30,33,72,.7);color:#fff;border:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+.photo-thumb .troca svg{width:14px;height:14px;}
+.photo-thumb.troca-sel{border:3px solid var(--accent);}
+.photo-thumb.troca-sel .troca{background:var(--accent);}
+.photo-extra-tit{display:flex;align-items:center;gap:6px;}
+.troca-barra{margin-top:8px;padding:9px 10px;border-radius:var(--radius-sm);background:var(--accent-soft);color:var(--accent-ink);font-size:12.5px;font-weight:700;}
+.troca-barra-btns{display:flex;gap:6px;margin-top:7px;}
+.troca-barra-btns button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 6px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:700;}
+.troca-barra-btns button svg{width:16px;height:16px;}
 .photo-add{aspect-ratio:1;border-radius:var(--radius-sm);border:1.5px dashed var(--line-strong);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--ink-faint);background:var(--surface);font-size:10.5px;font-weight:700;}
 .photo-add svg{width:18px;height:18px;}
 .photo-extra-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
@@ -3655,7 +3664,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "09/12/2026 00:41";
+const APP_BUILD = "10/12/2026 12:16";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -4665,6 +4674,53 @@ function completarFotosDeItem(local, pacoteFotos){
   }
   if(local.__fotosAtualizar){ delete local.__fotosAtualizar; mudou = true; }
   if(local.__fotosOmitidas){ delete local.__fotosOmitidas; mudou = true; }
+  return mudou;
+}
+/* TROCA DE FOTO QUE CHEGA DE OUTRO APARELHO (10/12/2026) — ver SUBSTITUIR
+   FOTO EM CAMPO, junto da tela de outras fotos.
+   Roda DEPOIS de completarFotosDeItem, sem alterar nada do que ela decide. A
+   lista de outras fotos que vem da nuvem só entra quando traz MAIS fotos reais
+   (proteção contra aparelho danificado); trocar uma foto deixa a contagem
+   igual, e por isso a troca não chegava. Aqui ela chega, com três travas:
+   - só age onde o item anotou a troca (fotosTrocadas: impressão digital da
+     foto velha e da nova), anotação que só a tela de troca escreve;
+   - só troca a foto daqui que é EXATAMENTE a velha anotada — lista que
+     divergiu, ou foto que já foi trocada aqui, não é tocada;
+   - a nova precisa ter chegado de verdade no pacote: vazio ou foto perdida
+     nunca entra, e foto que já está na lista não é duplicada.
+   Troca de troca (velha → B → C) segue a cadeia até a mais nova que o pacote
+   trouxer. Foto única (geral, plaqueta, foto do risco) não precisa disto: o
+   pacote já a substitui quando a versão de lá mudou. */
+function fotoIdParaTroca(s){
+  if(typeof s !== "string") return "";
+  if(s.startsWith(FOTO_REF_PREFIXO)) return s.slice(FOTO_REF_PREFIXO.length);
+  if(s.startsWith("data:image")) return fotoCalcularId(s);
+  return "";
+}
+function aplicarFotosTrocadas(local, pacoteFotos){
+  if(!local || !pacoteFotos) return false;
+  const trocas = Array.isArray(local.fotosTrocadas) ? local.fotosTrocadas : [];
+  const aqui = local[CAMPO_FOTOS_LISTA], chegou = pacoteFotos[CAMPO_FOTOS_LISTA];
+  if(!trocas.length || !Array.isArray(aqui) || !Array.isArray(chegou)) return false;
+  const proxima = new Map();
+  trocas.forEach(t=>{ if(t && typeof t.de === "string" && typeof t.para === "string" && t.de && t.para && t.de !== t.para) proxima.set(t.de, t.para); });
+  const reais = new Map();
+  chegou.forEach(v=>{ if(__ehFotoEmbutida(v)) reais.set(fotoIdParaTroca(v), v); });
+  if(!proxima.size || !reais.size) return false;
+  const lista = aqui.slice();
+  let mudou = false;
+  for(let i = 0; i < lista.length; i++){
+    let id = fotoIdParaTroca(lista[i]);
+    if(!id || !proxima.has(id)) continue;
+    let alvo = "";
+    const vistos = new Set();
+    while(proxima.has(id) && !vistos.has(id)){ vistos.add(id); id = proxima.get(id); if(reais.has(id)) alvo = id; }
+    if(!alvo) continue;
+    if(lista.some((v, k)=> k !== i && fotoIdParaTroca(v) === alvo)) continue; // a nova já está na lista: não duplica
+    lista[i] = reais.get(alvo);
+    mudou = true;
+  }
+  if(mudou) local[CAMPO_FOTOS_LISTA] = lista;
   return mudou;
 }
 /* Localiza o item local alvo de um pacote de fotos, pelos ids do descritor. */
@@ -6215,7 +6271,12 @@ function __onedriveMesclarItemNovoInterno(descritor, dados){
     // no item local e apaga a marca de "fotos virão no Wi-Fi".
     const alvo = localizarItemLocal(descritor);
     if(!alvo) return false; // item ainda não existe local — o texto chega primeiro, este pacote espera na fila
-    return completarFotosDeItem(alvo, dados);
+    /* 10/12/2026: depois do encaixe de sempre, as trocas de foto anotadas no
+       item (ver aplicarFotosTrocadas). Aditivo: completarFotosDeItem decide
+       exatamente o que já decidia. */
+    const encaixou = completarFotosDeItem(alvo, dados);
+    const trocou = aplicarFotosTrocadas(alvo, dados);
+    return encaixou || trocou;
   }
   if(descritor.tipo==="projeto"){
     const existente = STATE.projetosSimples.find(p=>p.id===dados.id);
@@ -13786,17 +13847,22 @@ function formRiscoSHtml(){
    e não dentro da grade — assim eles não "descem" conforme mais fotos são adicionadas. */
 function outrasFotosHtml(label, fotos){
   const lista = fotos||[];
+  const sel = fotoTrocaSelIdx();
   const grid = lista.length
-    ? `<div class="photo-grid">${lista.map((f,i)=>`<div class="photo-thumb"><img data-mini data-imgref="${imgReg(f)}" onclick="App.verFotoReg(this)"><button class="rm" onclick="App.removerFotoOutraDraft(${i})">${ic('close')}</button></div>`).join("")}</div>`
+    ? `<div class="photo-grid">${lista.map((f,i)=>`<div class="photo-thumb${i===sel?" troca-sel":""}"><img data-mini data-imgref="${imgReg(f)}" onclick="App.verFotoReg(this)"><button class="rm" onclick="App.removerFotoOutraDraft(${i})">${ic('close')}</button><button class="troca" onclick="App.selecionarTrocaFotoOutra(${i})" title="Substituir esta foto">${ic('auto')}</button></div>`).join("")}</div>`
+    : "";
+  const barra = (sel >= 0 && sel < lista.length)
+    ? `<div class="troca-barra">Substituir a foto ${sel+1} por:<div class="troca-barra-btns"><button type="button" onclick="App.trocarFotoOutraDraft(false)">${ic('camera')} Câmera</button><button type="button" onclick="App.trocarFotoOutraDraft(true)">${ic('gallery')} Galeria</button><button type="button" onclick="App.cancelarTrocaFotoOutra()">Cancelar</button></div></div>`
     : "";
   return `<div class="photo-extra-head">
-      <label>${escapeHtml(label)}</label>
+      <div class="photo-extra-tit"><label>${escapeHtml(label)}</label><button type="button" class="info-btn" onclick="App.ajudaTrocaFoto()" title="Como substituir uma foto">${ic('info')}</button></div>
       <div class="photo-extra-btns">
         <button class="photo-add cam" onclick="App.tirarFotoOutraDraft()" title="Câmera">${ic('camera')}<span>Câmera</span></button>
         <button class="photo-add gal" onclick="App.tirarFotoOutraDraftGaleria()" title="Galeria">${ic('gallery')}<span>Galeria</span></button>
       </div>
     </div>
-    ${grid}`;
+    <div id="ajudaTrocaFoto" class="info-box rep-ajuda" style="${fotoTrocaAjudaAberta() ? "" : "display:none"}">${fotoTrocaAjudaHtml()}</div>
+    ${grid}${barra}`;
 }
 function checklistFotoHtml(field, label, foto){
   const pend = !foto;
@@ -13809,6 +13875,61 @@ function checklistFotoHtml(field, label, foto){
       ? `<button class="icon-btn" onclick="event.stopPropagation();App.tirarFotoDraftGaleria('${field}')" title="Escolher da galeria">${ic('gallery')}</button>`
       : `<button class="icon-btn" onclick="event.stopPropagation();App.tirarFotoDraft('${field}')" title="Trocar foto (câmera)">${ic('camera')}</button><button class="icon-btn" onclick="event.stopPropagation();App.tirarFotoDraftGaleria('${field}')" title="Trocar foto (galeria)">${ic('gallery')}</button><button class="icon-btn" onclick="event.stopPropagation();App.removerFotoDraft('${field}')">${ic('close')}</button>`}
   </div>`;
+}
+/* =========================================================================
+   SUBSTITUIR FOTO EM CAMPO (10/12/2026)
+
+   Pedido de campo: depois de duplicar um equipamento, a cópia vem com as
+   fotos do original, e trocar uma foto era apagar e tirar outra. A nova ia
+   para o fim da lista, saía da escolha de fotos do laudo e não chegava aos
+   outros aparelhos (ver aplicarFotosTrocadas).
+
+   Agora cada foto de "Outras fotos" (outrasFotosHtml, logo acima) tem o botão
+   de troca no canto de baixo, e o título tem o "i" de ajuda. A foto nova entra
+   no MESMO lugar: a ordem e a escolha de fotos do laudo (posições em
+   fotosLaudoIdx) continuam valendo. O item anota a troca em fotosTrocadas
+   ({de, para, em}), campo de texto que viaja em qualquer conexão e é o que
+   leva a troca aos outros aparelhos.
+
+   Na máquina, os riscos que usavam a foto velha como foto do laudo
+   ("m:<id>") passam a usar a nova — mesma regra de girar a foto. Vale também
+   para a troca de Foto Geral e Plaqueta pelos botões que já existiam.
+
+   SEGURANÇA DOS DADOS: tudo acontece no rascunho e só entra no projeto ao
+   tocar em Salvar. A foto do equipamento original nunca é tocada: a cópia
+   compartilha a mesma foto, e trocar na cópia só troca a referência dela.
+   ========================================================================= */
+const FOTOS_TROCADAS_MAX = 30;
+let __fotoTroca = null;              // { draft, idx }: a foto escolhida para substituir, presa ao rascunho aberto
+let __ajudaTrocaFotoDraft = null;     // a ajuda aberta também fica presa ao rascunho: outro equipamento abre com ela fechada
+function fotoTrocaSelIdx(){
+  return (__fotoTroca && __draftEntity && __fotoTroca.draft === __draftEntity) ? __fotoTroca.idx : -1;
+}
+function fotoTrocaAjudaAberta(){ return !!__draftEntity && __ajudaTrocaFotoDraft === __draftEntity; }
+function fotoTrocaAindaNaMaquina(m, id){
+  const lista = [m.fotoGeral, m.fotoPlaqueta].concat(Array.isArray(m.fotosOutras) ? m.fotosOutras : []);
+  return lista.some(s=> !!s && fotoIdParaTroca(s) === id);
+}
+/* Chamada depois de pôr a foto nova no lugar da velha, no rascunho "ent".
+   naLista = a troca foi em "Outras fotos": só ela precisa da anotação (foto
+   única já é substituída pelo pacote de fotos no outro aparelho). */
+function fotoTrocaRegistrar(ent, tipo, velha, nova, naLista){
+  const de = fotoIdParaTroca(velha), para = fotoIdParaTroca(nova);
+  if(!ent || !de || !para || de === para) return false;
+  if(naLista){
+    const lista = Array.isArray(ent.fotosTrocadas) ? ent.fotosTrocadas.slice() : [];
+    lista.push({ de, para, em: Date.now() });
+    ent.fotosTrocadas = lista.slice(-FOTOS_TROCADAS_MAX);
+  }
+  if(tipo === "maquinaS" && !fotoTrocaAindaNaMaquina(ent, de)) laudoTrocarFotoMaquinaNosRiscos(ent, de, para);
+  return true;
+}
+function fotoTrocaAjudaHtml(){
+  return `<div class="rep-ajuda-tit">Substituir uma foto</div>
+    <p>Toque nas setas no canto de baixo da foto e escolha Câmera ou Galeria. A foto nova fica no mesmo lugar da antiga e, se a antiga estava escolhida para o laudo, a nova continua escolhida.</p>
+    <p class="rep-ajuda-ex">Ex.: duplicou a Esteira CV-2534 para cadastrar a CV-2535. Abra a CV-2535 e substitua cada foto pela da esteira nova; faça o mesmo nos riscos da cópia. As fotos da CV-2534 não mudam.</p>
+    <p>Prefira substituir a apagar e pôr outra: assim a troca também chega aos outros aparelhos.</p>
+    <p>Foto Geral, Plaqueta e Foto do risco: os botões de câmera e galeria ao lado da foto já substituem.</p>`;
 }
 /* =========================================================================
    FOTO DO RISCO A PARTIR DAS FOTOS DO EQUIPAMENTO (03/12/2026)
@@ -32855,7 +32976,9 @@ Devolver agora?`)) return;
       try{
         if(!input.files[0]) return;
         const data = await comprimirImagem(input.files[0], 1920, 0.82);
+        const velha = __draftEntity[field];
         __draftEntity[field] = data;
+        if(velha) fotoTrocaRegistrar(__draftEntity, __draftTipo, velha, data, false);
         salvarFotoNaGaleria(data, "apr_"+field);
         gravarDraftPersistente(); // a foto sobrevive mesmo se o app for encerrado antes do Salvar
         renderModalEntidade();
@@ -32873,7 +32996,9 @@ Devolver agora?`)) return;
       try{
         if(!input.files[0]) return;
         const data = await comprimirImagem(input.files[0], 1920, 0.82);
+        const velha = __draftEntity[field];
         __draftEntity[field] = data;
+        if(velha) fotoTrocaRegistrar(__draftEntity, __draftTipo, velha, data, false);
         salvarFotoNaGaleria(data, "apr_"+field);
         gravarDraftPersistente();
         renderModalEntidade();
@@ -32936,7 +33061,47 @@ Devolver agora?`)) return;
     };
     input.click();
   },
-  removerFotoOutraDraft(idx){ __draftEntity.fotosOutras.splice(idx,1); if(Array.isArray(__draftEntity.fotosLaudoIdx)) __draftEntity.fotosLaudoIdx = laudoAjustarFotosLaudoAposRemover(__draftEntity.fotosLaudoIdx, idx+1); gravarDraftPersistente(); renderModalEntidade(); },
+  removerFotoOutraDraft(idx){ __fotoTroca = null; __draftEntity.fotosOutras.splice(idx,1); if(Array.isArray(__draftEntity.fotosLaudoIdx)) __draftEntity.fotosLaudoIdx = laudoAjustarFotosLaudoAposRemover(__draftEntity.fotosLaudoIdx, idx+1); gravarDraftPersistente(); renderModalEntidade(); },
+  /* ---------- Substituir foto em campo (10/12/2026) ---------- */
+  selecionarTrocaFotoOutra(idx){
+    if(!__draftEntity) return;
+    __fotoTroca = fotoTrocaSelIdx() === idx ? null : { draft: __draftEntity, idx };
+    renderModalEntidade();
+  },
+  cancelarTrocaFotoOutra(){ __fotoTroca = null; renderModalEntidade(); },
+  ajudaTrocaFoto(){
+    __ajudaTrocaFotoDraft = fotoTrocaAjudaAberta() ? null : __draftEntity;
+    const el = document.getElementById("ajudaTrocaFoto");
+    if(el) el.style.display = fotoTrocaAjudaAberta() ? "" : "none";
+  },
+  trocarFotoOutraDraft(galeria){
+    const draft = __draftEntity, idx = fotoTrocaSelIdx();
+    if(!draft || idx < 0) return;
+    const input = document.getElementById(galeria ? "fileGeneralGaleria" : "fileGeneral");
+    input.onchange = async ()=>{
+      try{
+        if(!input.files[0]) return;
+        const data = await comprimirImagem(input.files[0], 1920, 0.82);
+        // A tela pode ter mudado enquanto a câmera estava aberta: aí não troca nada.
+        if(__draftEntity !== draft || !Array.isArray(draft.fotosOutras) || idx >= draft.fotosOutras.length){ toast("A tela mudou enquanto a foto era escolhida — nenhuma foto foi trocada", false); return; }
+        const velha = draft.fotosOutras[idx];
+        const nova = draft.fotosOutras.slice();   // lista nova: nunca mexe numa lista que outro item compartilhe
+        nova[idx] = data;
+        draft.fotosOutras = nova;
+        fotoTrocaRegistrar(draft, __draftTipo, velha, data, true);
+        salvarFotoNaGaleria(data, __draftTipo==="riscoS" ? "apr_risco_extra" : "apr_maquina_extra");
+        __fotoTroca = null;
+        gravarDraftPersistente();
+        renderModalEntidade();
+        toast("Foto " + (idx+1) + " substituída — toque em Salvar para gravar");
+      }catch(e){
+        toast("Não foi possível processar esta foto — tente de novo", false);
+      }finally{
+        input.value = "";
+      }
+    };
+    input.click();
+  },
   removerDraftRisco(){
     if(!confirmarExclusao("Remover este risco?")) return;
     const tarefa = buscarTarefaSimplesPorId(__draftParent.tarefaSId);

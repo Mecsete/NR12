@@ -16337,6 +16337,147 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(vm.runInContext("typeof __laudoReplicaAjuda", C) === "undefined" ? false : vm.runInContext("__laudoReplicaAjuda", C), false);
     });
   }
+  /* 10/12/2026: substituir foto em campo */
+  {
+    console.log("\n[t232] substituir foto em campo: no mesmo lugar, e a troca chega aos outros aparelhos");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Date, Math });
+    vm.runInContext('var CAMPO_FOTOS_LISTA = "fotosOutras"; var FOTO_REF_PREFIXO = "idbfoto:"; var __fotoIdCache = new Map();'
+      + ' var __carimbo = 0; function agoraSync(){ return 1000 + (++__carimbo); }'
+      + ' var __draftEntity = null; var __fotoTroca = null; var __ajudaTrocaFotoDraft = null; var FOTOS_TROCADAS_MAX = 30;'
+      + ' var __reg = []; function imgReg(s){ __reg.push(s); return __reg.length - 1; } function ic(n){ return "<i>" + n + "</i>"; } function escapeHtml(s){ return String(s); }', X);
+    ["__ehFotoEmbutida","fotoCalcularId","fotoIdParaTroca","aplicarFotosTrocadas","completarFotosDeItem",
+     "fotoTrocaSelIdx","fotoTrocaAjudaAberta","fotoTrocaAindaNaMaquina","fotoTrocaRegistrar","laudoTrocarFotoMaquinaNosRiscos","fotoTrocaAjudaHtml"].forEach(n=> vm.runInContext(funcao(n), X));
+    const ini232 = HTML.indexOf("\nfunction outrasFotosHtml(");
+    vm.runInContext(HTML.slice(ini232, HTML.indexOf("\nfunction checklistFotoHtml(", ini232)), X);
+    const F1 = "data:image/jpeg;base64,AAAA111", F2 = "data:image/jpeg;base64,BBBB222", F3 = "data:image/jpeg;base64,CCCC333";
+    const N = "data:image/jpeg;base64,NNNN444", M = "data:image/jpeg;base64,MMMM555";
+    X.__s = null; const id = s=>{ X.__s = s; return vm.runInContext("fotoIdParaTroca(__s)", X); };
+    const chegada = (local, pacote)=>{ X.__l = local; X.__p = pacote;
+      /* exatamente a ordem do caminho real: o encaixe de sempre, depois as trocas */
+      const r = vm.runInContext("(function(){ const a = completarFotosDeItem(__l, __p); const b = aplicarFotosTrocadas(__l, __p); return a || b; })()", X);
+      return { mudou:r, local:X.__l }; };
+    const troca = (de, para)=> ({ de:id(de), para:id(para), em:1 });
+
+    t("o caminho real chama a troca logo depois do encaixe de sempre, sem mexer nele", ()=>{
+      const src = funcao("__onedriveMesclarItemNovoInterno");
+      ok(src.indexOf("const encaixou = completarFotosDeItem(alvo, dados);\n    const trocou = aplicarFotosTrocadas(alvo, dados);\n    return encaixou || trocou;") > 0);
+      eq(src.split("completarFotosDeItem(").length - 1, 1);
+    });
+    t("ANTES: so com o encaixe de sempre, a foto trocada nao chegava (mesma quantidade de fotos)", ()=>{
+      X.__l = { id:"r1", fotosOutras:[F1,F2,F3], __fotosAtualizar:true }; X.__p = { id:"r1", fotosOutras:[F1,N,F3] };
+      vm.runInContext("completarFotosDeItem(__l, __p)", X);
+      eq(X.__l.fotosOutras[1], F2, "a regra de sempre mudou");
+    });
+    t("AGORA: a troca anotada chega e entra exatamente no mesmo lugar", ()=>{
+      const r = chegada({ id:"r1", fotosOutras:[F1,F2,F3], fotosTrocadas:[troca(F2,N)], __fotosAtualizar:true }, { id:"r1", fotosOutras:[F1,N,F3] });
+      eq(r.mudou, true); eq(r.local.fotosOutras.length, 3);
+      eq(r.local.fotosOutras[0], F1); eq(r.local.fotosOutras[1], N); eq(r.local.fotosOutras[2], F3);
+    });
+    t("foto guardada so como referencia ao banco (idbfoto:) tambem e reconhecida pela troca", ()=>{
+      /* direto na troca: com so referencias, o encaixe de sempre ja troca a lista inteira (conta zero fotos reais aqui) */
+      X.__l = { id:"r1", fotosOutras:["idbfoto:" + id(F1), "idbfoto:" + id(F2)], fotosTrocadas:[troca(F2,N)] }; X.__p = { id:"r1", fotosOutras:[F1,N] };
+      eq(vm.runInContext("aplicarFotosTrocadas(__l, __p)", X), true);
+      eq(X.__l.fotosOutras[0], "idbfoto:" + id(F1)); eq(X.__l.fotosOutras[1], N);
+    });
+    t("aparelho danificado (vazios) ou pacote sem a foto nova: nada e trocado", ()=>{
+      let r = chegada({ id:"r1", fotosOutras:[F1,F2], fotosTrocadas:[troca(F2,N)], __fotosAtualizar:true }, { id:"r1", fotosOutras:[null,null] });
+      eq(r.local.fotosOutras[0], F1); eq(r.local.fotosOutras[1], F2);
+      r = chegada({ id:"r1", fotosOutras:[F1,F2], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[F1,F3] });
+      eq(r.local.fotosOutras[1], F2); eq(r.mudou, false);
+    });
+    t("lista que divergiu: troca pela identidade da foto, nunca pela posicao; sem a foto velha, nada", ()=>{
+      let r = chegada({ id:"r1", fotosOutras:[F3,F2], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[N,F3] });
+      eq(r.local.fotosOutras[0], F3); eq(r.local.fotosOutras[1], N);
+      r = chegada({ id:"r1", fotosOutras:[F1,F3], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[F1,N] });
+      eq(r.local.fotosOutras[0], F1); eq(r.local.fotosOutras[1], F3); eq(r.mudou, false);
+    });
+    t("troca de troca segue a cadeia ate a mais nova que chegou; anotacao em ciclo nao trava", ()=>{
+      let r = chegada({ id:"r1", fotosOutras:[F1,F2], fotosTrocadas:[troca(F2,N), troca(N,M)] }, { id:"r1", fotosOutras:[F1,M] });
+      eq(r.local.fotosOutras[1], M);
+      r = chegada({ id:"r1", fotosOutras:[F1,N], fotosTrocadas:[troca(F2,N), troca(N,M)] }, { id:"r1", fotosOutras:[F1,M] });
+      eq(r.local.fotosOutras[1], M, "quem ja tinha a intermediaria");
+      r = chegada({ id:"r1", fotosOutras:[F1,F2], fotosTrocadas:[troca(F2,N), troca(N,F2)] }, { id:"r1", fotosOutras:[F1,N] });
+      eq(r.local.fotosOutras[1], N);
+    });
+    t("nunca duplica: se a foto nova ja esta na lista, nao troca", ()=>{
+      const r = chegada({ id:"r1", fotosOutras:[F2,N], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[N,N] });
+      eq(r.local.fotosOutras[0], F2); eq(r.local.fotosOutras[1], N);
+    });
+    t("sem anotacao, tudo exatamente como era (inclusive quando o pacote traz mais fotos)", ()=>{
+      let r = chegada({ id:"r1", fotosOutras:[F1,F2] }, { id:"r1", fotosOutras:[F1,N] });
+      eq(r.local.fotosOutras[1], F2); eq(r.mudou, false);
+      r = chegada({ id:"r1", fotosOutras:[F1], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[F1,N,F3] });
+      eq(r.local.fotosOutras.length, 3, "pacote maior entra como sempre"); eq(r.local.fotosOutras[1], N);
+    });
+
+    const maquina = ()=> ({ id:"m1", fotoGeral:F1, fotoPlaqueta:null, fotosOutras:[N, F3], atualizadoEm:1,
+      tarefas:[{ id:"t1", riscos:[ { id:"ra", fotosLaudoIdx:[0, "m:" + id(F2)], atualizadoEm:1 }, { id:"rb", fotosLaudoIdx:[1], atualizadoEm:1 } ] }] });
+    const registrar = (ent, tipo, velha, nova, naLista)=>{ X.__e = ent; X.__a = [tipo, velha, nova, naLista];
+      return vm.runInContext("fotoTrocaRegistrar(__e, __a[0], __a[1], __a[2], __a[3])", X); };
+    t("maquina: risco que usava a foto velha no laudo passa a usar a nova; os outros riscos nao mudam", ()=>{
+      const m = maquina();
+      eq(registrar(m, "maquinaS", F2, N, true), true);
+      const ra = m.tarefas[0].riscos[0], rb = m.tarefas[0].riscos[1];
+      eq(ra.fotosLaudoIdx[0], 0); eq(ra.fotosLaudoIdx[1], "m:" + id(N)); ok(ra.atualizadoEm > 1, "sem carimbo o risco nao sobe");
+      eq(rb.fotosLaudoIdx[0], 1); eq(rb.atualizadoEm, 1);
+      eq(m.fotosTrocadas.length, 1); eq(m.fotosTrocadas[0].de, id(F2)); eq(m.fotosTrocadas[0].para, id(N));
+    });
+    t("se a foto velha continua em outro lugar da maquina, a escolha do laudo fica como estava", ()=>{
+      const m = maquina(); m.fotoPlaqueta = F2;
+      registrar(m, "maquinaS", F2, N, true);
+      eq(m.tarefas[0].riscos[0].fotosLaudoIdx[1], "m:" + id(F2)); eq(m.tarefas[0].riscos[0].atualizadoEm, 1);
+    });
+    t("foto unica nao anota (o pacote ja a substitui); risco nao remapeia; mesma foto nao faz nada", ()=>{
+      const m = maquina();
+      registrar(m, "maquinaS", F2, N, false);
+      eq(m.fotosTrocadas, undefined); eq(m.tarefas[0].riscos[0].fotosLaudoIdx[1], "m:" + id(N));
+      const r = { id:"r9", foto:N, fotosOutras:[], fotosLaudoIdx:[0] };
+      registrar(r, "riscoS", F2, N, false); eq(r.fotosTrocadas, undefined); eq(r.fotosLaudoIdx[0], 0);
+      eq(registrar({ id:"x" }, "riscoS", N, N, true), false);
+      eq(registrar({ id:"x" }, "riscoS", null, N, true), false);
+    });
+    t("a anotacao guarda so as 30 trocas mais recentes", ()=>{
+      const r = { id:"r9", fotosOutras:[] };
+      for(let i = 0; i < 35; i++) registrar(r, "riscoS", "data:image/jpeg;base64,V" + i, "data:image/jpeg;base64,W" + i, true);
+      eq(r.fotosTrocadas.length, 30); eq(r.fotosTrocadas[29].para, id("data:image/jpeg;base64,W34"));
+    });
+
+    const tela = (draft, sel)=>{ X.__d = draft; vm.runInContext("__draftEntity = __d", X); X.__sel = sel;
+      vm.runInContext("__fotoTroca = __sel", X); return vm.runInContext("outrasFotosHtml('Outras fotos do risco', __draftEntity.fotosOutras)", X); };
+    t("cada foto tem o botao de troca; escolhida uma, aparece a barra Camera / Galeria / Cancelar", ()=>{
+      const d = { id:"r1", fotosOutras:[F1,F2,F3] };
+      let h = tela(d, null);
+      [0,1,2].forEach(i=> ok(h.indexOf('onclick="App.selecionarTrocaFotoOutra(' + i + ')" title="Substituir esta foto"') > 0, "botao da foto " + i));
+      ok(h.indexOf("troca-sel") < 0 && h.indexOf("troca-barra") < 0);
+      h = tela(d, { draft:d, idx:1 });
+      eq((h.match(/troca-sel/g) || []).length, 1); ok(h.indexOf("Substituir a foto 2 por:") > 0);
+      ["App.trocarFotoOutraDraft(false)", "App.trocarFotoOutraDraft(true)", "App.cancelarTrocaFotoOutra()"].forEach(x=> ok(h.indexOf(x) > 0, x));
+    });
+    t("escolha presa ao rascunho aberto: outro rascunho (ou o mesmo reaberto) nao herda", ()=>{
+      const d = { id:"r1", fotosOutras:[F1,F2] };
+      const h = tela(d, { draft:{ id:"r1", fotosOutras:[F1,F2] }, idx:1 });
+      ok(h.indexOf("troca-barra") < 0 && h.indexOf("troca-sel") < 0);
+    });
+    t("icone de ajuda no titulo, ajuda escondida por padrao, so texto e com exemplo", ()=>{
+      const h = tela({ id:"r1", fotosOutras:[] }, null);
+      ok(h.indexOf('onclick="App.ajudaTrocaFoto()" title="Como substituir uma foto"') > 0);
+      ok(h.indexOf('id="ajudaTrocaFoto" class="info-box rep-ajuda" style="display:none"') > 0);
+      const a = vm.runInContext("fotoTrocaAjudaHtml()", X);
+      ok(a.indexOf("Ex.:") > 0 && a.indexOf("CV-2535") > 0 && a.indexOf("mesmo lugar") > 0);
+      ok(!/onclick|<button|<input/.test(a), "a ajuda e so texto");
+      const d2 = { id:"r1", fotosOutras:[] }; X.__d2 = d2;
+      vm.runInContext("__ajudaTrocaFotoDraft = __d2", X);
+      ok(tela(d2, null).indexOf('id="ajudaTrocaFoto" class="info-box rep-ajuda" style=""') > 0, "aberta no rascunho em que foi aberta");
+      ok(tela({ id:"r1", fotosOutras:[] }, null).indexOf('style="display:none"') > 0, "outro rascunho (ou o mesmo reaberto) abre com a ajuda fechada");
+    });
+    t("a troca no rascunho usa lista nova e a foto unica ja existente passa a manter o laudo", ()=>{
+      const met = HTML.slice(HTML.indexOf("  trocarFotoOutraDraft(galeria){"), HTML.indexOf("  removerDraftRisco(){"));
+      ok(met.indexOf("const nova = draft.fotosOutras.slice();") > 0 && met.indexOf("draft.fotosOutras = nova;") > 0);
+      ok(met.indexOf("fotoTrocaRegistrar(draft, __draftTipo, velha, data, true);") > 0 && met.indexOf("__fotoTroca = null;") > 0);
+      ok(met.indexOf("STATE") < 0 && met.indexOf("marcarAlterado") < 0, "a troca so pode mexer no rascunho");
+      eq(HTML.split("if(velha) fotoTrocaRegistrar(__draftEntity, __draftTipo, velha, data, false);").length - 1, 2);
+    });
+  }
 
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);

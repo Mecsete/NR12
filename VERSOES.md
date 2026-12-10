@@ -64,6 +64,23 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 10/12/2026 12:16
+
+**Substituir foto em campo.**
+
+- Em "Outras fotos" (da máquina e do risco), cada foto tem um botão de troca
+  no canto de baixo. Toca, escolhe Câmera ou Galeria, e a foto nova entra no
+  mesmo lugar da antiga — a ordem e a escolha de fotos do laudo continuam.
+  Pensado para depois de duplicar um equipamento: a cópia vem com as fotos do
+  original, e as do original nunca mudam.
+- A troca chega aos outros aparelhos: o item anota qual foto foi trocada por
+  qual, e o aparelho que recebe só troca exatamente aquela foto, e só quando a
+  nova chegou de verdade. Apagar e pôr outra continua não chegando (a lista
+  que vem da nuvem nunca diminui nem é trocada com a mesma quantidade de fotos).
+- Na Foto Geral e na Plaqueta, a troca pelos botões de câmera/galeria que já
+  existiam passa a manter a foto escolhida para o laudo nos riscos da máquina.
+- Ícone "i" ao lado de "Outras fotos" com a explicação e um exemplo.
+
 ## 09/12/2026 00:41
 
 **Correção única dos textos antigos: inclui a descrição de campo da tarefa e

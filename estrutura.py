@@ -6280,11 +6280,13 @@ chk("o recorte grava so no rascunho do risco; o unico STATE tocado e o ponteiro 
     _met8.count("__draftEntity.foto = data;") == 1
     and _met8.replace("STATE.ui.projetoSId = ref.proj.id;", "").replace("STATE.ui.laudoFiltro", "").count("STATE") == 0
     and "const tmp = { f: src }; await garantirFotosDe(tmp);" in _met8)
+# 10/12/2026: outrasFotosHtml saiu da lista abaixo de proposito (ganhou o botao de troca e o
+# icone de ajuda); o que mudou nela e conferido na secao 236.
 chk("cadastro do risco so ganhou o botao; menu do cartao e Revisao so ganharam a entrada nova",
     _corpoDe(novo, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "") == _corpoDe(orig, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "")
     and novo.count('{label:"Novo risco nesta tarefa", icon:"plus", onclick:`App.laudoNovoRisco(\'${rid}\')`},') == 1
     and novo.count("App.laudoNovoRiscoEscolher()") == 1
-    and all((_corpoDe(novo, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] == (_corpoDe(orig, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] for f in ["checklistFotoHtml", "outrasFotosHtml", "renderModalEntidade", "abrirModalEntidade", "garantirFotosDe", "laudoFotosDoItem"]))
+    and all((_corpoDe(novo, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] == (_corpoDe(orig, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] for f in ["checklistFotoHtml", "renderModalEntidade", "abrirModalEntidade", "garantirFotosDe", "laudoFotosDoItem"]))
 
 print("\n=== 221. LAUDO: SELETOR DE TAREFAS AGRUPADO PELO NOME (03/12/2026) ===")
 chk("filtro aceita a chave do nome e o id antigo; area e equipamento intocados",
@@ -6569,6 +6571,54 @@ chk("o icone so mostra e esconde: nao redesenha, nao grava",
 chk("quem aplica e quem classifica nao mudaram",
     all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["laudoClassificarReplica", "laudoAlvosReplicar", "laudoReplicaParecido", "laudoReplicaDados"])
     and _metodo233(novo, "  laudoAplicarReplica(rid, campo){") == _metodo233(orig, "  laudoAplicarReplica(rid, campo){"))
+
+print("\n=== 236. SUBSTITUIR FOTO EM CAMPO (10/12/2026) ===")
+_mi236 = _corpoDe(novo, "__onedriveMesclarItemNovoInterno")
+chk("a troca entra DEPOIS do encaixe de sempre, no unico caminho do pacote de fotos",
+    "const encaixou = completarFotosDeItem(alvo, dados);" + chr(10) + "    const trocou = aplicarFotosTrocadas(alvo, dados);" + chr(10) + "    return encaixou || trocou;" in _mi236
+    and novo.count("completarFotosDeItem(") == orig.count("completarFotosDeItem(") and novo.count("aplicarFotosTrocadas(") == 2)
+chk("motor de sincronizacao intocado: encaixe, separacao, aplicacao do texto e decisao de baixar fotos",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["completarFotosDeItem", "separarFotosDoItem", "aplicarAtualizacaoRemota",
+        "onedrivePrecisaBaixarFotos", "localizarItemLocal", "onedriveMesclarItemNovo", "sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive"])
+    and _so_funcao(novo, "__onedriveMesclarItemNovoInterno").replace(
+        "    /* 10/12/2026: depois do encaixe de sempre, as trocas de foto anotadas no" + chr(10)
+        + "       item (ver aplicarFotosTrocadas). Aditivo: completarFotosDeItem decide" + chr(10)
+        + "       exatamente o que já decidia. */" + chr(10)
+        + "    const encaixou = completarFotosDeItem(alvo, dados);" + chr(10)
+        + "    const trocou = aplicarFotosTrocadas(alvo, dados);" + chr(10)
+        + "    return encaixou || trocou;", "    return completarFotosDeItem(alvo, dados);") == _so_funcao(orig, "__onedriveMesclarItemNovoInterno"))
+_ap236 = _so_funcao(novo, "aplicarFotosTrocadas")
+chk("a troca que chega so aceita foto real e so troca a foto velha anotada",
+    "if(__ehFotoEmbutida(v)) reais.set(fotoIdParaTroca(v), v);" in _ap236 and "if(!id || !proxima.has(id)) continue;" in _ap236
+    and "if(lista.some((v, k)=> k !== i && fotoIdParaTroca(v) === alvo)) continue;" in _ap236
+    and all(x not in _ap236 for x in ["atualizadoEm", "marcarAlterado", "__fotosAtualizar", "STATE", "splice", "delete "]))
+_tr236 = _so_funcao(novo, "fotoTrocaRegistrar")
+chk("a anotacao e o remapeio do laudo so mexem no rascunho recebido",
+    "ent.fotosTrocadas = lista.slice(-FOTOS_TROCADAS_MAX);" in _tr236 and 'if(tipo === "maquinaS" && !fotoTrocaAindaNaMaquina(ent, de)) laudoTrocarFotoMaquinaNosRiscos(ent, de, para);' in _tr236
+    and all(x not in _tr236 for x in ["STATE", "marcarAlterado", "__draftEntity", "render"]))
+_mt236 = novo[novo.index("  /* ---------- Substituir foto em campo (10/12/2026) ---------- */"):novo.index("  removerDraftRisco(){")]
+chk("metodos da tela: lista nova no rascunho, nada no STATE, sem apagar foto",
+    "const nova = draft.fotosOutras.slice();" in _mt236 and "draft.fotosOutras = nova;" in _mt236
+    and all(x not in _mt236 for x in ["STATE", "marcarAlterado", "splice", "liberarFotos", "apagarTambemNaNuvem", "laudoGravarFoto"])
+    and _mt236.count("input.click();") == 1 and "if(__draftEntity !== draft ||" in _mt236)
+chk("foto unica: os dois metodos que ja trocavam passam a registrar a troca, e so isso mudou neles",
+    all(_metodo233(novo, "  " + m + "(field){").replace("        const velha = __draftEntity[field];" + chr(10), "").replace(
+        "        if(velha) fotoTrocaRegistrar(__draftEntity, __draftTipo, velha, data, false);" + chr(10), "") == _metodo233(orig, "  " + m + "(field){")
+        for m in ["tirarFotoDraft", "tirarFotoDraftGaleria"])
+    and novo.count("if(velha) fotoTrocaRegistrar(__draftEntity, __draftTipo, velha, data, false);") == 2)
+chk("remover foto so ganhou o fim da escolha de troca; adicionar foto intocado",
+    novo.count("  removerFotoOutraDraft(idx){ __fotoTroca = null; __draftEntity.fotosOutras.splice(idx,1);") == 1
+    and all(_metodo233(novo, "  " + m + "(){") == _metodo233(orig, "  " + m + "(){") for m in ["tirarFotoOutraDraft", "tirarFotoOutraDraftGaleria"]))
+_of236 = _corpoDe(novo, "outrasFotosHtml")
+chk("tela: botao de troca em cada foto, barra so com a foto escolhida, icone de ajuda escondido por padrao",
+    'onclick="App.selecionarTrocaFotoOutra(${i})" title="Substituir esta foto">${ic(' + chr(39) + 'auto' + chr(39) + ')}</button>' in _of236
+    and "const barra = (sel >= 0 && sel < lista.length)" in _of236
+    and 'class="info-btn" onclick="App.ajudaTrocaFoto()" title="Como substituir uma foto"' in _of236
+    and 'id="ajudaTrocaFoto" class="info-box rep-ajuda" style="${fotoTrocaAjudaAberta() ? "" : "display:none"}">${fotoTrocaAjudaHtml()}' in _of236
+    and 'onclick="App.removerFotoOutraDraft(${i})"' in _of236 and "App.tirarFotoOutraDraft()" in _of236 and "App.tirarFotoOutraDraftGaleria()" in _of236)
+chk("CSS novo so acrescenta (nada do que existia mudou)",
+    all(l in novo for l in orig[orig.index("<style>"):orig.index("</style>")].split(chr(10)))
+    and ".photo-thumb .troca{position:absolute;bottom:4px;left:4px;" in novo)
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

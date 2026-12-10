@@ -181,6 +181,7 @@ function novoAparelho(nome, nuvem){
     "onedriveArquivoMudouNaNuvem","onedriveMesmaVersaoPeloTamanho","onedrivePrecisaBaixarFotos",
     "aplicarAtualizacaoRemota","__listasIrmasDe","__moverItemEntrePais",
     "__onedriveMesclarItemNovoInterno","onedriveMesclarItemNovo","completarFotosDeItem",
+    "aplicarFotosTrocadas","fotoIdParaTroca", // 10/12/2026: foto substituida chega ao outro aparelho -- ENSAIO 42
     "copiaIrmaJaConferida","marcarCopiaIrmaConferida","onedriveMesclarCopiaIrma", // 08/12/2026: copia irma mais nova
     "localizarItemLocal","onedriveRegistrarAssinaturaDeDownload",
     "onedriveItemLocalNoLugarDoDescritor","onedriveItemJaConvergido",
@@ -2778,6 +2779,45 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     await ciclo(A); await ciclo(B); await ciclo(A); await ciclo(B);
     checar("e a sincronizacao PARA depois (duas pastas nao geram vaivem)", nuvem.transferencias === 0, "transferencias=" + nuvem.transferencias);
     checar("nada foi apagado da pasta antiga", [...nuvem.arquivos.keys()].some(c => c.includes("/" + pastaAntiga + "/")));
+  }
+  console.log("\n" + L + "\nENSAIO 42 - foto substituida em Outras fotos chega ao outro aparelho, no mesmo lugar (10/12/2026)\n" + L);
+  {
+    /* PEDIDO DE CAMPO (10/12/2026): substituir a foto da copia de um
+       equipamento pela do equipamento novo. A lista de outras fotos que vem
+       da nuvem so entra quando traz MAIS fotos -- trocar deixa a contagem
+       igual. A troca anotada (fotosTrocadas) e o que a leva ao outro aparelho. */
+    const nuvem = novaNuvem();
+    const A = novoAparelho("A", nuvem);
+    const B = novoAparelho("B", nuvem);
+    const foto = (c, n)=> "data:image/jpeg;base64," + c.repeat(n);
+    const F1 = foto("B", 3000), F2 = foto("C", 3100), F3 = foto("D", 3200), N = foto("E", 3300), N2 = foto("G", 3400);
+    const p = arvoreExemplo(1, 1, 1, 2, false);
+    p.empresa = "TrocaFoto";
+    p.areas[0].maquinas[0].tarefas[0].riscos[0].fotosOutras = [F1, F2, F3];
+    p.areas[0].maquinas[0].tarefas[0].riscos[1].fotosOutras = [F1, F2, F3];
+    A.ctx.STATE.projetosSimples = [p];
+    await rodarAteParar(A, 10);
+    await rodarAteParar(B, 12);
+    const idsEm = (ap, i)=> vm.runInContext(`STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[${i}].fotosOutras.map(fotoIdParaTroca).join("|")`, ap.ctx);
+    const id = s=>{ A.ctx.__s = s; return vm.runInContext("fotoIdParaTroca(__s)", A.ctx); };
+    checar("preparacao: o B recebeu as tres fotos dos dois riscos", idsEm(B, 0) === [F1,F2,F3].map(id).join("|") && idsEm(B, 1) === idsEm(B, 0));
+
+    /* Risco 0: substituida pela tela nova (anota a troca). Risco 1: apagada e
+       posta outra no lugar (sem anotacao) -- o jeito de antes. */
+    A.ctx.__f = { F1, F2, F3, N, N2 };
+    vm.runInContext(`(function(){ var t = STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0];
+      var r = t.riscos[0]; r.fotosOutras = [__f.F1, __f.N, __f.F3];
+      r.fotosTrocadas = [{ de: fotoIdParaTroca(__f.F2), para: fotoIdParaTroca(__f.N), em: 1 }]; r.atualizadoEm = agoraSync();
+      var s = t.riscos[1]; s.fotosOutras = [__f.F1, __f.F3, __f.N2]; s.atualizadoEm = agoraSync(); })()`, A.ctx);
+    await rodarAteParar(A, 10);
+    await rodarAteParar(B, 12);
+    checar("O PONTO: a foto substituida chega ao B, no mesmo lugar, e as outras ficam", idsEm(B, 0) === [F1,N,F3].map(id).join("|"), "B=" + idsEm(B, 0));
+    checar("apagar e por outra continua nao chegando (a lista nunca e trocada com a mesma quantidade)", idsEm(B, 1) === [F1,F2,F3].map(id).join("|"), "B=" + idsEm(B, 1));
+    checar("o A ficou como estava", idsEm(A, 0) === [F1,N,F3].map(id).join("|"));
+
+    nuvem.transferencias = 0;
+    await ciclo(A); await ciclo(B); await ciclo(A); await ciclo(B);
+    checar("e a sincronizacao PARA depois (a troca nao gera vaivem)", nuvem.transferencias === 0, "transferencias=" + nuvem.transferencias);
   }
   console.log("\n" + L);
   console.log(falhas ? "ENSAIOS: " + falhas + " FALHA(S)" : "ENSAIOS: TODOS OK");
