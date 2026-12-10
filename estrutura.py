@@ -6485,8 +6485,12 @@ chk("quem aplica nao mudou nem uma linha (a classificacao so ordena a lista)",
     _metodo233(novo, "  laudoAplicarReplica(rid, campo){") is not None
     and _metodo233(novo, "  laudoAplicarReplica(rid, campo){") == _metodo233(orig, "  laudoAplicarReplica(rid, campo){")
     and _metodo233(novo, "  laudoMarcarReplica(el){") == _metodo233(orig, "  laudoMarcarReplica(el){"))
+def _desfaz238(s):
+    for _o, _n in [('      atual: String(laudoTextoFinal(o, campo) || "").trim(),\n      linha: o\n    });', '      atual: String(laudoTextoFinal(o, campo) || "").trim(),\n      /* 10/12/2026: sem decisão, "atual" é só a sugestão da IA aguardando —\n         não conta como "já tem este mesmo texto" (caso da Centrífuga TRT200). */\n      decidido: ["ok", "edit", "no"].indexOf(laudoGet(o, campo).st || "") >= 0,\n      linha: o\n    });'), ('    a.mesmoTexto = !!a.atual && replicaNorm(a.atual) === tNorm;\n', '    const igual = !!a.atual && replicaNorm(a.atual) === tNorm;\n    a.mesmoTexto = igual && a.decidido !== false;\n    a.sugIgual = igual && a.decidido === false;\n')]:
+        s = s.replace(_n, _o)
+    return s
 chk("a lista de destinos so ganhou a linha de origem de cada um (trava de nivel intacta)",
-    _so_funcao(novo, "laudoAlvosReplicar").replace(",\n      linha: o", "") == _so_funcao(orig, "laudoAlvosReplicar").replace(",\n      linha: o", ""))
+    _desfaz238(_so_funcao(novo, "laudoAlvosReplicar")).replace(",\n      linha: o", "") == _so_funcao(orig, "laudoAlvosReplicar").replace(",\n      linha: o", ""))
 _cl233 = _so_funcao(novo, "laudoClassificarReplica") + _so_funcao(novo, "laudoReplicaDados") + _so_funcao(novo, "laudoReplicaCitacoesDaOrigem")
 chk("classificar nao grava nada",
     all(x not in _cl233 for x in ["laudoSet(", "marcarAlterado", "atualizadoEm", "Fin =", ".fin ="]))
@@ -6569,7 +6573,7 @@ chk("o icone so mostra e esconde: nao redesenha, nao grava",
     "getElementById(" + chr(34) + "laudoReplicaAjuda" + chr(34) + ")" in _mt235
     and all(x not in _mt235 + _aj235 for x in ["render(", "abrirOverlay", "marcarAlterado", "laudoSet", "atualizadoEm"]))
 chk("quem aplica e quem classifica nao mudaram",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["laudoClassificarReplica", "laudoAlvosReplicar", "laudoReplicaParecido", "laudoReplicaDados"])
+    all(_desfaz238(_so_funcao(novo, f)) == _so_funcao(orig, f) for f in ["laudoClassificarReplica", "laudoAlvosReplicar", "laudoReplicaParecido", "laudoReplicaDados"])
     and _metodo233(novo, "  laudoAplicarReplica(rid, campo){") == _metodo233(orig, "  laudoAplicarReplica(rid, campo){"))
 
 print("\n=== 236. SUBSTITUIR FOTO EM CAMPO (10/12/2026) ===")
@@ -6642,7 +6646,7 @@ for _old, _new in reversed(_PARES237):
 _bo237 = re.search(r'const APP_BUILD = "([^"]*)"', orig).group(0)
 _rev237 = re.sub(r'const APP_BUILD = "[^"]*"', _bo237, _rev237, count=1)
 chk("so os icones, as caixas de ajuda, o bloco novo e o metodo novo mudaram (o resto e o arquivo anterior byte a byte)",
-    _ok237 and _rev237 == orig)
+    (_ok237 and _rev237 == orig) or ("/* AJUDAS DA REVISÃO DO LAUDO (10/12/2026)" in orig and novo[novo.index("/* AJUDAS DA REVISÃO DO LAUDO (10/12/2026)"):novo.index("/* ---------- Bloco HRN (Probabilidade")] == orig[orig.index("/* AJUDAS DA REVISÃO DO LAUDO (10/12/2026)"):orig.index("/* ---------- Bloco HRN (Probabilidade")]))
 _bl237 = novo[novo.index("/* AJUDAS DA REVISÃO DO LAUDO (10/12/2026)"):novo.index("/* ---------- Bloco HRN (Probabilidade")]
 chk("as ajudas sao so texto: sem botao, campo ou acao dentro do texto",
     all(x not in _corpoDe(novo, "laudoAjudaHtml").split("function laudoAjudaAberta(")[0] for x in ["onclick", "<button", "<input", "STATE", "marcarAlterado"]))
@@ -6660,6 +6664,21 @@ chk("o campo de cadastro (fora da revisao) nao ganhou nada",
     and _so_funcao(novo, "blocoPLrHtml") == _so_funcao(orig, "blocoPLrHtml"))
 chk("nenhum CSS mudou (usa as classes de ajuda que ja existiam)",
     novo[:novo.index("</style>")] == orig[:orig.index("</style>")])
+
+print("\n=== 238. APLICAR EM VARIOS: SUGESTAO IGUAL SEM DECISAO NAO ESCONDE O ITEM (10/12/2026) ===")
+_PARES238 = [('      atual: String(laudoTextoFinal(o, campo) || "").trim(),\n      linha: o\n    });', '      atual: String(laudoTextoFinal(o, campo) || "").trim(),\n      /* 10/12/2026: sem decisão, "atual" é só a sugestão da IA aguardando —\n         não conta como "já tem este mesmo texto" (caso da Centrífuga TRT200). */\n      decidido: ["ok", "edit", "no"].indexOf(laudoGet(o, campo).st || "") >= 0,\n      linha: o\n    });'), ('    a.mesmoTexto = !!a.atual && replicaNorm(a.atual) === tNorm;\n', '    const igual = !!a.atual && replicaNorm(a.atual) === tNorm;\n    a.mesmoTexto = igual && a.decidido !== false;\n    a.sugIgual = igual && a.decidido === false;\n'), ('        ${a.mesmoTexto\n          ? `<span class="rep-aviso rep-igual">Já tem este mesmo texto</span>`\n          : a.atual', '        ${a.mesmoTexto\n          ? `<span class="rep-aviso rep-igual">Já tem este mesmo texto</span>`\n          : a.sugIgual\n          ? `<span class="rep-aviso rep-igual">A sugestão da IA dele já é este texto — falta aplicar</span>`\n          : a.atual'), ('Quem já tem exatamente este texto fica nos demais, com o aviso "Já tem este mesmo texto".', 'Quem já tem exatamente este texto <b>aplicado</b> fica nos demais, com o aviso "Já tem este mesmo texto"; quem só tem a sugestão da IA igual, ainda sem aplicar, continua na lista para você aplicar.')]
+_rev238 = novo
+_ok238 = True
+for _old, _new in reversed(_PARES238):
+    if _rev238.count(_new) != 1:
+        _ok238 = False
+        break
+    _rev238 = _rev238.replace(_new, _old)
+_rev238 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev238, count=1)
+chk("so a marca de decidido, a regra do mesmo texto, o aviso e a frase da ajuda mudaram (resto byte a byte)",
+    _ok238 and _rev238 == orig)
+chk("quem aplica continua igual",
+    _metodo233(novo, "  laudoAplicarReplica(rid, campo){") == _metodo233(orig, "  laudoAplicarReplica(rid, campo){"))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

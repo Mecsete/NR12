@@ -64,6 +64,13 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 10/12/2026 19:42
+
+**Aplicar em vários: sugestão da IA igual, ainda sem aplicar, não esconde mais o item.**
+
+- Antes, um item cuja sugestão da IA (aguardando decisão) era igual ao texto aplicado ia para “Mostrar os demais” como “Já tem este mesmo texto” — mesmo sendo do mesmo dado de campo. Caso real: escopo da Centrífuga TRT100 não sugeria a TRT200.
+- Agora ele aparece em “Mesmo dado de campo” (ou “Parecidos”), com o aviso “A sugestão da IA dele já é este texto — falta aplicar”. “Já tem este mesmo texto” fica só para quem já tem o texto aplicado, editado ou recusado.
+
 ## 10/12/2026 19:11
 
 **Ícone de ajuda nos pontos da Revisão do laudo que não se explicavam.**

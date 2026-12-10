@@ -16556,6 +16556,48 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 10/12/2026: Aplicar em varios - sugestao da IA igual, sem decisao, nao esconde o item */
+  {
+    console.log("\n[t234] aplicar em varios: sugestao da IA igual ainda sem aplicar continua em 'mesmo dado de campo'");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Math, RegExp });
+    vm.runInContext('var OUTRO = "Outro"; function valOuOutro(v, o){ return v === OUTRO ? (o || "") : (v || ""); }'
+      + ' function nomeMaquinaS(m){ return String((m && (m.nome || m.descricao)) || "").trim(); }'
+      + ' function laudoNivelDoCampo(c){ return c === "escopo" ? "maquina" : c === "tarefa" ? "tarefa" : "risco"; }'
+      + ' function laudoTextoFinal(o, c){ const l = o.maquina.laudoIA || {}; return l.escopoFin || l.escopoSug || ""; }'
+      + ' function laudoGet(o, c){ const l = o.maquina.laudoIA || {}; return { st: l.escopoSt || "", sug: l.escopoSug || "", fin: l.escopoFin || "" }; }'
+      + ' var __linhas = []; function linhasEscopoSimples(){ return __linhas; }', X);
+    ["replicaNorm","replicaSemTag","laudoReplicaDados","laudoReplicaParecido","replicaTokensNumero","replicaContexto",
+     "laudoReplicaCitacoesDaOrigem","laudoClassificarReplica","laudoAlvosReplicar"].forEach(n=> vm.runInContext(funcao(n), X));
+    const TXT = "Misturador centrífugo do tratamento químico, onde a semente de milho recebe os produtos químicos.";
+    const maq = (id, nome, laudo)=> ({ id, nome, descricao:"O misturador centrífugo recebe os grãos da balança", tipoEquip:"Misturador", laudoIA: laudo, tarefas:[] });
+    const linha = (m)=> ({ proj:{ nome:"Vylor" }, area:{ nome:"Tratamento Químico" }, maquina:m, tarefa:{ id:"t" + m.id }, risco:{ id:"r" + m.id } });
+    const roda = (destLaudo)=>{
+      const o = linha(maq("m1", "Centrífuga TRT100", { escopoSug:TXT, escopoFin:TXT, escopoSt:"ok" }));
+      const d = linha(maq("m2", "Centrífuga TRT200", destLaudo));
+      X.__linhas = [o, d]; X.__o = o;
+      return vm.runInContext("(function(){ const al = laudoAlvosReplicar(__o, 'escopo'); return { al, cls: laudoClassificarReplica(__o, 'escopo', al) }; })()", X);
+    };
+    t("O CASO REAL: TRT200 com a mesma sugestao da IA aguardando aparece em 'mesmo dado de campo'", ()=>{
+      const r = roda({ escopoSug:TXT, escopoFin:"", escopoSt:"pend" });
+      eq(r.cls.exatos.length, 1); eq(r.cls.jaTem, 0); eq(r.cls.demais.length, 0);
+      eq(r.cls.exatos[0].sugIgual, true); eq(r.cls.exatos[0].mesmoTexto, false);
+    });
+    t("com o texto ja aplicado (ou editado, ou recusado), continua em 'ja tem este mesmo texto'", ()=>{
+      ["ok", "edit", "no"].forEach(st=>{
+        const r = roda({ escopoSug:TXT, escopoFin:TXT, escopoSt:st });
+        eq(r.cls.jaTem, 1, st); eq(r.cls.exatos.length, 0, st); eq(r.cls.demais[0].mesmoTexto, true, st);
+      });
+    });
+    t("sugestao diferente aguardando: continua como antes (lista do mesmo dado, sera substituido)", ()=>{
+      const r = roda({ escopoSug:"Outro texto qualquer.", escopoFin:"", escopoSt:"pend" });
+      eq(r.cls.exatos.length, 1); eq(r.cls.exatos[0].sugIgual, false); eq(r.cls.exatos[0].mesmoTexto, false);
+    });
+    t("a linha mostra o aviso proprio e a ajuda explica a regra", ()=>{
+      ok(HTML.indexOf("A sugestão da IA dele já é este texto — falta aplicar") > 0);
+      ok(HTML.indexOf("quem só tem a sugestão da IA igual, ainda sem aplicar, continua na lista") > 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();
