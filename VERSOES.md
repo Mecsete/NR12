@@ -64,6 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 10/12/2026 19:11
+
+**Ícone de ajuda nos pontos da Revisão do laudo que não se explicavam.**
+
+- Novo “i” discreto, com texto simples e exemplo, em: escolha do texto do laudo (cartões Campo / Sugestão da IA / Seu texto), Copiar de outro, Não existente, checklist do que existe, biblioteca de medidas e Sugestão do app, Nível de desempenho requerido (PLr/Categoria), Plaqueta e Ler a plaqueta com IA, Dúvida da IA e Baseada em.
+- A ajuda começa fechada, vale só para a linha em que foi aberta e não grava nada.
+- Dúvida da IA e Baseada em: a explicação, que antes só aparecia passando o mouse (e não existia no celular), agora abre pelo ícone.
+
 ## 10/12/2026 12:16
 
 **Substituir foto em campo.**

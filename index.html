@@ -3664,7 +3664,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "10/12/2026 12:16";
+const APP_BUILD = "10/12/2026 19:11";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -13644,7 +13644,8 @@ function laudoBlocoMedidaHtml(item){
      texto da biblioteca — o engenheiro ajusta ali e aplica. Nao existe mais
      um quadro separado com a frase da medida: seria o mesmo texto duas vezes. */
   return `<div class="laudo-biblioteca">
-    <div style="font-size:11px;font-weight:800;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Montar a partir da biblioteca de medidas</div>
+    <div style="font-size:11px;font-weight:800;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;display:flex;align-items:center;gap:6px">Montar a partir da biblioteca de medidas${laudoAjudaBtn("sugestaoApp", r.id, "Como funciona a biblioteca e a sugestão do app")}</div>
+    ${laudoAjudaCaixa("sugestaoApp", r.id)}
     ${selectMedidaHtml(tipo, `App.laudoEscolherMedida('${r.id}', this.value)`)}
     ${!tipo && mSug? `<button class="btn btn-ghost btn-sm btn-block" style="margin-top:6px;border:1px solid var(--line)" onclick="App.laudoEscolherMedida('${r.id}','${sugerida}')">${ic('shield')} Sugestão do app: ${escapeHtml(mSug.rot)}</button>`:""}
     ${m? `<div class="field-hint" style="margin-top:6px">Base normativa: <b>${escapeHtml(medidaReferencia(m))}</b>${STATE.ui.laudoEditandoCampo==="solucao" ? "" : ` · <button type="button" class="clear-text-btn" style="display:inline" onclick="App.laudoEscolherMedida('${r.id}','${tipo}')">editar com o texto desta medida</button>`}</div>`:""}
@@ -13704,7 +13705,8 @@ function laudoBlocoMedidaExistenteEditavelHtml(item, soChecklist){
   const temAlgo = marcadas.length > 0 || outros.length > 0;
   const idNovo = "laudo-novo-existente-" + rid;
   return (soChecklist ? "" : laudoBlocoExistenteHtml(item)) + `<div class="medida-box">
-    <div class="medida-head">${ic('check')} Marque o que existe na máquina</div>
+    <div class="medida-head">${ic('check')} Marque o que existe na máquina${laudoAjudaBtn("checklistExistente", rid, "Como preencher o que existe", "margin-left:auto")}</div>
+    ${laudoAjudaCaixa("checklistExistente", rid)}
     <div class="field-hint" style="margin:-4px 0 8px">Pode marcar mais de um.</div>
     ${medidasPorGrupoFiltrado(medidasParaExistente()).map(g=>{
       /* Fechado por padrão — com 5 grupos inteiros abertos de uma vez a
@@ -28152,12 +28154,13 @@ function laudoBlocoPlaqueta(item){
   }
   return `<div class="card card-pad laudo-bloco">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
-      <div style="font-weight:800;font-size:14.5px">Plaqueta do equipamento</div>
+      <div style="font-weight:800;font-size:14.5px;display:flex;align-items:center;gap:6px">Plaqueta do equipamento${laudoAjudaBtn("plaqueta", rid, "Como funciona a plaqueta e a leitura com IA")}</div>
       <span style="display:flex;align-items:center;gap:6px">
         <span class="stat-pill">${preenchidos}/${totalCamposPlaqueta} campos</span>
         ${temAlgo && m.id? `<button type="button" class="laudo-opcao-lapis" title="Recolher a plaqueta" aria-label="Recolher a plaqueta" onclick="App.laudoTogglePlaqueta('${m.id}', false)"><span style="display:inline-flex;transform:rotate(180deg)">${ic('chev')}</span></button>`:""}
       </span>
     </div>
+    ${laudoAjudaCaixa("plaqueta", rid)}
     <div class="laudo-plaqueta">
       <div class="laudo-plaqueta-foto">
         ${foto
@@ -28324,7 +28327,7 @@ function laudoBlocoCampo(item, campo){
       acoes.push(`<button class="btn btn-primary btn-sm" onclick="App.laudoValidar('${rid}','${campo}')">${ic('check')} Aplicar</button>`);
     }
     if(campo==="existente" && String(laudoTextoFinal(item, campo)||"").trim() !== LAUDO_EXISTENTE_NAO_HA)
-      acoes.push(`<button class="btn btn-ghost btn-sm" title="${escapeHtml(LAUDO_EXISTENTE_NAO_HA)}" onclick="App.laudoExistenteNaoHa('${rid}')">${ic('close')} Não existente</button>`);
+      acoes.push(`<button class="btn btn-ghost btn-sm" title="${escapeHtml(LAUDO_EXISTENTE_NAO_HA)}" onclick="App.laudoExistenteNaoHa('${rid}')">${ic('close')} Não existente</button>${laudoAjudaBtn("naoExiste", rid, "O que é Não existente")}`);
     acoes.push(`<button class="btn btn-ghost btn-sm" onclick="App.laudoAbrirCopiar('${rid}','${campo}')">${ic('copy')} Copiar de outro</button>`);
     if((st==="ok"||st==="edit") && String(laudoTextoFinal(item, campo)||"").trim())
       acoes.push(`<button class="btn btn-ghost btn-sm" onclick="App.laudoAbrirReplicar('${rid}','${campo}')">${ic('layers')} Aplicar em vários itens</button>`);
@@ -28332,9 +28335,10 @@ function laudoBlocoCampo(item, campo){
 
   return `<div class="card card-pad laudo-bloco laudo-bloco-texto">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
-      <div style="font-weight:800;font-size:14.5px">${escapeHtml(def.rot)}</div>
+      <div style="font-weight:800;font-size:14.5px;display:flex;align-items:center;gap:6px">${escapeHtml(def.rot)}${laudoAjudaBtn("cartoes_" + campo, rid, "Qual texto vai para o laudo")}</div>
       ${laudoBadge(st)}
     </div>
+    ${laudoAjudaCaixa("cartoes_" + campo, rid, "cartoes")}
     ${campo==="existente" ? laudoBlocoExistenteHtml(item, true)
         + `<button type="button" class="laudo-ajustar-btn" onclick="App.laudoToggleChecklistExistente()">${ic('edit')} ${__laudoChecklistExistenteAberto ? "Fechar o checklist do que existe" : "Ajustar o que existe"}<span style="display:inline-flex;transform:rotate(${__laudoChecklistExistenteAberto?'180deg':'0deg'})">${ic('chev')}</span></button>`
         + (__laudoChecklistExistenteAberto ? laudoBlocoMedidaExistenteEditavelHtml(item, true) : "")
@@ -28346,14 +28350,86 @@ function laudoBlocoCampo(item, campo){
     </div>
     ${solucaoSemProposta? `<div class="field-hint" style="margin-top:6px">Você ainda não escreveu o que precisa ser feito. Sem proposta, o laudo repete a descrição do que já existe — escolha uma medida abaixo ou escreva a solução.</div>`:""}
     ${(g.refs && g.refs.length)? `<div style="margin-top:8px;font-size:11.5px;color:var(--ink-dim)" title="Casos que você já aprovou e que a IA usou como padrão de redação. Confira se a semelhança faz sentido — o laudo é assinado por você.">
-        <b>Baseada em:</b> ${g.refs.map(r=>escapeHtml(r.rot||"caso anterior")+(r.sem?` <span style="color:var(--ink-faint)">(${r.sem}%)</span>`:"")).join(" · ")}
-      </div>`:""}
+        <b>Baseada em:</b> ${g.refs.map(r=>escapeHtml(r.rot||"caso anterior")+(r.sem?` <span style="color:var(--ink-faint)">(${r.sem}%)</span>`:"")).join(" · ")} ${laudoAjudaBtn("baseada_" + campo, rid, "O que é Baseada em", "vertical-align:middle")}
+      </div>${laudoAjudaCaixa("baseada_" + campo, rid, "baseada")}`:""}
     ${g.duv? `<div style="margin-top:8px;background:#FFF3D6;border:1px solid #E9C46A;border-radius:8px;padding:7px 10px;font-size:12.5px;color:#5C3D00">
-        <b style="color:#8A5B00">Dúvida da IA:</b> ${escapeHtml(g.duv)}
-      </div>`:""}
+        <b style="color:#8A5B00">Dúvida da IA:</b> ${escapeHtml(g.duv)} ${laudoAjudaBtn("duvida_" + campo, rid, "O que fazer com a dúvida", "vertical-align:middle")}
+      </div>${laudoAjudaCaixa("duvida_" + campo, rid, "duvida")}`:""}
     ${campo==="solucao" ? laudoBlocoMedidaHtml(item) : ""}
     ${acoes.length? `<div class="laudo-aplicar-barra">${acoes.join("")}</div>`:""}
+    ${campo==="existente" && !editando ? laudoAjudaCaixa("naoExiste", rid) : ""}
   </div>`;
+}
+/* AJUDAS DA REVISÃO DO LAUDO (10/12/2026) — ícone "i" discreto ao lado de
+   cada controle da revisão que não se explicava sozinho na tela (antes, parte
+   disso só aparecia passando o mouse, o que não existe no celular).
+   Premissa do projeto: função ganha explicação simples, com exemplo, na
+   própria tela. Só texto: abrir ou fechar a ajuda não grava nada. A ajuda
+   aberta vale só para a linha (rid) em que foi aberta — em outra linha,
+   começa fechada. */
+let __laudoAjuda = { rid:"", abertas:{} };
+function laudoAjudaHtml(tipo){
+  const ex = (t)=> `<p><span class="rep-ajuda-ex">${t}</span></p>`;
+  const A = {
+    cartoes: `<div class="rep-ajuda-tit">Qual texto vai para o laudo</div>
+      <p>Cada cartão é uma origem possível do texto. <b>O cartão verde é o que vai para o laudo.</b></p>
+      <p><b>Texto de campo</b> — o que foi escrito no levantamento, sem mudança.<br><b>Sugestão da IA</b> — o texto que a IA escreveu a partir do de campo.<br><b>Texto editado por você</b> — aparece quando você edita pelo lápis, escolhe uma medida da biblioteca ou copia de outro item.</p>
+      <p>Tocar num cartão só escolhe: o campo fica “Aguardando sua decisão” até você tocar em <b>Aplicar</b>. Trocar de cartão não apaga o texto editado — ele continua na tela para voltar com um toque.</p>
+      ${ex("Ex.: a sugestão da IA ficou boa, mas falta dizer que o acesso é pela plataforma — toque no lápis da Sugestão da IA, complete e toque em Aplicar meu texto.")}`,
+    copiar: `<div class="rep-ajuda-tit">Como funciona</div>
+      <p>Traz para <b>este item</b> o texto que já vale no laudo de outro item. Toque no item de origem: o texto entra na hora, como “Editado por você”, no lugar do texto atual deste campo. Dá para ajustar depois pelo lápis.</p>
+      <p><b>Filtros</b> — descem por Projeto, Área, Equipamento, Tarefa e Risco, conforme o campo. Cada um mostra só o que cabe no filtro de cima e só aparece quando há duas opções ou mais. A caixa “Filtrar pelo texto” procura também dentro do texto.</p>
+      <p><b>Diferença para “Aplicar em vários itens”</b> — Copiar de outro puxa um texto para este item. Aplicar em vários leva o texto deste item para vários outros de uma vez.</p>
+      ${ex("Ex.: a solução de “Prensamento dos dedos” da Esteira CV-2535 está vazia — escolha Risco: “Prensamento dos dedos” e toque na Esteira CV-2534.")}`,
+    naoExiste: `<div class="rep-ajuda-tit">Não existente</div>
+      <p>Grava no laudo, num toque, a frase padrão: <b>“${escapeHtml(LAUDO_EXISTENTE_NAO_HA)}”</b></p>
+      <p>Use quando a máquina não tem nenhuma proteção para este risco. Só o texto do laudo muda — o checklist e a descrição de campo ficam como estão. Para desfazer, toque em outro cartão e depois em Aplicar.</p>
+      ${ex("Ex.: rosca transportadora com a tampa de inspeção aberta e sem nenhuma grade — toque em Não existente e siga para a Solução.")}`,
+    checklistExistente: `<div class="rep-ajuda-tit">O que já existe na máquina</div>
+      <p>Marque as proteções que a máquina já tem para este risco. Pode marcar mais de uma. O que não está na lista, escreva e toque em +.</p>
+      <p><b>Atende / Atende em parte / Não atende</b> — diga se o que existe cumpre a norma. Com duas ou mais marcadas, cada uma ganha a sua resposta.</p>
+      <p><b>O que falta</b> — quando não atende por completo, escolha o motivo. Ele entra no texto.</p>
+      <p><b>Usar este texto</b> — preenche a “Descrição da Mitigação Existente” com o texto montado pelo app, já com a citação da norma de cada medida. Ele aparece no cartão “Descrição de campo”; o que vai para o laudo continua sendo o cartão verde.</p>
+      ${ex("Ex.: grade parafusada sobre a correia, mas com vão em que cabe a mão — marque “Proteção fixa”, toque em “Atende em parte” e, em O que falta, escolha “com abertura que ainda permite o acesso à zona de perigo”.")}`,
+    sugestaoApp: `<div class="rep-ajuda-tit">Biblioteca de medidas</div>
+      <p>Medidas de proteção prontas, cada uma com a base normativa já conferida. Escolher uma abre o cartão do texto editado com o texto da medida, para ajustar e aplicar.</p>
+      <p><b>Sugestão do app</b> — a medida da biblioteca que mais combina com o evento, o componente e o local marcados em campo neste risco (o evento pesa mais). É só uma sugestão: confira se serve. Ela some depois que uma medida é escolhida.</p>
+      ${ex("Ex.: risco marcado em campo no componente “Correia”, local “Transmissão de potência” — o app sugere “Proteção fixa”.")}`,
+    plr: `<div class="rep-ajuda-tit">Nível de desempenho requerido</div>
+      <p>Mostra o nível que a parte do comando ligada à segurança precisa ter: o <b>PLr</b> (NBR ISO 13849-1) e a <b>Categoria</b> (NBR 14153).</p>
+      <p>O app calcula com três respostas: <b>S</b> (gravidade — vem do Grau do Dano do HRN), <b>F</b> (exposição — vem da frequência da tarefa e pode ser trocada) e <b>P</b> (possibilidade de evitar).</p>
+      <p>Só há cálculo quando a Solução escolhida depende do comando: intertravamento, sensor, emergência, bimanual. Proteção fixa, guarda-corpo e medidas organizacionais não têm PLr.</p>
+      <p>É o nível <b>exigido</b>. Dizer que o sistema instalado atinge esse nível depende de dados dos componentes, fora do alcance da inspeção.</p>
+      ${ex("Ex.: Solução “Proteção móvel com intertravamento” numa limpeza diária — confira F e P e o resultado aparece logo abaixo.")}`,
+    plaqueta: `<div class="rep-ajuda-tit">Plaqueta do equipamento</div>
+      <p>Dados de identificação da máquina. Valem para a máquina inteira: preencher aqui vale para todos os riscos dela.</p>
+      <p><b>Ler a plaqueta com IA</b> — a IA lê a foto e preenche Modelo, Marca / Fabricante, Nº de série, Ano de fabricação, Capacidade e Tensão. Só preenche campo vazio; se todos já estiverem preenchidos, pergunta antes de substituir. Confira o que ela leu antes de emitir o laudo.</p>
+      <p>Precisa da chave da IA configurada e da foto da plaqueta neste aparelho. Tipo de equipamento e Manual não vêm da foto — escolha na lista.</p>
+      ${ex("Ex.: a IA leu o modelo e a tensão, mas a foto cortou o nº de série — digite o que falta direto no campo.")}`,
+    duvida: `<div class="rep-ajuda-tit">Dúvida da IA</div>
+      <p>A IA não inventa o que não foi anotado em campo. Quando falta um dado, ela escreve só o que é sabido e deixa aqui a pergunta.</p>
+      <p>A dúvida não entra no texto do laudo. Para resolver, complete o texto pelo lápis, ou complete o cadastro em campo e gere o texto de novo.</p>
+      ${ex("Ex.: “Com que frequência é feita a limpeza da peneira?” — se você sabe, acrescente no texto pelo lápis e aplique.")}`,
+    baseada: `<div class="rep-ajuda-tit">Baseada em</div>
+      <p>Textos que você já aplicou ou editou em outros itens e que a IA recebeu como exemplo, para escrever no mesmo padrão. O número é a semelhança com este item: quanto maior, mais parecido.</p>
+      <p>Confira se a semelhança faz sentido — quem assina o laudo é você. Para a IA escrever cada texto do zero, desligue “Usar casos anteriores como referência” na aba IA.</p>
+      ${ex("Ex.: “Esteira CV-2534 · Prensamento dos dedos (82%)” — a IA seguiu a redação que você aprovou nesse risco.")}`,
+  };
+  return A[tipo] || "";
+}
+function laudoAjudaAberta(chave, rid){
+  return __laudoAjuda.rid === rid && !!__laudoAjuda.abertas[chave];
+}
+function laudoAjudaId(chave){
+  return "laudoAjuda_" + String(chave).replace(/[^A-Za-z0-9_]/g, "_");
+}
+function laudoAjudaBtn(chave, rid, titulo, estilo){
+  return `<button type="button" class="info-btn"${estilo ? ` style="${estilo}"` : ""} onclick="event.stopPropagation();App.laudoAjuda('${chave}','${rid}')" title="${escapeHtml(titulo)}" aria-label="${escapeHtml(titulo)}">${ic('info')}</button>`;
+}
+function laudoAjudaCaixa(chave, rid, tipo){
+  const html = laudoAjudaHtml(tipo || chave);
+  if(!html) return "";
+  return `<div id="${laudoAjudaId(chave)}" class="info-box rep-ajuda" style="${laudoAjudaAberta(chave, rid) ? "" : "display:none"}">${html}</div>`;
 }
 /* ---------- Bloco HRN (Probabilidade, Frequência, Grau, Nº de pessoas) ---------- */
 /* Só PO e GPD continuam escolha por risco — FE e NP são sempre da tarefa
@@ -28547,7 +28623,8 @@ function screenSimplesLaudoItem(){
                          + laudoBlocoCampo(item, c.k)).join("")}
     ${laudoBlocoHRN(item)}
     <div class="card card-pad laudo-bloco">
-      <div style="font-weight:800;font-size:14.5px;margin-bottom:4px">Nível de desempenho requerido</div>
+      <div style="font-weight:800;font-size:14.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px">Nível de desempenho requerido${laudoAjudaBtn("plr", item.risco.id, "O que é o nível de desempenho requerido")}</div>
+      ${laudoAjudaCaixa("plr", item.risco.id)}
       ${blocoPLrHtml(item.risco, "laudo", item.tarefa)}
     </div>
   </div>
@@ -29204,8 +29281,9 @@ function laudoSheetCopiarHtml(item, campo){
   return `<div class="sheet-overlay" id="overlayInner" onclick="if(event.target===this)App.fecharModal()">
     <div class="sheet sheet-col" style="max-height:84vh">
       <div class="sheet-handle"></div>
-      <h3>Copiar ${escapeHtml(def.rot.toLowerCase())}</h3>
+      <h3 style="display:flex;align-items:center;gap:6px">Copiar ${escapeHtml(def.rot.toLowerCase())}${laudoAjudaBtn("copiar", item.risco.id, "Como funciona esta tela?", "margin-left:auto")}</h3>
       <div class="sheet-sub">Escolha de onde copiar — o texto entra como seu (editado) e pode ser ajustado depois. <span id="laudoCopiaConta" style="font-weight:700"></span></div>
+      ${laudoAjudaCaixa("copiar", item.risco.id)}
       <div id="laudoCopiaFiltros">${laudoCopiaFiltrosHtml()}</div>
       <div class="field" style="margin:0 0 10px"><input type="text" placeholder="Filtrar pelo texto…" oninput="App.laudoFiltrarCopia(this.value)"></div>
       <div id="laudoCopiaLista" class="sheet-rolagem">${laudoCopiaListaHtml()}</div>
@@ -34942,6 +35020,14 @@ Devolver agora?`)) return;
     __laudoReplicaAjuda = !__laudoReplicaAjuda;
     const el = document.getElementById("laudoReplicaAjuda");
     if(el) el.style.display = __laudoReplicaAjuda ? "" : "none";
+  },
+  /* Ajudas da revisão (10/12/2026): só mostra ou esconde o texto, sem
+     redesenhar a tela e sem gravar nada. */
+  laudoAjuda(chave, rid){
+    if(__laudoAjuda.rid !== rid) __laudoAjuda = { rid, abertas:{} };
+    __laudoAjuda.abertas[chave] = !__laudoAjuda.abertas[chave];
+    const el = document.getElementById(laudoAjudaId(chave));
+    if(el) el.style.display = __laudoAjuda.abertas[chave] ? "" : "none";
   },
   laudoReplicaVerTodos(){
     __laudoReplicaVerTodos = !__laudoReplicaVerTodos;

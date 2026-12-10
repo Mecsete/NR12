@@ -16479,6 +16479,83 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 10/12/2026: ajudas da revisao do laudo */
+  {
+    console.log("\n[t233] ajudas da revisao do laudo: icone discreto, texto simples com exemplo, nada gravado");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Date, Math, RegExp });
+    vm.runInContext('function ic(n){ return "<i>" + n + "</i>"; }'
+      + ' function escapeHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }'
+      + ' var __els = {}; var document = { getElementById: function(id){ return __els[id] || null; } };', X);
+    const ini233 = HTML.indexOf("const LAUDO_EXISTENTE_NAO_HA = ");
+    vm.runInContext(HTML.slice(ini233, HTML.indexOf("\n", ini233)).replace("const ", "var "), X);
+    const bl233 = HTML.slice(HTML.indexOf("/* AJUDAS DA REVISÃO DO LAUDO (10/12/2026)"), HTML.indexOf("/* ---------- Bloco HRN (Probabilidade"));
+    vm.runInContext(bl233.replace("let __laudoAjuda", "var __laudoAjuda"), X);
+    const met233 = HTML.slice(HTML.indexOf("  laudoAjuda(chave, rid){"), HTML.indexOf("  laudoReplicaVerTodos(){"));
+    vm.runInContext("var App = {" + met233 + "};", X);
+    const TIPOS = ["cartoes","copiar","naoExiste","checklistExistente","sugestaoApp","plr","plaqueta","duvida","baseada"];
+    const aj = (tp)=>{ X.__tp = tp; return vm.runInContext("laudoAjudaHtml(__tp)", X); };
+
+    t("as nove ajudas existem, cada uma com titulo e exemplo, e sao so texto", ()=>{
+      TIPOS.forEach(tp=>{
+        const a = aj(tp);
+        ok(a.indexOf('class="rep-ajuda-tit"') >= 0, tp + ": sem titulo");
+        ok(a.indexOf("Ex.:") > 0, tp + ": sem exemplo");
+        ok(!/onclick|<button|<input|<select/.test(a), tp + ": a ajuda tem que ser so texto");
+      });
+      eq(aj("inexistente"), "");
+    });
+    t("Nao existente mostra exatamente a frase que vai para o laudo", ()=>{
+      ok(aj("naoExiste").indexOf(vm.runInContext("escapeHtml(LAUDO_EXISTENTE_NAO_HA)", X)) > 0);
+    });
+    t("os nomes citados nas ajudas existem de verdade no app (medidas, ressalva, campos da plaqueta, chave da IA)", ()=>{
+      ok(HTML.indexOf('rot:"Proteção fixa"') > 0 && HTML.indexOf('rot:"Proteção móvel com intertravamento"') > 0);
+      ok(HTML.indexOf('"com abertura que ainda permite o acesso à zona de perigo",') > 0);
+      ["Modelo","Marca / Fabricante","Nº de série","Ano de fabricação","Capacidade","Tensão"].forEach(r=>{
+        ok(HTML.indexOf('rot:"' + r + '" }') > 0, r); ok(aj("plaqueta").indexOf(r) > 0, r);
+      });
+      ok(HTML.indexOf(">Usar casos anteriores como referência</div>") > 0 && aj("baseada").indexOf("Usar casos anteriores como referência") > 0);
+      ok(aj("copiar").indexOf("Aplicar em vários itens") > 0 && HTML.indexOf(" Aplicar em vários itens</button>") > 0);
+    });
+    t("o exemplo da Sugestao do app e o que o app sugere de verdade", ()=>{
+      const Y = vm.createContext({ Array, Object, String });
+      const a = HTML.indexOf("const BIBLIOTECA_MEDIDAS"), b = HTML.indexOf("\n];", a) + 3;
+      vm.runInContext(HTML.slice(a, b).replace("const BIBLIOTECA_MEDIDAS", "var BIBLIOTECA_MEDIDAS"), Y);
+      vm.runInContext(funcao("sugerirMedidaPorRisco"), Y);
+      eq(vm.runInContext('sugerirMedidaPorRisco({ componente:"Correia", local:"Transmissão de potência", evento:"" })', Y), "prot_fixa");
+      ok(aj("sugestaoApp").indexOf("“Correia”, local “Transmissão de potência” — o app sugere “Proteção fixa”") > 0);
+    });
+    t("caixa de ajuda comeca fechada e abre so na linha em que foi aberta", ()=>{
+      const cx = (ch, rid, tp)=>{ X.__a = [ch, rid, tp]; return vm.runInContext("laudoAjudaCaixa(__a[0], __a[1], __a[2])", X); };
+      ok(cx("cartoes_escopo", "r1", "cartoes").indexOf('<div id="laudoAjuda_cartoes_escopo" class="info-box rep-ajuda" style="display:none">') === 0);
+      X.__els = {}; vm.runInContext('__els["laudoAjuda_cartoes_escopo"] = { style:{ display:"none" } };', X);
+      vm.runInContext('App.laudoAjuda("cartoes_escopo", "r1")', X);
+      eq(vm.runInContext('__els["laudoAjuda_cartoes_escopo"].style.display', X), "", "abriu na tela sem redesenhar");
+      ok(cx("cartoes_escopo", "r1", "cartoes").indexOf('style=""') > 0, "continua aberta ao redesenhar a mesma linha");
+      ok(cx("cartoes_tarefa", "r1", "cartoes").indexOf('style="display:none"') > 0, "outro campo da mesma linha continua fechado");
+      ok(cx("cartoes_escopo", "r2", "cartoes").indexOf('style="display:none"') > 0, "outra linha comeca fechada");
+      vm.runInContext('App.laudoAjuda("cartoes_escopo", "r1")', X);
+      eq(vm.runInContext('__els["laudoAjuda_cartoes_escopo"].style.display', X), "none", "segundo toque fecha");
+      vm.runInContext('App.laudoAjuda("plr", "r2")', X);
+      ok(cx("cartoes_escopo", "r1", "cartoes").indexOf('style="display:none"') > 0 && cx("plr", "r2").indexOf('style=""') > 0, "abrir em outra linha zera a anterior");
+    });
+    t("icone discreto: botao de informacao que nao dispara o clique do cartao", ()=>{
+      X.__a = ["naoExiste", "r9", "O que é Não existente"];
+      const b = vm.runInContext("laudoAjudaBtn(__a[0], __a[1], __a[2])", X);
+      ok(b.indexOf('class="info-btn"') > 0 && b.indexOf("event.stopPropagation();App.laudoAjuda('naoExiste','r9')") > 0 && b.indexOf("<i>info</i>") > 0);
+      ok(b.indexOf("style=") < 0);
+      X.__a = ["plr", "r9", "x", "margin-left:auto"];
+      ok(vm.runInContext("laudoAjudaBtn(__a[0], __a[1], __a[2], __a[3])", X).indexOf('style="margin-left:auto"') > 0);
+    });
+    t("os nove pontos da tela tem icone e caixa; o metodo nao grava nada", ()=>{
+      ["cartoes_","baseada_","duvida_","naoExiste","checklistExistente","sugestaoApp","plr","plaqueta","copiar"].forEach(c=>{
+        eq(HTML.split('laudoAjudaBtn("' + c).length - 1, 1, c + " icone");
+        eq(HTML.split('laudoAjudaCaixa("' + c).length - 1, 1, c + " caixa");
+      });
+      ok(met233.indexOf("STATE") < 0 && met233.indexOf("marcarAlterado") < 0 && met233.indexOf("render(") < 0);
+      ok(bl233.indexOf("STATE") < 0 && bl233.indexOf("marcarAlterado") < 0 && bl233.indexOf("laudoSet(") < 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();
