@@ -64,6 +64,13 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 09:30
+
+**Aplicar em vários usa a largura da tela no computador e no tablet deitado.**
+
+- A folha cresce até quase a tela toda (tela de 900 px ou mais) e os grupos ficam lado a lado: 2 colunas, ou 3 em tela de 1300 px ou mais. Sem agrupamento, as linhas é que ficam lado a lado.
+- No celular nada muda.
+
 ## 11/12/2026 09:21
 
 **Aplicar em vários mais prático: começa pela área, filtro que limpa a tela e miniaturas.**

@@ -16768,6 +16768,26 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 11/12/2026: Aplicar em varios usa a largura da tela */
+  {
+    console.log("\n[t238] aplicar em varios: grupos e linhas em colunas na tela larga");
+    const src = funcao("laudoSheetReplicarHtml");
+    t("a folha tem a classe propria e os recipientes de grupos e de linhas tambem", ()=>{
+      ok(src.indexOf('<div class="sheet sheet-col" id="laudoReplicaFolha"') > 0);
+      ok(src.indexOf('<div class="rep-grupos" data-grupo="${id}">') > 0);
+      eq(src.split('<div class="rep-itens" data-grupo="${pre}${i}">').length - 1, 2, "linhas com e sem grupo");
+    });
+    t("o filtro e o marcar todos continuam achando as linhas pelo data-grupo", ()=>{
+      ok(src.indexOf('data-grupo="${id}"') > 0 && src.indexOf('data-grupo="${pre}${i}"') > 0);
+    });
+    t("CSS: colunas so em tela larga; dentro do grupo as linhas ficam uma embaixo da outra", ()=>{
+      const css = HTML.slice(0, HTML.indexOf("</style>"));
+      const m = css.indexOf("@media (min-width:900px){\n  #laudoReplicaFolha.sheet{");
+      ok(m > 0 && css.indexOf(".rep-grupo .rep-itens{display:block;}") > m);
+      ok(css.indexOf("@media (min-width:1300px){\n  .rep-grupos,.rep-itens{grid-template-columns:repeat(3,minmax(0,1fr));}") > m);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

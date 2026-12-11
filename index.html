@@ -493,6 +493,16 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .rep-secao .rep-todos{flex-shrink:0;font-size:11px;font-weight:800;color:var(--accent);background:none;border:none;padding:3px 5px;}
 .rep-secao-dica{font-size:11.5px;color:var(--ink-dim);margin:0 2px 8px;line-height:1.35;}
 .rep-vazio{font-size:12.5px;color:var(--ink-dim);padding:6px 2px;}
+/* Tela larga (11/12/2026): o Aplicar em vários usa a largura toda — grupos e
+   linhas lado a lado, em vez de uma coluna estreita no meio. */
+@media (min-width:900px){
+  #laudoReplicaFolha.sheet{max-width:min(1240px, 94vw);}
+  .rep-grupos,.rep-itens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;align-items:start;}
+  .rep-grupo .rep-itens{display:block;}
+}
+@media (min-width:1300px){
+  .rep-grupos,.rep-itens{grid-template-columns:repeat(3,minmax(0,1fr));}
+}
 .rep-item .rep-ths{display:flex;gap:4px;flex-shrink:0;}
 .rep-th{width:46px;height:46px;border-radius:6px;overflow:hidden;background:var(--bg-soft);display:flex;align-items:center;justify-content:center;color:var(--ink-faint);position:relative;flex-shrink:0;}
 .rep-th img{width:100%;height:100%;object-fit:cover;display:block;}
@@ -3675,7 +3685,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "11/12/2026 09:21";
+const APP_BUILD = "11/12/2026 09:30";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -29206,14 +29216,14 @@ function laudoSheetReplicarHtml(item, campo){
           <span class="rep-nome">${escapeHtml(g.nome)} (${g.itens.length})</span>
           <button type="button" class="rep-todos" onclick="App.laudoMarcarGrupoReplica(event, '${pre}${i}')">Marcar todos</button>
         </summary>
-        <div data-grupo="${pre}${i}">${g.itens.map(linha).join("")}</div>
+        <div class="rep-itens" data-grupo="${pre}${i}">${g.itens.map(linha).join("")}</div>
       </details>`
-    : `<div data-grupo="${pre}${i}">${g.itens.map(linha).join("")}</div>`).join("");
+    : `<div class="rep-itens" data-grupo="${pre}${i}">${g.itens.map(linha).join("")}</div>`).join("");
   /* "Marcar todos" da faixa inteira só nos de mesmo dado de campo: parecido
      se confere um por um. */
   const secao = (id, titulo, dica, lista, todos)=> !lista.length ? "" : `<div class="rep-secao-caixa"><div class="rep-secao"><span class="rep-secao-tit">${titulo} (${lista.length})</span>${todos ? `<button type="button" class="rep-todos" onclick="App.laudoMarcarGrupoReplica(event, '${id}')">Marcar todos</button>` : ""}</div>
       ${dica ? `<div class="rep-secao-dica">${dica}</div>` : ""}
-      <div data-grupo="${id}">${blocoGrupos(lista, id)}</div></div>`;
+      <div class="rep-grupos" data-grupo="${id}">${blocoGrupos(lista, id)}</div></div>`;
   const corpo = (cls.exatos.length || cls.parecidos.length
       ? secao("e", "Mesmo dado de campo", `O que foi levantado em campo é igual ao deste item: a mesma resposta vale.`, cls.exatos, true)
         + secao("p", "Parecidos — confira", `Mesmo ${nivel==="maquina" ? "equipamento" : nivel==="tarefa" ? "equipamento e tarefa" : "equipamento e risco"}, mas algum dado de campo é diferente ou o texto cita algo que é só da origem — veja em cada um.`, cls.parecidos, false)
@@ -29222,7 +29232,7 @@ function laudoSheetReplicarHtml(item, campo){
     + (cls.demais.length ? `<button type="button" class="btn btn-secondary btn-block rep-ver-todos" id="laudoReplicaVerTodosBtn" data-n="${cls.demais.length}" onclick="App.laudoReplicaVerTodos()">${__laudoReplicaVerTodos ? "Esconder os demais" : "Mostrar os demais (" + cls.demais.length + ")"}</button>
       <div id="laudoReplicaDemais" style="${__laudoReplicaVerTodos ? "" : "display:none"}">${secao("d", "Demais", "", cls.demais, false)}</div>` : "");
   return `<div class="sheet-overlay" id="overlayInner" onclick="if(event.target===this)App.fecharModal()">
-    <div class="sheet sheet-col" style="max-height:88vh">
+    <div class="sheet sheet-col" id="laudoReplicaFolha" style="max-height:88vh">
       <div class="sheet-handle"></div>
       <h3 style="display:flex;align-items:center;gap:6px">Aplicar em vários<button type="button" class="info-btn" style="margin-left:auto" onclick="App.laudoReplicaAjuda()" title="Como funciona esta tela?" aria-label="Como funciona esta tela?">${ic('info')}</button></h3>
       <div id="laudoReplicaAjuda" class="info-box rep-ajuda" style="${__laudoReplicaAjuda ? "" : "display:none"}">${laudoReplicaAjudaHtml()}</div>
