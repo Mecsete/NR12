@@ -3685,7 +3685,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "11/12/2026 11:13";
+const APP_BUILD = "11/12/2026 11:19";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -27807,24 +27807,36 @@ function laudoAbaProjeto(){
    abrir a tela. */
 const LAUDO_AREA_COR = { ok:"#2E7D32", rev:"#E09A2B", sem:"#B8BBCB" };
 function laudoStatusTextosArea(a){
-  const r = { total:0, sem:0, rev:0, ok:0, foraRiscos:0, foraTextos:0 };
+  const r = { total:0, sem:0, rev:0, ok:0, foraRiscos:0, foraTextos:0, semRiscoTextos:0 };
   /* 11/12/2026: risco fora do laudo (desativado) não entra em aplicados, a
-     revisar, sem texto nem no total — só nas duas métricas "fora". */
-  let fora = false;
+     revisar, sem texto nem no total — só nas duas métricas "fora".
+     Escopo e tarefa sem nenhum risco no laudo também ficam fora da conta: o
+     laudo e a Revisão são por risco, então esses textos não aparecem em
+     lugar nenhum para revisar (caso real: Tanque calda TNK-016, sem risco,
+     contava 2 "sem texto" que não se achavam na Revisão). */
+  let fora = false, semRisco = false;
   const conta = (l, pre, ignoraVazio)=>{
     l = l || {};
     const sug = l[pre+"Sug"], fin = l[pre+"Fin"], st = l[pre+"St"];
     if(ignoraVazio && !(sug || fin || st)) return;
+    if(semRisco){ r.semRiscoTextos++; return; }
     if(fora){ r.foraTextos++; return; }
     r.total++;
     if(st==="ok" || st==="edit") r.ok++;
     else if(st!=="no" && (sug || fin)) r.rev++;
     else r.sem++;
   };
+  const ativos = (t)=> ((t && t.riscos) || []).filter(rk=> !(rk && rk.foraDoLaudo === true)).length;
+  const qtd = (t)=> ((t && t.riscos) || []).length;
   ((a && a.maquinas) || []).forEach(m=>{
+    const tarefas = m.tarefas || [];
+    const nRiscos = tarefas.reduce((s,t)=> s + qtd(t), 0), nAtivos = tarefas.reduce((s,t)=> s + ativos(t), 0);
+    semRisco = !nRiscos; fora = !!nRiscos && !nAtivos;    // só desativados: o texto sai junto com eles
     conta(m.laudoIA, "escopo");
-    (m.tarefas || []).forEach(t=>{
+    tarefas.forEach(t=>{
+      semRisco = !qtd(t); fora = !!qtd(t) && !ativos(t);
       conta(t.laudoIA, "tarefa");
+      semRisco = false; fora = false;
       (t.riscos || []).forEach(rk=>{
         fora = !!(rk && rk.foraDoLaudo === true);   // mesma regra de riscoForaDoLaudo
         if(fora) r.foraRiscos++;
@@ -27842,7 +27854,8 @@ function laudoStatusTextosArea(a){
 }
 function laudoStatusSoma(lista){
   return lista.reduce((t,x)=>({ total:t.total+x.total, sem:t.sem+x.sem, rev:t.rev+x.rev, ok:t.ok+x.ok,
-    foraRiscos:t.foraRiscos+(x.foraRiscos||0), foraTextos:t.foraTextos+(x.foraTextos||0) }), { total:0, sem:0, rev:0, ok:0, foraRiscos:0, foraTextos:0 });
+    foraRiscos:t.foraRiscos+(x.foraRiscos||0), foraTextos:t.foraTextos+(x.foraTextos||0), semRiscoTextos:t.semRiscoTextos+(x.semRiscoTextos||0) }),
+    { total:0, sem:0, rev:0, ok:0, foraRiscos:0, foraTextos:0, semRiscoTextos:0 });
 }
 function laudoStatusBarraHtml(st, altura){
   if(!st.total) return "";
@@ -27852,8 +27865,10 @@ function laudoStatusBarraHtml(st, altura){
 function laudoStatusTextoResumo(st){
   const fora = st.foraRiscos ? " · " + st.foraRiscos + (st.foraRiscos===1 ? " risco desativado" : " riscos desativados")
     + " (" + st.foraTextos + (st.foraTextos===1 ? " texto" : " textos") + " fora da conta)" : "";
-  if(!st.total) return "Sem textos" + fora;
-  return st.ok + " de " + st.total + " textos aplicados (" + Math.round(st.ok*100/st.total) + "%) · " + st.rev + " a revisar · " + st.sem + " sem texto" + fora;
+  const semR = st.semRiscoTextos ? " · " + st.semRiscoTextos + (st.semRiscoTextos===1 ? " texto" : " textos")
+    + " de equipamento/tarefa sem risco (fora da conta)" : "";
+  if(!st.total) return "Sem textos" + fora + semR;
+  return st.ok + " de " + st.total + " textos aplicados (" + Math.round(st.ok*100/st.total) + "%) · " + st.rev + " a revisar · " + st.sem + " sem texto" + fora + semR;
 }
 /* O selo mostra o que pede ação primeiro: texto esperando decisão; depois o
    que ainda não tem texto; só então "Aplicado". */

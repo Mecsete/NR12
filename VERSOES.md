@@ -64,6 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 11:19
+
+**Escopo e tarefa sem risco no laudo saem da conta das áreas.**
+
+- Equipamento ou tarefa sem nenhum risco não aparece na Revisão (ela é por risco), mas o escopo e a tarefa dele contavam como “sem texto” ou “a revisar” no cartão da área — números que não se achavam em lugar nenhum. Caso real: Tanque calda TNK-016 (Tratamento Químico), 2 “sem texto”.
+- Agora esses textos ficam fora da conta e aparecem à parte: “· N textos de equipamento/tarefa sem risco (fora da conta)”.
+- Equipamento ou tarefa cujos riscos estão todos desativados: o escopo e a tarefa saem junto, na conta dos desativados.
+
 ## 11/12/2026 11:13
 
 **Risco fora do laudo (desativado) sai das contas de revisão e vira métrica própria.**

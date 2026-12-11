@@ -15379,7 +15379,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ["laudoStatusTextosArea","laudoStatusSoma","laudoStatusTextoResumo","laudoStatusSeloHtml","laudoClasseArea","laudoResumoAreasProjeto","laudoResumoAreasProjetoHtml"].forEach(n=> vm.runInContext(funcao(n), cxR));
     const F = n => cxR[n];
     const aplicada = () => ({ maquinas:[ { laudoIA:{ escopoFin:"e", escopoSt:"ok" }, tarefas:[ { laudoIA:{ tarefaFin:"t", tarefaSt:"edit" }, riscos:[ { laudoIA:{ nomeFin:"n", nomeSt:"ok", riscoFin:"r", riscoSt:"ok" } } ] } ] } ] });
-    const revisar  = () => ({ maquinas:[ { laudoIA:{ escopoSug:"e", escopoSt:"pend" }, tarefas:[] } ] });
+    const revisar  = () => ({ maquinas:[ { laudoIA:{ escopoSug:"e", escopoSt:"pend" }, tarefas:[ { laudoIA:{ tarefaFin:"t", tarefaSt:"ok" }, riscos:[ { laudoIA:{ nomeFin:"n", nomeSt:"ok", riscoFin:"r", riscoSt:"ok" } } ] } ] } ] });  // 11/12/2026: com risco (escopo sem risco saiu da conta)
     const semTexto = () => ({ maquinas:[ { laudoIA:{ escopoFin:"e", escopoSt:"ok" }, tarefas:[ { riscos:[] } ] } ] });
     const vazia    = () => ({ maquinas:[] });
     t("cada area cai numa so classe, na mesma regra do selo", ()=>{
@@ -16827,6 +16827,30 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(vm.runInContext('laudoFiltrar(__l, "todos").length', Y), 3, "no Todos ele continua visivel");
       eq(vm.runInContext("laudoPosProximaPendente(__l, 2)", Y), 0, "pula o desativado");
       eq(vm.runInContext("laudoPosProximaPendente(__l, 0)", Y), -1);
+    });
+  }
+
+  /* 11/12/2026: escopo e tarefa sem risco no laudo fora da conta das areas */
+  {
+    console.log("\n[t240] escopo e tarefa sem risco saem da conta da area");
+    const X = vm.createContext({ Array, Object, String, Math });
+    vm.runInContext(funcao("laudoStatusTextosArea") + "\n" + funcao("laudoStatusSoma") + "\n" + funcao("laudoStatusTextoResumo"), X);
+    const R = (fora)=> ({ foraDoLaudo: fora || undefined, laudoIA:{ nomeSt:"ok", nomeFin:"n", riscoSt:"ok", riscoFin:"r" } });
+    X.__a = { maquinas:[
+      { nome:"Centrifuga", laudoIA:{ escopoSt:"ok", escopoFin:"e" }, tarefas:[ { laudoIA:{ tarefaSt:"ok", tarefaFin:"t" }, riscos:[ R() ] },
+                                                                               { laudoIA:{}, riscos:[] } ] },
+      { nome:"Tanque TNK-016 (sem risco)", laudoIA:{}, tarefas:[ { laudoIA:{}, riscos:[] } ] },
+      { nome:"Distribuidor (so desativado)", laudoIA:{ escopoSug:"e" }, tarefas:[ { laudoIA:{ tarefaSug:"t" }, riscos:[ R(true) ] } ] } ] };
+    t("caso TNK-016: escopo e tarefa sem risco nao viram 'sem texto'", ()=>{
+      const r = vm.runInContext("laudoStatusTextosArea(__a)", X);
+      eq(r.total, 4, "Centrifuga: escopo, tarefa com risco, nome, risco");
+      eq(r.ok, 4); eq(r.sem, 0); eq(r.rev, 0);
+      eq(r.semRiscoTextos, 3, "tarefa vazia da Centrifuga + escopo e tarefa do Tanque");
+      eq(r.foraRiscos, 1); eq(r.foraTextos, 4, "escopo e tarefa do Distribuidor + nome e risco do risco desativado");
+    });
+    t("a linha mostra as duas metricas e a soma junta tudo", ()=>{
+      eq(vm.runInContext("laudoStatusTextoResumo(laudoStatusSoma([laudoStatusTextosArea(__a)]))", X),
+        "4 de 4 textos aplicados (100%) · 0 a revisar · 0 sem texto · 1 risco desativado (4 textos fora da conta) · 3 textos de equipamento/tarefa sem risco (fora da conta)");
     });
   }
 
