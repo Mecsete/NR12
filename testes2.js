@@ -16566,7 +16566,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       + ' function laudoTextoFinal(o, c){ const l = o.maquina.laudoIA || {}; return l.escopoFin || l.escopoSug || ""; }'
       + ' function laudoGet(o, c){ const l = o.maquina.laudoIA || {}; return { st: l.escopoSt || "", sug: l.escopoSug || "", fin: l.escopoFin || "" }; }'
       + ' var __linhas = []; function linhasEscopoSimples(){ return __linhas; }', X);
-    ["replicaNorm","replicaSemTag","laudoReplicaDados","laudoReplicaParecido","replicaTokensNumero","replicaContexto",
+    ["replicaNorm","replicaSemTag","replicaNomeQuaseIgual","laudoReplicaDados","laudoReplicaParecido","replicaTokensNumero","replicaContexto",
      "laudoReplicaCitacoesDaOrigem","laudoClassificarReplica","laudoAlvosReplicar"].forEach(n=> vm.runInContext(funcao(n), X));
     const TXT = "Misturador centrífugo do tratamento químico, onde a semente de milho recebe os produtos químicos.";
     const maq = (id, nome, laudo)=> ({ id, nome, descricao:"O misturador centrífugo recebe os grãos da balança", tipoEquip:"Misturador", laudoIA: laudo, tarefas:[] });
@@ -16651,6 +16651,47 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(HTML.indexOf('{label:"Tirar do laudo (desativar)", icon:"close", onclick:`App.laudoForaDoLaudo(\'${rid}\', true)`}') > 0);
       ok(HTML.indexOf('{label:"Voltar para o laudo", icon:"check", onclick:`App.laudoForaDoLaudo(\'${rid}\', false)`}') > 0);
       ok(HTML.indexOf('laudoAjudaBtn("foraDoLaudo", item.risco.id') > 0 && HTML.indexOf('laudoAjudaCaixa("foraDoLaudo", item.risco.id)') > 0);
+    });
+  }
+
+  /* 11/12/2026: Aplicar em varios - nome do equipamento quase igual */
+  {
+    console.log("\n[t236] aplicar em varios: nome do equipamento com erro de digitacao vai para 'parecidos'");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Math, RegExp });
+    vm.runInContext('var OUTRO = "Outro"; function valOuOutro(v, o){ return v === OUTRO ? (o || "") : (v || ""); }'
+      + ' function nomeMaquinaS(m){ return String((m && (m.nome || m.descricao)) || "").trim(); }'
+      + ' function laudoNivelDoCampo(c){ return c === "escopo" ? "maquina" : c === "tarefa" ? "tarefa" : "risco"; }'
+      + ' function laudoTextoFinal(o, c){ return (o.risco.laudo || {}).fin || ""; }'
+      + ' function laudoGet(o, c){ const l = o.risco.laudo || {}; return { st: l.st || "", fin: l.fin || "" }; }'
+      + ' var __linhas = []; function linhasEscopoSimples(){ return __linhas; }', X);
+    ["replicaNorm","replicaSemTag","replicaNomeQuaseIgual","laudoReplicaDados","laudoReplicaParecido","replicaTokensNumero","replicaContexto",
+     "laudoReplicaCitacoesDaOrigem","laudoClassificarReplica","laudoAlvosReplicar"].forEach(n=> vm.runInContext(funcao(n), X));
+    const q = (a, b)=>{ X.__a = [a, b]; return vm.runInContext("replicaNomeQuaseIgual(__a[0], __a[1])", X); };
+    t("tolerancia: 1 letra em nome curto, 2 em nome longo; nome muito curto precisa ser identico", ()=>{
+      eq(q("cuba lumialza", "cuba lumiaza"), true, "o caso real");
+      eq(q("esteira", "esteria"), false, "troca de posicao = 2 edicoes em nome curto");
+      eq(q("esteira", "estera"), true);
+      eq(q("silo", "rolo"), false); eq(q("silo", "silos"), false, "menos de 5 letras: so identico");
+      eq(q("cuba poncho", "cuba calda"), false); eq(q("cuba dermacor", "cuba lumialza"), false);
+      eq(q("secador fornalha", "secador fornaha"), true); eq(q("secador fornalha", "secador forna"), false, "3 letras");
+      eq(q("", ""), true); eq(q("cuba", "cuba"), true);
+    });
+    const risco = { nome:"Aprisionamento no pistão, na tampa superior, com lesão nos dedos", local:"Tampa superior", componente:"Pistão", evento:"Aprisionamento", parteCorpo:"Dedos", descricao:"" };
+    const linha = (id, nome, laudo)=> ({ proj:{ nome:"Vylor" }, area:{ nome:"Tratamento Químico" }, maquina:{ id:"m"+id, nome, descricao:"Misturador" },
+      tarefa:{ id:"t"+id, tarefa:"Limpeza e higienização" }, risco: Object.assign({ id:"r"+id, laudo }, risco) });
+    const roda = (nomeDest)=>{
+      const o = linha("1", "Cuba Lumialza 100", { fin:"Aprisionamento dos dedos no pistão da tampa", st:"ok" });
+      X.__linhas = [o, linha("2", nomeDest, { st:"pend" })]; X.__o = o;
+      return vm.runInContext("(function(){ const al = laudoAlvosReplicar(__o, 'nome'); return laudoClassificarReplica(__o, 'nome', al); })()", X);
+    };
+    t("O CASO REAL: Cuba Lumiaza 200 aparece em 'parecidos', com o aviso do nome", ()=>{
+      const c = roda("Cuba Lumiaza 200");
+      eq(c.exatos.length, 0); eq(c.parecidos.length, 1); eq(c.demais.length, 0);
+      ok(c.parecidos[0].difere.indexOf("nome do equipamento (quase igual — confira a grafia)") >= 0);
+    });
+    t("nome igual (so a TAG muda) continua em 'mesmo dado de campo'; nome bem diferente continua nos demais", ()=>{
+      let c = roda("Cuba Lumialza 200"); eq(c.exatos.length, 1); eq(c.exatos[0].difere.length, 0);
+      c = roda("Cuba Poncho 200"); eq(c.exatos.length + c.parecidos.length, 0); eq(c.demais.length, 1);
     });
   }
 

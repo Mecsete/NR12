@@ -64,6 +64,13 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 09:13
+
+**Aplicar em vários: nome do equipamento com erro de digitação não esconde mais o item.**
+
+- Antes, “Cuba Lumialza 100” e “Cuba Lumiaza 200” (falta um “l”) contavam como equipamentos diferentes, e o risco igual da 200 ficava em “Mostrar os demais”.
+- Agora o nome com 1 letra de diferença (2 em nome de 10 letras ou mais) aparece em “Parecidos — confira”, com o aviso “nome do equipamento (quase igual — confira a grafia)”. Nome com menos de 5 letras continua tendo que ser idêntico.
+
 ## 10/12/2026 20:05
 
 **Tirar um risco do laudo sem apagar (desativar).**
