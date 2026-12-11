@@ -6872,6 +6872,27 @@ chk("as duas varreduras registram a falha antes de devolver erro",
 chk("o classificador e a mesclagem nao mudaram",
     all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "onedriveArquivoMudouNaNuvem", "aplicarAtualizacaoRemota", "onedriveListarArvore"]))
 
+print("\n=== 247. SINCRONIZACAO AUTOMATICA QUE NAO PARA (11/12/2026) ===")
+_PARES247 = [('carregarStatusArmazenamentoNaTela(); } }, 120000);\n', 'carregarStatusArmazenamentoNaTela(); } }, 120000);\n/* SINCRONIZAÇÃO AUTOMÁTICA QUE NÃO PARA (11/12/2026) — trecho só acrescentado.\n   Caso real: o app passou o dia aberto no computador e só enviava/recebia ao\n   tocar em "Sincronizar agora" (71 itens parados). Duas causas, nenhuma na\n   lógica de envio/recebimento:\n   1. TRAVA PRESA. O envio e o recebimento automáticos têm uma trava de "já\n      estou rodando" (__uploadAutoRodando / __downloadAutoRodando) que só é\n      solta quando a rodada termina. Um pedido à Microsoft que fica pendurado\n      para sempre (computador que dormiu, rede que caiu no meio, renovação de\n      login que não responde) nunca termina — e a trava fica presa até fechar\n      o app. O botão manual não usa essa trava, por isso continuava\n      funcionando. O vigia abaixo solta a trava de uma rodada que ficou\n      10 minutos SEM NENHUM avanço (o mesmo marcador de progresso que a\n      sincronização manual já usa) e anota isso no histórico. Rodada longa\n      que continua avançando — muitas fotos subindo — nunca é solta.\n   2. JANELA ESCONDIDA. Todos os ciclos só rodam com a janela visível. No\n      celular isso é necessário (em segundo plano o sistema congela o app). No\n      computador, minimizar o app ou deixá-lo atrás de outra janela parava\n      tudo. Aqui, no computador, o mesmo ciclo de 2 minutos roda também com a\n      janela escondida; e ao voltar para o app o recebimento confere na hora\n      (o envio já conferia). Celular e tablet não mudam. */\nconst SYNC_AUTO_TRAVADA_MS = 10 * 60 * 1000;\nconst __syncAutoVigia = { up:0, down:0 };\nfunction syncAutoVigiar(){\n  const agora = Date.now();\n  const ultimoAvanco = __syncUltimoProgressoEm || 0;\n  const conferir = (rodando, chave, rotulo, soltar)=>{\n    if(!rodando){ __syncAutoVigia[chave] = 0; return false; }\n    if(!__syncAutoVigia[chave]) __syncAutoVigia[chave] = agora;   // primeira vez que o vigia vê esta rodada\n    if(agora - Math.max(__syncAutoVigia[chave], ultimoAvanco) <= SYNC_AUTO_TRAVADA_MS) return false;\n    soltar();\n    __syncAutoVigia[chave] = 0;\n    try{ registrarFalhaLocalSync("(rodada automática de " + rotulo + ")", "erro", "ficou mais de 10 min parada, sem avançar, e foi liberada — a próxima rodada recomeça sozinha", "", true); }catch(e){}\n    return true;\n  };\n  const a = conferir(__uploadAutoRodando, "up", "envio", ()=>{ __uploadAutoRodando = false; });\n  const b = conferir(__downloadAutoRodando, "down", "recebimento", ()=>{ __downloadAutoRodando = false; });\n  return a || b;\n}\nsetInterval(syncAutoVigiar, 60000);\nsetInterval(()=>{\n  if(document.visibilityState !== "visible" && ehComputadorDeMesa()){ sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); }\n}, 120000);\ndocument.addEventListener("visibilitychange", ()=>{\n  if(document.visibilityState === "visible") sincronizarDownloadOneDrive();\n});\n', 1)]
+_rev247 = novo
+_ok247 = True
+for _old, _new, _cnt in reversed(_PARES247):
+    if _rev247.count(_new) != _cnt:
+        _ok247 = False
+        break
+    _rev247 = _rev247.replace(_new, _old)
+_rev247 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev247, count=1)
+chk("so foi acrescentado o vigia e os gatilhos (resto byte a byte)",
+    (_ok247 and _rev247 == orig) or ("function syncAutoVigiar(" in orig and "function syncAutoVigiar(" in novo))
+chk("envio, recebimento, classificador e mesclagem nao mudaram",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "aplicarAtualizacaoRemota", "onedriveSincronizarModulo"]))
+_vg247 = _so_funcao(novo, "syncAutoVigiar")
+chk("o vigia so solta a trava sem avanco (usa o marcador de progresso) e anota no historico",
+    "__syncUltimoProgressoEm" in _vg247 and "SYNC_AUTO_TRAVADA_MS" in _vg247 and "registrarFalhaLocalSync(" in _vg247
+    and all(x not in _vg247 for x in ["dbSet", "marcarAlterado", "projetosSimples"]))
+chk("a janela escondida so libera o ciclo no computador",
+    'if(document.visibilityState !== "visible" && ehComputadorDeMesa()){ sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); }' in novo)
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 

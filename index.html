@@ -3685,7 +3685,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "11/12/2026 16:12";
+const APP_BUILD = "11/12/2026 17:56";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -39522,6 +39522,51 @@ function prepararTextareas(){
   avaliar();
 })();
 setInterval(()=>{ if(document.visibilityState==="visible"){ tentarSalvarSePendente(); sincronizarIncrementalNaPasta(); sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); onedriveAtualizarStatusPendenteSeWifi(); criarPontoDeRestauracaoSeNecessario("periódico"); podarPontosDeRestauracaoAgora(); carregarStatusArmazenamentoNaTela(); } }, 120000);
+/* SINCRONIZAÇÃO AUTOMÁTICA QUE NÃO PARA (11/12/2026) — trecho só acrescentado.
+   Caso real: o app passou o dia aberto no computador e só enviava/recebia ao
+   tocar em "Sincronizar agora" (71 itens parados). Duas causas, nenhuma na
+   lógica de envio/recebimento:
+   1. TRAVA PRESA. O envio e o recebimento automáticos têm uma trava de "já
+      estou rodando" (__uploadAutoRodando / __downloadAutoRodando) que só é
+      solta quando a rodada termina. Um pedido à Microsoft que fica pendurado
+      para sempre (computador que dormiu, rede que caiu no meio, renovação de
+      login que não responde) nunca termina — e a trava fica presa até fechar
+      o app. O botão manual não usa essa trava, por isso continuava
+      funcionando. O vigia abaixo solta a trava de uma rodada que ficou
+      10 minutos SEM NENHUM avanço (o mesmo marcador de progresso que a
+      sincronização manual já usa) e anota isso no histórico. Rodada longa
+      que continua avançando — muitas fotos subindo — nunca é solta.
+   2. JANELA ESCONDIDA. Todos os ciclos só rodam com a janela visível. No
+      celular isso é necessário (em segundo plano o sistema congela o app). No
+      computador, minimizar o app ou deixá-lo atrás de outra janela parava
+      tudo. Aqui, no computador, o mesmo ciclo de 2 minutos roda também com a
+      janela escondida; e ao voltar para o app o recebimento confere na hora
+      (o envio já conferia). Celular e tablet não mudam. */
+const SYNC_AUTO_TRAVADA_MS = 10 * 60 * 1000;
+const __syncAutoVigia = { up:0, down:0 };
+function syncAutoVigiar(){
+  const agora = Date.now();
+  const ultimoAvanco = __syncUltimoProgressoEm || 0;
+  const conferir = (rodando, chave, rotulo, soltar)=>{
+    if(!rodando){ __syncAutoVigia[chave] = 0; return false; }
+    if(!__syncAutoVigia[chave]) __syncAutoVigia[chave] = agora;   // primeira vez que o vigia vê esta rodada
+    if(agora - Math.max(__syncAutoVigia[chave], ultimoAvanco) <= SYNC_AUTO_TRAVADA_MS) return false;
+    soltar();
+    __syncAutoVigia[chave] = 0;
+    try{ registrarFalhaLocalSync("(rodada automática de " + rotulo + ")", "erro", "ficou mais de 10 min parada, sem avançar, e foi liberada — a próxima rodada recomeça sozinha", "", true); }catch(e){}
+    return true;
+  };
+  const a = conferir(__uploadAutoRodando, "up", "envio", ()=>{ __uploadAutoRodando = false; });
+  const b = conferir(__downloadAutoRodando, "down", "recebimento", ()=>{ __downloadAutoRodando = false; });
+  return a || b;
+}
+setInterval(syncAutoVigiar, 60000);
+setInterval(()=>{
+  if(document.visibilityState !== "visible" && ehComputadorDeMesa()){ sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); }
+}, 120000);
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState === "visible") sincronizarDownloadOneDrive();
+});
 /* =========================================================================
    CORREÇÃO ÚNICA, SEM BOTÃO (09/12/2026)
 

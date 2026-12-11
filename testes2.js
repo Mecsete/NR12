@@ -16911,6 +16911,40 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 11/12/2026: sincronizacao automatica que nao para */
+  {
+    console.log("\n[t243] vigia da sincronizacao automatica: solta so a rodada parada");
+    const X = vm.createContext({ Date, Math, String });
+    vm.runInContext('var __uploadAutoRodando = false, __downloadAutoRodando = false, __syncUltimoProgressoEm = null; var LOG = [];'
+      + ' function registrarFalhaLocalSync(n, t, m){ LOG.push(n + " | " + m); }'
+      + ' var AGORA = 1000000000; Date.now = function(){ return AGORA; };', X);
+    vm.runInContext(constante("__syncAutoVigia").replace(/^const /, "var ") , X);
+    vm.runInContext("var SYNC_AUTO_TRAVADA_MS = 10 * 60 * 1000;\n" + funcao("syncAutoVigiar"), X);
+    const passa = (min)=> vm.runInContext("AGORA += " + (min * 60000) + "; syncAutoVigiar()", X);
+    t("sem rodada em andamento, nao faz nada", ()=>{ eq(passa(30), false); eq(X.LOG.length, 0); });
+    t("rodada que continua avancando nunca e solta", ()=>{
+      vm.runInContext("__uploadAutoRodando = true", X);
+      for(let i = 0; i < 20; i++){ vm.runInContext("__syncUltimoProgressoEm = AGORA", X); eq(passa(3), false); }
+      eq(X.__uploadAutoRodando, true); eq(X.LOG.length, 0);
+    });
+    t("rodada parada mais de 10 min sem avanco e solta e anotada", ()=>{
+      eq(passa(5), false); eq(passa(1), false); // 3 min do ultimo avanco + 5 + 1 = 9 min
+      eq(passa(2), true);
+      eq(X.__uploadAutoRodando, false);
+      ok(/rodada automática de envio/.test(X.LOG[0]) && /foi liberada/.test(X.LOG[0]));
+    });
+    t("recebimento preso tambem e solto, sem mexer no envio", ()=>{
+      vm.runInContext("__downloadAutoRodando = true; __uploadAutoRodando = false", X);
+      eq(passa(1), false); eq(passa(11), true);
+      eq(X.__downloadAutoRodando, false); eq(X.LOG.length, 2);
+    });
+    t("o ciclo com janela escondida vale so no computador, e a volta ao app confere o recebimento", ()=>{
+      ok(HTML.indexOf('if(document.visibilityState !== "visible" && ehComputadorDeMesa()){ sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); }') > 0);
+      ok(HTML.indexOf('if(document.visibilityState === "visible") sincronizarDownloadOneDrive();') > 0);
+      ok(HTML.indexOf("setInterval(syncAutoVigiar, 60000);") > 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

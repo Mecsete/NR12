@@ -64,6 +64,15 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 17:56
+
+**Sincronização automática que não para.**
+
+- O app aberto o dia todo no computador só enviava e recebia ao tocar em "Sincronizar agora".
+- Causa 1: um pedido à Microsoft pendurado (computador que dormiu, rede que caiu) deixava presa a trava da rodada automática até fechar o app. Agora uma rodada parada há 10 minutos, sem avançar, é liberada e anotada no histórico.
+- Causa 2: com a janela minimizada ou atrás de outra, nada sincronizava. No computador, o ciclo de 2 minutos agora roda também com a janela escondida; ao voltar para o app, o recebimento confere na hora. Celular e tablet não mudam.
+- Nenhuma regra de envio ou de recebimento mudou: só foi acrescentado o vigia e os gatilhos.
+
 ## 11/12/2026 16:12
 
 **Diagnóstico da sincronização: registra por que a verificação da nuvem falha.**
