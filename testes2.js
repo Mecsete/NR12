@@ -16788,6 +16788,48 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 11/12/2026: risco desativado (fora do laudo) fora das contas de revisao */
+  {
+    console.log("\n[t239] risco desativado sai das contas e vira metrica propria");
+    const X = vm.createContext({ Array, Object, String, Math });
+    vm.runInContext(funcao("riscoForaDoLaudo") + "\n" + funcao("laudoStatusTextosArea") + "\n" + funcao("laudoStatusSoma") + "\n" + funcao("laudoStatusTextoResumo"), X);
+    const L = (st)=> ({ nomeSt:st, nomeFin:"x", riscoSt:st, riscoFin:"x", solucaoSt:st, solucaoFin:"x", existenteSt:st, existenteFin:"x" });
+    const area = { maquinas:[{ laudoIA:{ escopoSt:"ok", escopoFin:"e" }, tarefas:[{ laudoIA:{ tarefaSt:"ok", tarefaFin:"t" }, riscos:[
+      { id:"r1", laudoIA:L("ok") }, { id:"r2", laudoIA:L("pend"), foraDoLaudo:true }, { id:"r3", laudoIA:{} } ] }] }] };
+    X.__a = area;
+    t("os 4 textos do risco desativado saem de total/aplicados/revisar/sem e entram na metrica", ()=>{
+      const r = vm.runInContext("laudoStatusTextosArea(__a)", X);
+      eq(r.total, 2 + 4 + 2, "escopo + tarefa + r1 (4) + r3 (nome, risco)");
+      eq(r.ok, 6); eq(r.rev, 0); eq(r.sem, 2);
+      eq(r.foraRiscos, 1); eq(r.foraTextos, 4);
+    });
+    t("sem desativado, a conta e a mesma de antes", ()=>{
+      area.maquinas[0].tarefas[0].riscos[1].foraDoLaudo = false;
+      const r = vm.runInContext("laudoStatusTextosArea(__a)", X);
+      eq(r.total, 12); eq(r.rev, 4); eq(r.foraRiscos, 0);
+      eq(vm.runInContext("laudoStatusTextoResumo(laudoStatusTextosArea(__a))", X), "6 de 12 textos aplicados (50%) · 4 a revisar · 2 sem texto");
+      area.maquinas[0].tarefas[0].riscos[1].foraDoLaudo = true;
+    });
+    t("a linha de resumo mostra os desativados; a soma junta as metricas", ()=>{
+      const s = vm.runInContext("laudoStatusTextoResumo(laudoStatusSoma([laudoStatusTextosArea(__a), laudoStatusTextosArea(__a)]))", X);
+      eq(s, "12 de 16 textos aplicados (75%) · 0 a revisar · 4 sem texto · 2 riscos desativados (8 textos fora da conta)");
+      eq(vm.runInContext("laudoStatusTextoResumo({total:0,ok:0,rev:0,sem:0,foraRiscos:1,foraTextos:1})", X), "Sem textos · 1 risco desativado (1 texto fora da conta)");
+    });
+    t("Revisao: lista, filtros e proximo pendente ignoram o desativado", ()=>{
+      const Y = vm.createContext({ Array, Object, String, Math });
+      vm.runInContext(funcao("riscoForaDoLaudo") + "\n" + funcao("laudoResumoLista") + "\n" + funcao("laudoFiltrar") + "\n" + funcao("laudoLinhaPendente") + "\n" + funcao("laudoPosProximaPendente")
+        + "\nfunction laudoResumoItem(it){ return it.r; } function laudoCamposAguardandoDaLinha(it){ return it.aguardando || []; }", Y);
+      const pend = { total:6, gerados:6, pend:2, ok:4, no:0, duv:1 };
+      Y.__l = [ { risco:{ id:"a" }, r:pend }, { risco:{ id:"b", foraDoLaudo:true }, r:pend }, { risco:{ id:"c" }, r:{ total:6, gerados:6, pend:0, ok:6, no:0, duv:0 } } ];
+      const t2 = vm.runInContext("laudoResumoLista(__l)", Y);
+      eq(t2.linhas, 2); eq(t2.pend, 2); eq(t2.duv, 1); eq(t2.fora, 1); eq(t2.foraCampos, 6);
+      eq(vm.runInContext('laudoFiltrar(__l, "pend").map(x=>x.risco.id).join()', Y), "a");
+      eq(vm.runInContext('laudoFiltrar(__l, "todos").length', Y), 3, "no Todos ele continua visivel");
+      eq(vm.runInContext("laudoPosProximaPendente(__l, 2)", Y), 0, "pula o desativado");
+      eq(vm.runInContext("laudoPosProximaPendente(__l, 0)", Y), -1);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

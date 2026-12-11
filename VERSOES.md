@@ -64,6 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 11:13
+
+**Risco fora do laudo (desativado) sai das contas de revisão e vira métrica própria.**
+
+- Nos cartões de projeto e área (aba Áreas), os textos do risco desativado não entram em aplicados, a revisar, sem texto nem no total. A linha ganha “· N riscos desativados (M textos fora da conta)”.
+- Na Revisão, o risco desativado sai de Linhas, A decidir, Resolvidos e Dúvidas, dos filtros de pendência e do “Próximo pendente”. Aparece o quadro “Desativados” com a quantidade. No filtro “Todos” ele continua visível, com a faixa vermelha.
+- Escopo e tarefa continuam contando: valem para os outros riscos da máquina.
+
 ## 11/12/2026 09:30
 
 **Aplicar em vários usa a largura da tela no computador e no tablet deitado.**

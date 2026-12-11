@@ -3685,7 +3685,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "11/12/2026 09:30";
+const APP_BUILD = "11/12/2026 11:13";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -25871,6 +25871,7 @@ function laudoMenuAplicarHtml(item){
   </div></div>`;
 }
 function laudoLinhaPendente(item){
+  if(riscoForaDoLaudo(item.risco)) return false;   // desativado não é pendência (11/12/2026)
   if(laudoCamposAguardandoDaLinha(item).length) return true;
   const r = laudoResumoItem(item);
   return r.ok + r.no < r.total;
@@ -25884,9 +25885,11 @@ function laudoPosProximaPendente(lista, pos){
   return -1;
 }
 function laudoResumoLista(itens){
-  const t = { linhas:itens.length, campos:0, gerados:0, pend:0, ok:0, no:0, duv:0, linhasPend:0, linhasProntas:0, linhasComDuvida:0 };
+  const t = { linhas:itens.length, campos:0, gerados:0, pend:0, ok:0, no:0, duv:0, linhasPend:0, linhasProntas:0, linhasComDuvida:0, fora:0, foraCampos:0 };
   itens.forEach(it=>{
     const r = laudoResumoItem(it);
+    /* Desativado (fora do laudo) fica só na métrica própria (11/12/2026). */
+    if(riscoForaDoLaudo(it.risco)){ t.linhas--; t.fora++; t.foraCampos += r.total; return; }
     t.campos += r.total; t.gerados += r.gerados; t.pend += r.pend; t.ok += r.ok; t.no += r.no; t.duv += r.duv;
     if(r.pend>0) t.linhasPend++;
     if(r.ok + r.no === r.total) t.linhasProntas++;
@@ -27259,6 +27262,7 @@ function laudoFiltrar(itens, filtro){
   if(filtro==="todos") return itens;
   return itens.filter(it=>{
     const r = laudoResumoItem(it);
+    if(filtro!=="ok" && riscoForaDoLaudo(it.risco)) return false;   // desativado não é pendência (11/12/2026)
     if(filtro==="pend")  return r.pend > 0;
     if(filtro==="duv")   return r.duv > 0;
     if(filtro==="falta") return r.gerados < r.total;
@@ -27651,6 +27655,7 @@ function laudoAbaRevisao(){
     <div class="dash-pill${t.pend>0?' warn':''}"><b>${t.pend}</b><span>A decidir</span></div>
     <div class="dash-pill"><b>${t.ok+t.no}</b><span>Resolvidos</span></div>
     <div class="dash-pill${t.duv>0?' warn':''}"><b>${t.duv}</b><span>Dúvidas</span></div>
+    ${t.fora ? `<div class="dash-pill" title="${t.fora} ${t.fora===1?"risco desativado":"riscos desativados"} (fora do laudo), com ${t.foraCampos} ${t.foraCampos===1?"texto":"textos"}. Não entram em Linhas, A decidir nem Resolvidos."><b>${t.fora}</b><span>Desativados</span></div>` : ""}
   </div>
   ${!temIA? `<div class="card card-pad" style="background:#FFF3D6;border-color:#E9C46A">
       <div style="font-weight:800;font-size:13.5px;margin-bottom:3px">Chave da IA não configurada</div>
@@ -27802,11 +27807,15 @@ function laudoAbaProjeto(){
    abrir a tela. */
 const LAUDO_AREA_COR = { ok:"#2E7D32", rev:"#E09A2B", sem:"#B8BBCB" };
 function laudoStatusTextosArea(a){
-  const r = { total:0, sem:0, rev:0, ok:0 };
+  const r = { total:0, sem:0, rev:0, ok:0, foraRiscos:0, foraTextos:0 };
+  /* 11/12/2026: risco fora do laudo (desativado) não entra em aplicados, a
+     revisar, sem texto nem no total — só nas duas métricas "fora". */
+  let fora = false;
   const conta = (l, pre, ignoraVazio)=>{
     l = l || {};
     const sug = l[pre+"Sug"], fin = l[pre+"Fin"], st = l[pre+"St"];
     if(ignoraVazio && !(sug || fin || st)) return;
+    if(fora){ r.foraTextos++; return; }
     r.total++;
     if(st==="ok" || st==="edit") r.ok++;
     else if(st!=="no" && (sug || fin)) r.rev++;
@@ -27817,19 +27826,23 @@ function laudoStatusTextosArea(a){
     (m.tarefas || []).forEach(t=>{
       conta(t.laudoIA, "tarefa");
       (t.riscos || []).forEach(rk=>{
+        fora = !!(rk && rk.foraDoLaudo === true);   // mesma regra de riscoForaDoLaudo
+        if(fora) r.foraRiscos++;
         ["nome","risco"].forEach(c=> conta(rk.laudoIA, c));
         /* Solução sem proposta em campo (nem texto, nem medida marcada) fica em
            branco de propósito na planilha; contar como "sem texto" travava a
            área abaixo de 100% para sempre. Se já tem sugestão ou decisão, conta. */
         conta(rk.laudoIA, "solucao", !rk.sugestaoMitigacao && !rk.medidaPropostaTipo);
         conta(rk.laudoIA, "existente", true);
+        fora = false;
       });
     });
   });
   return r;
 }
 function laudoStatusSoma(lista){
-  return lista.reduce((t,x)=>({ total:t.total+x.total, sem:t.sem+x.sem, rev:t.rev+x.rev, ok:t.ok+x.ok }), { total:0, sem:0, rev:0, ok:0 });
+  return lista.reduce((t,x)=>({ total:t.total+x.total, sem:t.sem+x.sem, rev:t.rev+x.rev, ok:t.ok+x.ok,
+    foraRiscos:t.foraRiscos+(x.foraRiscos||0), foraTextos:t.foraTextos+(x.foraTextos||0) }), { total:0, sem:0, rev:0, ok:0, foraRiscos:0, foraTextos:0 });
 }
 function laudoStatusBarraHtml(st, altura){
   if(!st.total) return "";
@@ -27837,8 +27850,10 @@ function laudoStatusBarraHtml(st, altura){
   return `<div style="display:flex;height:${altura||6}px;border-radius:99px;overflow:hidden;background:#E8EAF0">${seg(st.ok,LAUDO_AREA_COR.ok)}${seg(st.rev,LAUDO_AREA_COR.rev)}${seg(st.sem,LAUDO_AREA_COR.sem)}</div>`;
 }
 function laudoStatusTextoResumo(st){
-  if(!st.total) return "Sem textos";
-  return st.ok + " de " + st.total + " textos aplicados (" + Math.round(st.ok*100/st.total) + "%) · " + st.rev + " a revisar · " + st.sem + " sem texto";
+  const fora = st.foraRiscos ? " · " + st.foraRiscos + (st.foraRiscos===1 ? " risco desativado" : " riscos desativados")
+    + " (" + st.foraTextos + (st.foraTextos===1 ? " texto" : " textos") + " fora da conta)" : "";
+  if(!st.total) return "Sem textos" + fora;
+  return st.ok + " de " + st.total + " textos aplicados (" + Math.round(st.ok*100/st.total) + "%) · " + st.rev + " a revisar · " + st.sem + " sem texto" + fora;
 }
 /* O selo mostra o que pede ação primeiro: texto esperando decisão; depois o
    que ainda não tem texto; só então "Aplicado". */
@@ -28445,6 +28460,7 @@ function laudoAjudaHtml(tipo){
     foraDoLaudo: `<div class="rep-ajuda-tit">Fora do laudo</div>
       <p>O risco continua no app com tudo o que tem: textos, fotos, HRN e número. Só não sai no Excel, no Word nem na impressão do laudo.</p>
       <p>Use quando falta algo para emitir, como uma foto perdida. O número dele não passa para outro risco: no laudo fica um salto na numeração até ele voltar.</p>
+      <p>Enquanto estiver fora, ele também sai das contas de textos aplicados, a revisar e sem texto, do “A decidir” e do “Próximo pendente”. Aparece à parte como <b>Desativados</b>, com quantos riscos e quantos textos.</p>
       <p>Para voltar, toque em Voltar para o laudo aqui ou nos 3 pontos do cartão. Depois da sincronização, vale nos outros aparelhos também.</p>
       ${ex("Ex.: a foto do risco 333.1.1 se perdeu — tire do laudo, emita o resto e, quando conseguir a foto, volte com ele.")}`,
   };
