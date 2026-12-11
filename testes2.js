@@ -16883,6 +16883,34 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 11/12/2026: falha da verificacao da nuvem registrada */
+  {
+    console.log("\n[t242] falha da verificacao da nuvem: registrada no diagnostico e no retrato");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Date, navigator:{ userAgent:"Teste" } });
+    vm.runInContext('var APP_BUILD = "x"; var __assinaturasOneDriveSimples = { mapa:null, chaveEstado:"oneDriveAssinaturasSimples" }; var __arvoreNuvemIncompleta = true; var __pastasNuvemFalhadas = new Set(["A/B"]);'
+      + ' function nomeMaquinaS(m){ return m.nome || ""; } function onedriveDeltaLerLink(){ return null; }', X);
+    vm.runInContext(funcao("onedriveCarregarAssinaturas") + "\n" + funcao("fmtQuandoSync") + "\n" + funcao("registrarFalhaVarredura") + "\n" + funcao("textoFalhaVarredura") + "\n" + funcao("retratoSyncSimples"), X);
+    X.STATE = { projetosSimples:[], oneDriveAssinaturasSimples:{} };
+    t("sem falha: diz nenhuma registrada", ()=>{ eq(vm.runInContext("textoFalhaVarredura()", X), "nenhuma registrada"); });
+    t("com falha: guarda onde e a mensagem, e o retrato leva junto", ()=>{
+      vm.runInContext('registrarFalhaVarredura("receber (varredura completa)", new TypeError("x is undefined"))', X);
+      ok(/ — receber \(varredura completa\) — x is undefined$/.test(vm.runInContext("textoFalhaVarredura()", X)));
+      const r = vm.runInContext("retratoSyncSimples()", X);
+      eq(r.ultimaFalhaVarredura.msg, "x is undefined"); eq(r.arvoreIncompleta, true); eq(r.pastasFalhadas[0], "A/B");
+      ok(r.ultimaFalhaVarredura.pilha.length > 0);
+    });
+    t("registrar nunca quebra, mesmo com erro estranho", ()=>{
+      vm.runInContext('registrarFalhaVarredura("x", null); registrarFalhaVarredura("y", "texto")', X);
+      eq(X.STATE.ultimaFalhaVarredura.msg, "texto");
+    });
+    t("as duas varreduras e o diagnostico usam o registro", ()=>{
+      ok(funcao("sincronizarDownloadOneDriveUmaPassada").indexOf('registrarFalhaVarredura("receber (varredura completa)", e);') > 0);
+      ok(funcao("onedriveEstimarPendentesDownload").indexOf('registrarFalhaVarredura("verificar o que há de novo", e);') > 0);
+      ok(HTML.indexOf('l.push("ULTIMA FALHA DA VERIFICACAO: " + textoFalhaVarredura());') > 0);
+      ok(HTML.indexOf("\nfunction fmtQuandoSync(") > 0, "o formatador de data precisa ser global (fmtQuando e local do diagnostico)");
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

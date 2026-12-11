@@ -64,6 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 16:12
+
+**Diagnóstico da sincronização: registra por que a verificação da nuvem falha.**
+
+- O celular parou de conferir a nuvem em 10/12 e o erro era engolido em silêncio. Agora o app anota onde e qual foi o erro.
+- O diagnóstico mostra a última verificação completa e a última falha; o retrato leva os mesmos dados.
+- Só registro: nenhuma decisão da sincronização mudou.
+
 ## 11/12/2026 12:09
 
 **Diagnóstico da sincronização: botão “Enviar retrato para análise (só texto)”.**

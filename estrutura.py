@@ -6851,6 +6851,27 @@ chk("o envio vai para a pasta Diagnostico, fora de Backup (a sincronizacao nao e
 chk("o motor de sincronizacao nao mudou",
     all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "onedriveArquivoMudouNaNuvem", "onedriveAssinaturaDe", "onedriveCarregarAssinaturas"]))
 
+print("\n=== 246. FALHA DA VERIFICACAO DA NUVEM REGISTRADA (11/12/2026) ===")
+_PARES246 = [('function retratoSyncSimples(){', '/* FALHA DA VERIFICAÇÃO DA NUVEM (11/12/2026) — só registro, para análise.\n   A verificação completa da nuvem engolia qualquer erro em silêncio\n   (catch → "erro"): o celular parou de receber sem dizer por quê. Aqui só se\n   anota onde e qual foi o erro, para aparecer no diagnóstico e no retrato.\n   Não muda nenhuma decisão da sincronização. */\nfunction registrarFalhaVarredura(onde, e){\n  try{\n    STATE.ultimaFalhaVarredura = { em: Date.now(), onde: String(onde||""),\n      msg: String((e && (e.message || e.name)) || e || "").slice(0, 300),\n      pilha: String((e && e.stack) || "").slice(0, 1200) };\n  }catch(x){}\n}\nfunction fmtQuandoSync(ts){ try{ return new Date(ts).toLocaleString("pt-BR"); }catch(e){ return String(ts); } }\nfunction textoFalhaVarredura(){\n  const f = STATE.ultimaFalhaVarredura;\n  return f ? (fmtQuandoSync(f.em) + " — " + f.onde + " — " + f.msg) : "nenhuma registrada";\n}\nfunction retratoSyncSimples(){', 1), ('    pendentes: (STATE.oneDrivePendentes||[]).length, assinaturas: ass.size, itens };', '    pendentes: (STATE.oneDrivePendentes||[]).length, assinaturas: ass.size,\n    ultimaFalhaVarredura: STATE.ultimaFalhaVarredura || null,\n    arvoreIncompleta: (typeof __arvoreNuvemIncompleta !== "undefined") ? !!__arvoreNuvemIncompleta : null,\n    pastasFalhadas: (typeof __pastasNuvemFalhadas !== "undefined" && __pastasNuvemFalhadas) ? Array.from(__pastasNuvemFalhadas).slice(0, 20) : null,\n    itens };', 1), ('    return { mesclados:0, erro:true };', '    registrarFalhaVarredura("receber (varredura completa)", e);\n    return { mesclados:0, erro:true };', 1), ('  }catch(e){ return { pequenos:[], grandes:[], erro:true, camadaIncompleta:false, arvore:null }; }', '  }catch(e){ registrarFalhaVarredura("verificar o que há de novo", e); return { pequenos:[], grandes:[], erro:true, camadaIncompleta:false, arvore:null }; }', 1), ('  l.push("ULTIMA SINCRONIZACAO: " + d.ultimaSync);', '  l.push("ULTIMA SINCRONIZACAO: " + d.ultimaSync);\n  l.push("ULTIMA VERIFICACAO COMPLETA DA NUVEM: " + (STATE.ultimoFullScanSegurancaEm ? fmtQuandoSync(STATE.ultimoFullScanSegurancaEm) : "nunca"));\n  l.push("ULTIMA FALHA DA VERIFICACAO: " + textoFalhaVarredura());', 1), ('      <div style="font-size:12px;margin:12px 2px 2px">Última sincronização: <b>${escapeHtml(d.ultimaSync)}</b></div>', '      <div style="font-size:12px;margin:12px 2px 2px">Última sincronização: <b>${escapeHtml(d.ultimaSync)}</b></div>\n      <div style="font-size:12px;margin:2px 2px 2px">Última verificação completa da nuvem: <b>${escapeHtml(STATE.ultimoFullScanSegurancaEm ? fmtQuandoSync(STATE.ultimoFullScanSegurancaEm) : "nunca")}</b> · última falha: <b>${escapeHtml(textoFalhaVarredura())}</b></div>\n      <div class="field-hint" style="margin:2px 2px 2px">A verificação completa confere a nuvem inteira e traz o que outro aparelho mudou. Se ela falha sempre, o aparelho deixa de receber. Ex.: “nenhuma registrada” = tudo certo; um texto de erro = mande o retrato.</div>', 1)]
+_rev246 = novo
+_ok246 = True
+for _old, _new, _cnt in reversed(_PARES246):
+    if _rev246.count(_new) != _cnt:
+        _ok246 = False
+        break
+    _rev246 = _rev246.replace(_new, _old)
+_rev246 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev246, count=1)
+chk("so o registro da falha, o retrato e as linhas do diagnostico mudaram (resto byte a byte)",
+    (_ok246 and _rev246 == orig) or ("function registrarFalhaVarredura(" in orig and "function registrarFalhaVarredura(" in novo))
+_rf246 = _so_funcao(novo, "registrarFalhaVarredura")
+chk("o registro so anota a falha (nao grava, nao decide nada)",
+    "STATE.ultimaFalhaVarredura =" in _rf246 and all(x not in _rf246 for x in ["dbSet", "marcarAlterado", "return {"]))
+chk("as duas varreduras registram a falha antes de devolver erro",
+    'registrarFalhaVarredura("receber (varredura completa)", e);' in _so_funcao(novo, "sincronizarDownloadOneDriveUmaPassada")
+    and 'registrarFalhaVarredura("verificar o que há de novo", e);' in _so_funcao(novo, "onedriveEstimarPendentesDownload"))
+chk("o classificador e a mesclagem nao mudaram",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "onedriveArquivoMudouNaNuvem", "aplicarAtualizacaoRemota", "onedriveListarArvore"]))
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 
