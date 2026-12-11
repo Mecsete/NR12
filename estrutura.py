@@ -6828,6 +6828,29 @@ chk("so a conta da area, a soma e a linha de resumo mudaram (resto byte a byte)"
 chk("a conta continua so leitura",
     all(x not in _so_funcao(novo, "laudoStatusTextosArea") for x in ["laudoSet(", "marcarAlterado", "atualizadoEm", "getLaudo", "STATE"]))
 
+print("\n=== 245. RETRATO DA SINCRONIZACAO, SO TEXTO (11/12/2026) ===")
+_PARES245 = [('function onedriveAssinaturaDe(chave){', '/* RETRATO DA SINCRONIZAÇÃO (11/12/2026) — só texto, para análise.\n   O celular parou de receber as edições feitas no computador e o backup\n   completo (com fotos) é grande demais para sair dele. Este retrato leva, de\n   cada item do Simplificado, só o que a sincronização usa para decidir:\n   id, data de alteração, situação dos textos do laudo e o registro de\n   assinatura (o que este aparelho viu por último na nuvem). Sem foto, sem\n   texto de laudo. SÓ LEITURA: não grava nada no aparelho. */\nfunction retratoSyncSimples(){\n  const ass = onedriveCarregarAssinaturas(__assinaturasOneDriveSimples);\n  const sit = (l)=>{ l = l || {}; return Object.keys(l).filter(k=>/St$/.test(k)).map(k=> k.slice(0,-2) + ":" + (l[k]||"")).join(","); };\n  const itens = [];\n  const add = (tipo, o, extra)=>{\n    if(!o || !o.id) return;\n    itens.push(Object.assign({ t:tipo, id:o.id, em:o.atualizadoEm||0, cr:o.criadoEm||0, laudo:sit(o.laudoIA), lEm:(o.laudoIA||{}).em||"",\n      assT: ass.get(tipo + ":" + o.id) || null, assId: ass.get(o.id) || null, fora: o.foraDoLaudo === true || undefined }, extra || {}));\n  };\n  (STATE.projetosSimples||[]).forEach(p=>{\n    add("projeto", p, { nome: p.empresa || p.nome || "" });\n    (p.areas||[]).forEach(a=>{\n      add("area", a, { nome: a.nome || "" });\n      (a.maquinas||[]).forEach(m=>{\n        add("maquina", m, { nome: nomeMaquinaS(m) });\n        (m.tarefas||[]).forEach(t=>{\n          add("tarefa", t);\n          (t.riscos||[]).forEach(r=> add("risco", r));\n        });\n      });\n    });\n  });\n  let marcador = false; try{ marcador = !!onedriveDeltaLerLink(); }catch(e){}\n  return { formato:"apr-retrato-sync-v1", versao:APP_BUILD, geradoEm:new Date().toISOString(), aparelho:String(navigator.userAgent||"").slice(0,160),\n    ultimoFullScanSegurancaEm: STATE.ultimoFullScanSegurancaEm || 0, temMarcadorDelta: marcador,\n    jaExistentes: Object.keys(STATE.oneDriveJaExistentes||{}).length,\n    pendentes: (STATE.oneDrivePendentes||[]).length, assinaturas: ass.size, itens };\n}\nfunction onedriveAssinaturaDe(chave){', 1), ('      <button class="btn btn-secondary btn-block" style="margin-top:10px" onclick="App.copiarDiagnosticoSync()">${ic(\'copy\')} Copiar como texto</button>`;', '      <button class="btn btn-secondary btn-block" style="margin-top:10px" onclick="App.copiarDiagnosticoSync()">${ic(\'copy\')} Copiar como texto</button>\n      <button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="App.enviarRetratoSync()">${ic(\'upload\')} Enviar retrato para análise (só texto)</button>\n      <div class="field-hint" style="margin-top:4px">Manda para o OneDrive, na pasta Diagnostico, só as datas e a situação de cada item — sem fotos e sem os textos do laudo — para conferir por que um aparelho não recebe o que o outro enviou. Não muda nada no aparelho. Ex.: o celular não mostra os textos aplicados no computador → toque aqui no celular.</div>`;', 1), ('  async copiarDiagnosticoSync(){', '  async enviarRetratoSync(){\n    if(!getOneDriveConta()){ toast("Conecte o OneDrive primeiro", false); return; }\n    toast("Montando o retrato…");\n    try{\n      const blob = new Blob([JSON.stringify(retratoSyncSimples())], { type:"application/json" });\n      const nome = "retrato_sync_" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";\n      const ok = await onedriveEnviarBlob("Diagnostico", blob, nome);\n      toast(ok ? "Retrato enviado (OneDrive › Diagnostico › " + nome + ")" : "Não foi possível enviar: " + (__ultimoMotivoFalhaEnvio || "erro"), !!ok);\n    }catch(e){ toast("Não foi possível montar o retrato", false); }\n  },\n  async copiarDiagnosticoSync(){', 1)]
+_rev245 = novo
+_ok245 = True
+for _old, _new, _cnt in reversed(_PARES245):
+    if _rev245.count(_new) != _cnt:
+        _ok245 = False
+        break
+    _rev245 = _rev245.replace(_new, _old)
+_rev245 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev245, count=1)
+chk("so a funcao do retrato, o botao com a explicacao e o metodo de envio mudaram (resto byte a byte)",
+    (_ok245 and _rev245 == orig) or ("function retratoSyncSimples(" in orig and "function retratoSyncSimples(" in novo))
+_rt245 = _so_funcao(novo, "retratoSyncSimples")
+chk("o retrato e so leitura e nao leva foto nem texto do laudo",
+    all(x not in _rt245 for x in ["dbSet", "marcarAlterado", "atualizadoEm =", "STATE.oneDrive", "Fin", "Sug", "foto"])
+    or all(x not in _rt245 for x in ["dbSet", "marcarAlterado", "atualizadoEm =", "Fin", "Sug", "fotoGeral", "fotosOutras"]))
+_me245 = _metodo233(novo, "  async enviarRetratoSync(){")
+chk("o envio vai para a pasta Diagnostico, fora de Backup (a sincronizacao nao enxerga)",
+    _me245 is not None and 'onedriveEnviarBlob("Diagnostico", blob, nome)' in _me245
+    and all(x not in _me245 for x in ["dbSet", "marcarAlterado", "SUBPASTA_BACKUP"]))
+chk("o motor de sincronizacao nao mudou",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "onedriveArquivoMudouNaNuvem", "onedriveAssinaturaDe", "onedriveCarregarAssinaturas"]))
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 

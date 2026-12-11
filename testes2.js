@@ -16854,6 +16854,35 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
   }
 
+  /* 11/12/2026: retrato da sincronizacao, so texto */
+  {
+    console.log("\n[t241] retrato da sincronizacao: so leitura, sem foto e sem texto do laudo");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Date, navigator:{ userAgent:"Teste" } });
+    vm.runInContext('var APP_BUILD = "x"; var __assinaturasOneDriveSimples = { mapa:null, chaveEstado:"oneDriveAssinaturasSimples" };'
+      + ' function nomeMaquinaS(m){ return m.nome || ""; } function onedriveDeltaLerLink(){ return "link"; }', X);
+    vm.runInContext(funcao("onedriveCarregarAssinaturas") + "\n" + funcao("retratoSyncSimples"), X);
+    X.STATE = { projetosSimples:[ { id:"p1", empresa:"Vylor", atualizadoEm:5, areas:[ { id:"a1", nome:"Area", maquinas:[ { id:"m1", nome:"Cuba", fotoGeral:"data:image/jpeg;base64,AAAA",
+      laudoIA:{ escopoSt:"ok", escopoFin:"TEXTO SECRETO", escopoSug:"SUG" }, tarefas:[ { id:"t1", riscos:[ { id:"r1", atualizadoEm:9, foto:"data:image/jpeg;base64,BBBB", foraDoLaudo:true, laudoIA:{ nomeSt:"pend", nomeSug:"N" } } ] } ] } ] } ] } ],
+      oneDriveAssinaturasSimples:{ "risco:r1":{ atualizadoEm:7, tamanho:120 } }, ultimoFullScanSegurancaEm:42 };
+    const antes = JSON.stringify(X.STATE);
+    const r = vm.runInContext("retratoSyncSimples()", X);
+    t("um registro por item, com data, situacao do laudo e assinatura", ()=>{
+      eq(r.formato, "apr-retrato-sync-v1"); eq(r.itens.length, 5); eq(r.ultimoFullScanSegurancaEm, 42); eq(r.temMarcadorDelta, true);
+      const rk = r.itens.find(x=> x.id === "r1");
+      eq(rk.em, 9); eq(rk.laudo, "nome:pend"); eq(rk.assT.tamanho, 120); eq(rk.fora, true);
+      eq(r.itens.find(x=> x.id === "m1").laudo, "escopo:ok");
+    });
+    t("sem foto e sem texto do laudo; o STATE nao muda", ()=>{
+      const s = JSON.stringify(r);
+      ok(s.indexOf("base64") < 0 && s.indexOf("TEXTO SECRETO") < 0 && s.indexOf("SUG") < 0);
+      eq(JSON.stringify(X.STATE), antes);
+    });
+    t("o botao fica no diagnostico, com a explicacao, e envia para a pasta Diagnostico", ()=>{
+      ok(HTML.indexOf('onclick="App.enviarRetratoSync()"') > 0 && HTML.indexOf("na pasta Diagnostico, só as datas e a situação de cada item") > 0);
+      ok(HTML.indexOf('await onedriveEnviarBlob("Diagnostico", blob, nome);') > 0);
+    });
+  }
+
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
   process.exit(falhas ? 1 : 0);
 })();

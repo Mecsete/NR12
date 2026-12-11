@@ -64,6 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 12:09
+
+**Diagnóstico da sincronização: botão “Enviar retrato para análise (só texto)”.**
+
+- Manda para o OneDrive (pasta Diagnostico) um arquivo pequeno com, de cada item do Simplificado, o id, a data de alteração, a situação dos textos do laudo e o que o aparelho viu por último na nuvem. Sem fotos e sem os textos.
+- Serve para descobrir por que o celular não recebe os textos aplicados no computador: o backup completo, com fotos, é grande demais para sair do celular.
+- Só leitura: não muda nada no aparelho nem na sincronização.
+
 ## 11/12/2026 11:19
 
 **Escopo e tarefa sem risco no laudo saem da conta das áreas.**
