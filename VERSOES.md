@@ -64,6 +64,15 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 18:46
+
+**Backup que busca sozinho as fotos que faltam.**
+
+- Quando o backup termina e percebe que faltou foto (foto que não está no aparelho ou item marcado com foto perdida), o app roda sozinho o "Devolver fotos — o projeto inteiro", sem perguntar: pontos de restauração e nuvem.
+- Se a recuperação trouxer alguma foto, o arquivo é gerado de novo já com ela, e só esse é entregue (um arquivo só). Se nada voltar, entrega o da primeira passada.
+- A tela de Backup mostra quantas fotos a recuperação automática devolveu e o que continua faltando.
+- O botão "Devolver fotos" continua igual quando tocado à mão (com a pergunta).
+
 ## 11/12/2026 18:27
 
 **Backup completo que sai em qualquer tamanho e pasta local com as fotos.**

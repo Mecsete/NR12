@@ -16952,7 +16952,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     const FOTOS = { "f1": "data:image/jpeg;base64,QUFBQQ==", "f2": "data:image/png;base64,QkJCQkJC", "f3": "data:image/jpeg;base64,Q0ND" };
     const mkX = (fotosNoBanco, cancelar)=>{
       const X = vm.createContext({ Blob, JSON, Math, String, Number, Set, Map, Array, Object, Promise, setTimeout, Uint8Array, atob, decodeURIComponent });
-      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var BACKUP_LOTE_BYTES = 64; var CANCELAR = ' + (cancelar ? "true" : "false") + ';'
+      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas"; var BACKUP_LOTE_BYTES = 64; var CANCELAR = ' + (cancelar ? "true" : "false") + ';'
         + ' Date.now = function(){ return 1700000000000; };'
         + ' function temIndexedDB(){ return true; } async function dbOpen(){ return {}; }'
         + ' function progressoCancelado(){ return CANCELAR; }'
@@ -17077,6 +17077,73 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const Y = mkP(banco); const fs2 = mkFS({}); Y.BASE = fs2.raiz; Y.STATE = X.STATE;
       vm.runInContext("ehComputadorDeMesa = function(){ return false; }", Y);
       eq(await vm.runInContext("pastaFotosGravarLote(BASE)", Y), 0); eq(fs2.arquivos.size, 0);
+    });
+  }
+
+  /* 11/12/2026: recuperacao automatica de fotos ao terminar o backup */
+  {
+    console.log("\n[t245] backup que busca sozinho as fotos que faltam");
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    await ta("item marcado com foto perdida entra na conta do backup, com o caminho", async ()=>{
+      const X = vm.createContext({ Blob, JSON, Math, String, Number, Set, Map, Array, Object, Promise, setTimeout });
+      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas"; var BACKUP_LOTE_BYTES = 64;'
+        + ' function temIndexedDB(){ return true; } async function dbOpen(){ return {}; } function progressoCancelado(){ return false; }'
+        + ' async function fotosLerLote(){ return new Map(); }', X);
+      vm.runInContext(HTML.match(/\nconst __BACKUP_CAMPOS_EXCLUIR = new Set\(\[[^\]]*\]\);/)[0].replace("const ", "var "), X);
+      for(const f of ["ehFotoRefPersist", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "fotosColetarRefs", "__fotosTrocarNoLugar", "jsonEmPartes", "backupV2ParaCadaLinha", "backupV2AnotarNome", "backupV2Rotulo", "backupV2EmBlobs"]) vm.runInContext(funcao(f), X);
+      X.STATE = { projetosSimples:[{ id:"p", nome:"Vylor", areas:[{ id:"a", nome:"Classificação 3º piso", maquinas:[{ id:"m", nome:"Classificadora SZ-5254", tarefas:[{ id:"t", nome:"Operação normal", riscos:[
+        { id:"r", nome:"Prensamento dos dedos", foto:null, __fotosPerdidas:true } ] }] }] }] }], projetos:[] };
+      const res = await vm.runInContext("backupV2EmBlobs()", X);
+      eq(res.marcados, 1); eq(res.foraN, 0);
+      eq(res.perdidas[0], "Vylor › Classificação 3º piso › Classificadora SZ-5254 › Operação normal › Prensamento dos dedos");
+      const ultima = JSON.parse((await res.blob.text()).trim().split("\n").pop());
+      eq(ultima.t, "fim"); eq(ultima.totalComFotoPerdida, 1);
+    });
+    const mkE = (passadas, devolve)=>{
+      const X = vm.createContext({ JSON, Math, String, Number, Array, Object, Promise });
+      X.LOG = []; X.PASSADAS = passadas.slice(); X.DEVOLVE = devolve;
+      vm.runInContext('var SUBPASTA_BACKUP = "Backup"; var STATE = {}; var __ultimaRecuperacaoFotos = null;'
+        + ' function hoje(){ return "2026-12-11"; } function progressoAbrir(t){ LOG.push("painel " + t); return true; } function progressoAtualizar(){} function progressoFechar(){ LOG.push("fecha"); }'
+        + ' function toast(m){ LOG.push("toast " + m); } function salvarBlobNaPasta(s, b, n){ LOG.push("pasta " + b.id); } function downloadBlobDireto(b, n){ LOG.push("baixa " + b.id); }'
+        + ' function dbSet(){} function renderAdiavelSeDigitando(){}'
+        + ' async function backupV2EmBlobs(){ var p = PASTADAS_PROXIMA(); LOG.push("gera " + (p ? p.blob.id : "parado")); return p; }'
+        + ' function PASTADAS_PROXIMA(){ return PASSADAS.shift() || null; }'
+        + ' var App = { recuperarFotosPerdidas: async function(d, auto){ LOG.push("recupera " + d + " " + auto); __ultimaRecuperacaoFotos = { mensagem:"ok" }; return DEVOLVE; } };', X);
+      vm.runInContext(funcao("__exportarBackupInterno"), X);
+      return X;
+    };
+    const P = (id, foraN, marcados)=>({ blob:{ id, size:10 }, fotos:1, foraN, fora:[], marcados, perdidas:[] });
+    await ta("sem foto faltando: nao chama a recuperacao, um arquivo", async ()=>{
+      const X = mkE([P("b1", 0, 0)], 0);
+      await vm.runInContext("__exportarBackupInterno()", X);
+      ok(!X.LOG.some(l => l.startsWith("recupera"))); eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b1");
+      eq(X.STATE.ultimoBackupResumo.recuperacao, null);
+    });
+    await ta("faltou foto e a recuperacao devolveu: gera de novo e entrega SO o segundo arquivo", async ()=>{
+      const X = mkE([P("b1", 2, 1), P("b2", 0, 0)], 3);
+      await vm.runInContext("__exportarBackupInterno()", X);
+      ok(X.LOG.indexOf("recupera 0 true") > 0, "chamou o Devolver fotos do projeto inteiro, sem pergunta");
+      eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b2"); eq(X.LOG.filter(l => l.startsWith("pasta")).join(","), "pasta b2");
+      eq(X.STATE.ultimoBackupResumo.recuperacao.devolvidas, 3); eq(X.STATE.ultimoBackupResumo.foraN, 0);
+      ok(X.LOG.some(l => /completo — a recuperação automática devolveu 3 fotos/.test(l)));
+    });
+    await ta("faltou foto e nada voltou: entrega o da primeira passada, sem gerar de novo", async ()=>{
+      const X = mkE([P("b1", 0, 2)], 0);
+      await vm.runInContext("__exportarBackupInterno()", X);
+      eq(X.LOG.filter(l => l.startsWith("gera")).length, 1); eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b1");
+      eq(X.STATE.ultimoBackupResumo.marcados, 2);
+    });
+    await ta("segunda passada parada: sai o arquivo da primeira", async ()=>{
+      const X = mkE([P("b1", 1, 0)], 1);
+      await vm.runInContext("__exportarBackupInterno()", X);
+      eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b1");
+    });
+    await ta("tocado a mao, o Devolver fotos continua perguntando", async ()=>{
+      const i = HTML.indexOf("  async recuperarFotosPerdidas(dias, automatico){");
+      const m = HTML.slice(i, HTML.indexOf("  async criarPontoDeRestauracaoManual(){", i));
+      ok(m.indexOf("if(!automatico && !confirm(`Encontrei ${prev.fotos} foto") > 0);
+      ok(m.indexOf("return devolvidas;") > 0);
+      ok(HTML.indexOf('onclick="App.recuperarFotosPerdidas(0)"') > 0 && HTML.indexOf('onclick="App.recuperarFotosPerdidas(7)"') > 0, "os botoes chamam sem o modo automatico");
     });
   }
 
