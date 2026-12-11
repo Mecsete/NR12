@@ -16132,7 +16132,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         eq(cls.jaTem, 1, "r6 ja tem o mesmo texto");
       });
       t("a tela: faixas na ordem, demais desenhados porem escondidos, cada destino com sua caixa", ()=>{
-        vm.runInContext("__laudoReplicaVerTodos = false; __laudoReplicaSel = new Set(); __laudoReplicaAgrupar = 'area';", C);
+        vm.runInContext("__laudoReplicaVerTodos = false; __laudoReplicaSel = new Set(); __laudoReplicaAgrupar = 'area'; __laudoReplicaTodasAreas = true;", C);
         const h = C.laudoSheetReplicarHtml(it, "solucao");
         const iE = h.indexOf("Mesmo dado de campo (1)"), iP = h.indexOf("Parecidos — confira (3)"), iD = h.indexOf('id="laudoReplicaDemais" style="display:none"');
         ok(iE > 0 && iP > iE && iD > iP, "ordem das faixas: " + [iE, iP, iD]);
@@ -16327,7 +16327,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("a ajuda explica as tres faixas da tela com exemplo, sem nada que grave", ()=>{
       const h = C.laudoReplicaAjudaHtml();
       ["Mesmo dado de campo", "Parecidos — confira", "Mostrar os demais", "Aplicar nos marcados"].forEach(x=> ok(h.indexOf(x) >= 0, "faltou: " + x));
-      eq((h.match(/Ex\.:/g) || []).length, 2, "exemplos");
+      eq((h.match(/Ex\.:/g) || []).length, 3, "exemplos");
       ok(!/onclick|<button|<input/.test(h), "a ajuda e so texto");
     });
     t("o icone fica no titulo e a ajuda comeca escondida", ()=>{
@@ -16692,6 +16692,79 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("nome igual (so a TAG muda) continua em 'mesmo dado de campo'; nome bem diferente continua nos demais", ()=>{
       let c = roda("Cuba Lumialza 200"); eq(c.exatos.length, 1); eq(c.exatos[0].difere.length, 0);
       c = roda("Cuba Poncho 200"); eq(c.exatos.length + c.parecidos.length, 0); eq(c.demais.length, 1);
+    });
+  }
+
+  /* 11/12/2026: Aplicar em varios - area, filtro que limpa a tela, miniaturas */
+  {
+    console.log("\n[t237] aplicar em varios: comeca pela area, filtro esconde grupos vazios, miniaturas");
+    const ini = HTML.indexOf("function laudoReplicaMiniaturasHtml(");
+    const fim = HTML.indexOf("\n/* Revisa o texto aplicado e, no campo do risco");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Math, RegExp });
+    vm.runInContext('var OUTRO = "Outro"; var __laudoReplicaSel = new Set(), __laudoReplicaAgrupar = "maquina", __laudoReplicaVerTodos = false, __laudoReplicaAjuda = false, __laudoReplicaTodasAreas = false, __laudoReplicaQ = "";'
+      + ' var LAUDO_AGRUPAR_POR = { risco:[{k:"area",rot:"Área"},{k:"maquina",rot:"Máquina"}], maquina:[{k:"area",rot:"Área"}], tarefa:[{k:"area",rot:"Área"}] };'
+      + ' var LAUDO_NIVEL_ROTULO = { risco:"risco", maquina:"máquina", tarefa:"tarefa" };'
+      + ' function valOuOutro(v, o){ return v === OUTRO ? (o || "") : (v || ""); } function nomeMaquinaS(m){ return String((m && (m.nome || m.descricao)) || "").trim(); }'
+      + ' function laudoNivelDoCampo(c){ return c === "escopo" ? "maquina" : c === "tarefa" ? "tarefa" : "risco"; } function laudoCampoDef(c){ return { rot:"Nome do risco" }; }'
+      + ' function laudoTextoFinal(o, c){ return (o.risco.laudo || {}).fin || ""; } function laudoGet(o, c){ const l = o.risco.laudo || {}; return { st: l.st || "", fin: l.fin || "" }; }'
+      + ' var __linhas = []; function linhasEscopoSimples(){ return __linhas; } function ic(n){ return "<i>" + n + "</i>"; }'
+      + ' function escapeHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }'
+      + ' var __reg = []; function imgReg(s){ __reg.push(s); return __reg.length - 1; } function laudoFotoValida(f){ return f || ""; }'
+      + ' function laudoFotosDoRiscoNoLaudo(r, m){ return r.foto ? [r.foto] : []; } function laudoReplicaAjudaHtml(){ return ""; }'
+      + ' function laudoAgruparAlvos(l, por){ return [{ nome:"G", itens:l }]; }', X);
+    ["replicaNorm","replicaSemTag","replicaNomeQuaseIgual","laudoReplicaDados","laudoReplicaParecido","replicaTokensNumero","replicaContexto",
+     "laudoReplicaCitacoesDaOrigem","laudoClassificarReplica","laudoAlvosReplicar"].forEach(n=> vm.runInContext(funcao(n), X));
+    vm.runInContext(HTML.slice(ini, fim), X);
+    const rk = { nome:"Aprisionamento", local:"Tampa", componente:"Pistão", evento:"Aprisionamento", parteCorpo:"Dedos", descricao:"" };
+    const L = (id, area, maq, laudo, foto)=> ({ proj:{ nome:"P" }, area:{ id:area, nome: area === "a1" ? "Tratamento Químico" : "Debulha" },
+      maquina:{ id:"m"+id, nome:maq, fotoGeral: foto || null }, tarefa:{ id:"t"+id, tarefa:"Limpeza" }, risco: Object.assign({ id:"r"+id, laudo, foto: foto ? foto + "r" : null }, rk) });
+    const o = L("1", "a1", "Cuba Lumialza 100", { fin:"Aprisionamento dos dedos", st:"ok" }, "data:image/jpeg;base64,EQ");
+    X.__linhas = [o, L("2", "a1", "Cuba Lumialza 200", {}, "data:image/jpeg;base64,E2"), L("3", "a1", "Esteira", {}), L("4", "a2", "Cuba Lumialza 300", {}), L("5", "a2", "Silo", {})];
+    X.__o = o;
+    const folha = ()=> vm.runInContext('laudoSheetReplicarHtml(__o, "nome")', X);
+    t("comeca so com a area do item; o botao diz quantos ha nas outras", ()=>{
+      vm.runInContext("__laudoReplicaTodasAreas = false", X);
+      const h = folha();
+      ok(h.indexOf('value="r2"') > 0 && h.indexOf('value="r3"') > 0, "itens da area");
+      ok(h.indexOf('value="r4"') < 0 && h.indexOf('value="r5"') < 0, "outra area nao entra de inicio");
+      ok(h.indexOf("Mostrar outras áreas (2)") > 0 && h.indexOf("Só a área <b>Tratamento Químico</b>") > 0);
+    });
+    t("mostrar outras areas traz todos, com o botao de voltar", ()=>{
+      vm.runInContext("__laudoReplicaTodasAreas = true", X);
+      const h = folha();
+      ok(h.indexOf('value="r4"') > 0 && h.indexOf('value="r5"') > 0);
+      ok(h.indexOf("Só a área Tratamento Químico</button>") > 0);
+      vm.runInContext("__laudoReplicaTodasAreas = false", X);
+    });
+    t("miniaturas do equipamento e do risco na linha; sem foto mostra o quadro vazio; nada clicavel", ()=>{
+      const h = folha();
+      const lin = h.slice(h.indexOf('value="r2"'), h.indexOf("</label>", h.indexOf('value="r2"')));
+      ok(lin.indexOf('class="rep-ths"') > 0 && lin.split('class="rep-th"').length - 1 === 2 && lin.indexOf("<em>EQUIP.</em>") > 0 && lin.indexOf("<em>RISCO</em>") > 0);
+      ok(lin.split("data-imgref=").length - 1 === 2, "duas fotos");
+      const l3 = h.slice(h.indexOf('value="r3"'), h.indexOf("</label>", h.indexOf('value="r3"')));
+      ok(l3.indexOf('title="Sem foto"') > 0);
+      ok(vm.runInContext('laudoReplicaMiniaturasHtml(__o, "maquina")', X).split('class="rep-th"').length - 1 === 1, "escopo: so o equipamento");
+    });
+    t("nos demais de todas as areas nao ha miniatura (folha leve); nos iguais e parecidos sempre ha", ()=>{
+      vm.runInContext("__laudoReplicaTodasAreas = true", X);
+      const h = folha();
+      const l5 = h.slice(h.indexOf('value="r5"'), h.indexOf("</label>", h.indexOf('value="r5"')));
+      ok(l5.indexOf("rep-ths") < 0);
+      const l4 = h.slice(h.indexOf('value="r4"'), h.indexOf("</label>", h.indexOf('value="r4"')));
+      ok(l4.indexOf("rep-ths") > 0, "Lumialza 300 e parecido/igual: tem miniatura");
+      vm.runInContext("__laudoReplicaTodasAreas = false", X);
+    });
+    t("cada secao numa caixa (o filtro esconde a secao vazia) e mensagem de nada encontrado", ()=>{
+      const h = folha();
+      ok(h.indexOf('<div class="rep-secao-caixa">') > 0 && h.indexOf('id="laudoReplicaNada"') > 0);
+    });
+    t("metodos: filtro esconde grupo e secao vazios; marcar todos so o visivel; voltar para a area limpa a marcacao", ()=>{
+      const f = HTML.slice(HTML.indexOf("  laudoFiltrarReplica(q){"), HTML.indexOf("  laudoReplicaAjuda(){"));
+      ok(f.indexOf('querySelectorAll("#laudoReplicaLista .rep-grupo")') > 0 && f.indexOf('querySelectorAll("#laudoReplicaLista .rep-secao-caixa")') > 0);
+      const m = HTML.slice(HTML.indexOf("  laudoMarcarGrupoReplica(ev, indice){"), HTML.indexOf("  laudoFiltrarReplica(q){"));
+      ok(m.indexOf('return !it || it.style.display !== "none";') > 0);
+      const a = HTML.slice(HTML.indexOf("  laudoReplicaAreas(rid, campo, todas){"), HTML.indexOf("  laudoReplicaAjuda(){"));
+      ok(a.indexOf("__laudoReplicaSel = new Set([...__laudoReplicaSel].filter(k=> ficam.has(k)));") > 0 && a.indexOf("laudoSet(") < 0);
     });
   }
 

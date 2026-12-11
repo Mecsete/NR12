@@ -493,6 +493,13 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .rep-secao .rep-todos{flex-shrink:0;font-size:11px;font-weight:800;color:var(--accent);background:none;border:none;padding:3px 5px;}
 .rep-secao-dica{font-size:11.5px;color:var(--ink-dim);margin:0 2px 8px;line-height:1.35;}
 .rep-vazio{font-size:12.5px;color:var(--ink-dim);padding:6px 2px;}
+.rep-item .rep-ths{display:flex;gap:4px;flex-shrink:0;}
+.rep-th{width:46px;height:46px;border-radius:6px;overflow:hidden;background:var(--bg-soft);display:flex;align-items:center;justify-content:center;color:var(--ink-faint);position:relative;flex-shrink:0;}
+.rep-th img{width:100%;height:100%;object-fit:cover;display:block;}
+.rep-th svg{width:15px;height:15px;}
+.rep-th em{position:absolute;left:0;right:0;bottom:0;font-size:8px;font-style:normal;font-weight:800;text-align:center;background:rgba(30,33,72,.6);color:#fff;line-height:1.5;}
+.rep-areas{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--ink-dim);margin:0 2px 8px;}
+.rep-areas button{font-size:12px;font-weight:800;color:var(--accent);background:none;border:none;padding:2px 0;}
 .rep-ver-todos{margin:6px 0 10px;}
 .rep-ajuda{margin:0 0 10px;font-size:12.5px;line-height:1.4;color:var(--ink);}
 .rep-ajuda p{margin:6px 0 0;}
@@ -3668,7 +3675,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "11/12/2026 09:13";
+const APP_BUILD = "11/12/2026 09:21";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -28990,6 +28997,10 @@ function laudoAgruparAlvos(alvos, por){
    nenhuma mudança: a classificação só ordena a lista.
    ========================================================================= */
 let __laudoReplicaVerTodos = false;
+/* 11/12/2026: a lista começa só com a área do item (as outras ficam atrás de
+   "Mostrar outras áreas") e o texto do filtro sobrevive a redesenhar a folha. */
+let __laudoReplicaTodasAreas = false;
+let __laudoReplicaQ = "";
 let __laudoReplicaAjuda = false;
 function replicaNorm(v){
   if(Array.isArray(v)) return v.map(x=> replicaNorm(x)).filter(Boolean).sort().join(" | ");
@@ -29137,7 +29148,23 @@ function laudoReplicaAjudaHtml(){
     <p><b>Mesmo dado de campo</b> — o levantamento de campo é igual ao deste item (mesmo equipamento, tipo, descrição e medidas marcadas). A resposta serve como está.<br><span class="rep-ajuda-ex">Ex.: a solução de "Prensamento dos dedos" da Esteira CV-2534 vai para o mesmo risco da Esteira CV-2535 (o número da TAG não conta).</span></p>
     <p><b>Parecidos — confira</b> — mesmo equipamento e mesma tarefa ou risco, mas algum dado de campo é diferente, ou o texto cita algo que só vale na origem. Cada item diz o que é diferente. Nome do equipamento com 1 ou 2 letras trocadas (erro de digitação, como “Cuba Lumialza” e “Cuba Lumiaza”) também cai aqui.<br><span class="rep-ajuda-ex">Ex.: o escopo do Controlador de fluxo do Secador 100 cita "Secador 100" — no Secador 300 é preciso trocar esse nome depois de aplicar.</span></p>
     <p><b>Mostrar os demais</b> — todos os outros itens do mesmo tipo. Use só quando tiver certeza de que a resposta serve.</p>
+    <p><b>Áreas</b> — a lista começa só com a área deste item. Para levar o texto a outra área, toque em <b>Mostrar outras áreas</b>; ao voltar, sai da marcação o que é de outra área.<br><span class="rep-ajuda-ex">Ex.: na Cuba Lumialza 100 do Tratamento Químico, aparecem primeiro só as cubas do Tratamento Químico.</span></p>
+    <p><b>Filtrar</b> — esconde as linhas e os grupos que não têm o texto digitado. Marcar o grupo inteiro marca só o que está à vista.</p>
     <p>Marque os itens e toque em <b>Aplicar nos marcados</b>. Quem já tem texto recebe o novo no lugar (aviso em laranja). Quem já tem exatamente este texto <b>aplicado</b> fica nos demais, com o aviso "Já tem este mesmo texto"; quem só tem a sugestão da IA igual, ainda sem aplicar, continua na lista para você aplicar. O filtro procura em todos, inclusive nos demais.</p>`;
+}
+/* Miniaturas do equipamento e do risco em cada linha do "Aplicar em vários"
+   (11/12/2026). Só imagem: não abrem nada (a folha ocupa a única camada de
+   sobreposição, e o toque na linha marca o item). No escopo e na tarefa, só o
+   equipamento — a foto de um risco não diz nada sobre eles. */
+function laudoReplicaMiniaturasHtml(linha, nivel){
+  const m = (linha && linha.maquina) || {}, r = (linha && linha.risco) || {};
+  const quadro = (foto, rot)=> foto
+    ? `<span class="rep-th"><img data-mini data-imgref="${imgReg(foto)}" alt=""><em>${rot}</em></span>`
+    : `<span class="rep-th" title="Sem foto">${ic('camera')}<em>${rot}</em></span>`;
+  const fEquip = laudoFotoValida(m.fotoGeral) || laudoFotoValida(m.fotoPlaqueta) || laudoFotoValida((m.fotosOutras||[])[0]);
+  if(nivel !== "risco") return `<span class="rep-ths">${quadro(fEquip, "EQUIP.")}</span>`;
+  const fRisco = (laudoFotosDoRiscoNoLaudo(r, m) || [])[0];
+  return `<span class="rep-ths">${quadro(fEquip, "EQUIP.")}${quadro(fRisco, "RISCO")}</span>`;
 }
 function laudoSheetReplicarHtml(item, campo){
   const def = laudoCampoDef(campo);
@@ -29145,11 +29172,19 @@ function laudoSheetReplicarHtml(item, campo){
   const opcoes = LAUDO_AGRUPAR_POR[nivel];
   if(!opcoes.some(o=>o.k === __laudoReplicaAgrupar)) __laudoReplicaAgrupar = opcoes[opcoes.length-1].k;
   const texto = laudoTextoFinal(item, campo);
-  const alvos = laudoAlvosReplicar(item, campo);
+  const todosAlvos = laudoAlvosReplicar(item, campo);
+  const areaId = ((item && item.area) || {}).id;
+  const daArea = todosAlvos.filter(a=> (((a.linha || {}).area) || {}).id === areaId);
+  const nOutras = todosAlvos.length - daArea.length;
+  const alvos = __laudoReplicaTodasAreas ? todosAlvos : daArea;
   const cls = laudoClassificarReplica(item, campo, alvos);
   const rotN = LAUDO_NIVEL_ROTULO[nivel];
+  /* Nos "demais" de todas as áreas (centenas de linhas) não há miniatura: ler
+     tantas fotos do banco deixaria a folha pesada. */
+  const comFotos = new Set(cls.exatos.concat(cls.parecidos).concat(__laudoReplicaTodasAreas ? [] : cls.demais));
   const linha = (a)=>`<label class="rep-item" data-busca="${escapeHtml((a.titulo+" "+a.caminho+" "+a.atual).toLowerCase())}">
       <input type="checkbox" value="${escapeHtml(a.chave)}" data-rid="${escapeHtml(a.rid)}" ${__laudoReplicaSel.has(a.chave)?"checked":""} onchange="App.laudoMarcarReplica(this)">
+      ${comFotos.has(a) ? laudoReplicaMiniaturasHtml(a.linha, nivel) : ""}
       <span class="rep-txt">
         <span class="rep-tit">${escapeHtml(a.titulo)}</span>
         ${a.caminho? `<span class="rep-cam">${escapeHtml(a.caminho)}</span>`:""}
@@ -29176,9 +29211,9 @@ function laudoSheetReplicarHtml(item, campo){
     : `<div data-grupo="${pre}${i}">${g.itens.map(linha).join("")}</div>`).join("");
   /* "Marcar todos" da faixa inteira só nos de mesmo dado de campo: parecido
      se confere um por um. */
-  const secao = (id, titulo, dica, lista, todos)=> !lista.length ? "" : `<div class="rep-secao"><span class="rep-secao-tit">${titulo} (${lista.length})</span>${todos ? `<button type="button" class="rep-todos" onclick="App.laudoMarcarGrupoReplica(event, '${id}')">Marcar todos</button>` : ""}</div>
+  const secao = (id, titulo, dica, lista, todos)=> !lista.length ? "" : `<div class="rep-secao-caixa"><div class="rep-secao"><span class="rep-secao-tit">${titulo} (${lista.length})</span>${todos ? `<button type="button" class="rep-todos" onclick="App.laudoMarcarGrupoReplica(event, '${id}')">Marcar todos</button>` : ""}</div>
       ${dica ? `<div class="rep-secao-dica">${dica}</div>` : ""}
-      <div data-grupo="${id}">${blocoGrupos(lista, id)}</div>`;
+      <div data-grupo="${id}">${blocoGrupos(lista, id)}</div></div>`;
   const corpo = (cls.exatos.length || cls.parecidos.length
       ? secao("e", "Mesmo dado de campo", `O que foi levantado em campo é igual ao deste item: a mesma resposta vale.`, cls.exatos, true)
         + secao("p", "Parecidos — confira", `Mesmo ${nivel==="maquina" ? "equipamento" : nivel==="tarefa" ? "equipamento e tarefa" : "equipamento e risco"}, mas algum dado de campo é diferente ou o texto cita algo que é só da origem — veja em cada um.`, cls.parecidos, false)
@@ -29194,13 +29229,17 @@ function laudoSheetReplicarHtml(item, campo){
       <div class="sheet-sub">Este texto de <b>${escapeHtml(def.rot.toLowerCase())}</b> vai para ${LAUDO_NIVEL_ROTULO[nivel]}s que você marcar. Só aparecem ${LAUDO_NIVEL_ROTULO[nivel]}s — não há como cair no lugar errado.</div>
       <div class="rep-origem">${escapeHtml(texto||"(vazio)")}</div>
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-        <div class="field" style="margin:0;flex:1;min-width:0"><input type="text" placeholder="Filtrar…" oninput="App.laudoFiltrarReplica(this.value)"></div>
+        <div class="field" style="margin:0;flex:1;min-width:0"><input type="text" placeholder="Filtrar…" value="${escapeHtml(__laudoReplicaQ)}" oninput="App.laudoFiltrarReplica(this.value)"></div>
         <select class="sp-select-sm" style="flex:1;min-width:0" onchange="App.laudoAgruparReplica('${item.risco.id}','${campo}',this.value)">
           ${opcoes.map(o=>`<option value="${o.k}" ${__laudoReplicaAgrupar===o.k?"selected":""}>Agrupar: ${escapeHtml(o.rot)}</option>`).join("")}
         </select>
       </div>
+      ${nOutras ? `<div class="rep-areas">${__laudoReplicaTodasAreas
+          ? `Mostrando todas as áreas. <button type="button" onclick="App.laudoReplicaAreas('${item.risco.id}','${campo}', false)">Só a área ${escapeHtml(((item.area||{}).nome)||"deste item")}</button>`
+          : `Só a área <b>${escapeHtml(((item.area||{}).nome)||"deste item")}</b>. <button type="button" onclick="App.laudoReplicaAreas('${item.risco.id}','${campo}', true)">Mostrar outras áreas (${nOutras})</button>`}</div>` : ""}
       <div id="laudoReplicaLista" class="sheet-rolagem">
-        ${alvos.length? corpo : `<p style="font-size:13px;color:var(--ink-dim);padding:8px 2px">Não há outra ${LAUDO_NIVEL_ROTULO[nivel]} no aparelho para receber este texto.</p>`}
+        ${alvos.length? corpo : `<p style="font-size:13px;color:var(--ink-dim);padding:8px 2px">${nOutras && !__laudoReplicaTodasAreas ? `Nada nesta área para receber este texto — toque em Mostrar outras áreas.` : `Não há outra ${LAUDO_NIVEL_ROTULO[nivel]} no aparelho para receber este texto.`}</p>`}
+        <p id="laudoReplicaNada" class="rep-vazio" style="display:none">Nada encontrado com esse filtro${nOutras && !__laudoReplicaTodasAreas ? " nesta área — toque em Mostrar outras áreas" : ""}.</p>
       </div>
       <button class="btn btn-primary btn-block" style="margin-top:10px" onclick="App.laudoAplicarReplica('${item.risco.id}','${campo}')">${ic('check')} Aplicar nos marcados (<span id="laudoReplicaN">${__laudoReplicaSel.size}</span>)</button>
       <button class="sheet-cancel" onclick="App.fecharModal()">Cancelar</button>
@@ -35073,6 +35112,8 @@ Devolver agora?`)) return;
     if(!String(laudoTextoFinal(item, campo)||"").trim()){ toast("Aplique um texto neste item primeiro", false); return; }
     __laudoReplicaAjuda = false;
     __laudoReplicaVerTodos = false;
+    __laudoReplicaTodasAreas = false;
+    __laudoReplicaQ = "";
     __laudoReplicaSel = new Set();
     abrirOverlay(laudoSheetReplicarHtml(item, campo));
   },
@@ -35085,7 +35126,10 @@ Devolver agora?`)) return;
     /* O botão vive dentro do <summary>: sem isto, o clique também abriria ou
        fecharia o grupo. */
     ev.preventDefault(); ev.stopPropagation();
-    const cx = document.querySelectorAll(`#laudoReplicaLista [data-grupo="${indice}"] input[type=checkbox]`);
+    /* Só o que está à vista: com o filtro digitado, "Marcar todos" não pode
+       marcar escondido o que o filtro tirou da tela (11/12/2026). */
+    const cx = Array.prototype.filter.call(document.querySelectorAll(`#laudoReplicaLista [data-grupo="${indice}"] input[type=checkbox]`),
+      c=>{ const it = c.closest(".rep-item"); return !it || it.style.display !== "none"; });
     const marcarTodos = Array.prototype.some.call(cx, c=> !c.checked);
     Array.prototype.forEach.call(cx, c=>{ c.checked = marcarTodos; App.laudoMarcarReplica(c); });
     if(ev.target) ev.target.textContent = marcarTodos ? "Desmarcar" : "Marcar todos";
@@ -35098,6 +35142,32 @@ Devolver agora?`)) return;
     /* Quem digita está procurando: o filtro alcança também os demais. */
     const demais = document.getElementById("laudoReplicaDemais");
     if(demais) demais.style.display = (t || __laudoReplicaVerTodos) ? "" : "none";
+    /* 11/12/2026: grupo e seção sem nenhuma linha à vista somem junto — antes
+       ficavam os cabeçalhos vazios ocupando a tela. */
+    __laudoReplicaQ = String(q || "");
+    const visivel = (raiz)=> Array.prototype.some.call(raiz.querySelectorAll(".rep-item"), el=> el.style.display !== "none");
+    document.querySelectorAll("#laudoReplicaLista .rep-grupo").forEach(g=>{
+      const v = visivel(g);
+      g.style.display = v ? "" : "none";
+      if(t && v) g.open = true;
+    });
+    document.querySelectorAll("#laudoReplicaLista .rep-secao-caixa").forEach(s=>{ s.style.display = visivel(s) ? "" : "none"; });
+    const lista = document.getElementById("laudoReplicaLista");
+    const nada = document.getElementById("laudoReplicaNada");
+    if(nada) nada.style.display = (t && lista && !visivel(lista)) ? "" : "none";
+  },
+  /* Outras áreas (11/12/2026): ao voltar para só a área do item, sai da
+     marcação quem ficou fora da tela — senão iria aplicado sem estar à vista. */
+  laudoReplicaAreas(rid, campo, todas){
+    const item = laudoItemPorId(rid); if(!item) return;
+    __laudoReplicaTodasAreas = !!todas;
+    if(!todas){
+      const areaId = (item.area || {}).id;
+      const ficam = new Set(laudoAlvosReplicar(item, campo).filter(a=> (((a.linha || {}).area) || {}).id === areaId).map(a=> a.chave));
+      __laudoReplicaSel = new Set([...__laudoReplicaSel].filter(k=> ficam.has(k)));
+    }
+    abrirOverlay(laudoSheetReplicarHtml(item, campo));
+    if(__laudoReplicaQ) App.laudoFiltrarReplica(__laudoReplicaQ);
   },
   laudoReplicaAjuda(){
     __laudoReplicaAjuda = !__laudoReplicaAjuda;
@@ -35125,6 +35195,7 @@ Devolver agora?`)) return;
     __laudoReplicaAgrupar = por || "";
     const item = laudoItemPorId(rid); if(!item) return;
     abrirOverlay(laudoSheetReplicarHtml(item, campo));
+    if(__laudoReplicaQ) App.laudoFiltrarReplica(__laudoReplicaQ);
   },
   laudoAplicarReplica(rid, campo){
     const item = laudoItemPorId(rid); if(!item) return;

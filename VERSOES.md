@@ -64,6 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 09:21
+
+**Aplicar em vários mais prático: começa pela área, filtro que limpa a tela e miniaturas.**
+
+- A lista começa só com a área do item. As outras áreas ficam no botão “Mostrar outras áreas (N)”; ao voltar, sai da marcação o que é de outra área.
+- O filtro esconde também os grupos e as seções que ficaram sem nenhuma linha (antes sobravam os cabeçalhos vazios). Sem resultado, aparece “Nada encontrado com esse filtro”. “Marcar todos” marca só o que está à vista. O texto do filtro continua ao trocar o agrupamento ou as áreas.
+- Cada linha mostra a miniatura da foto do equipamento e, no risco, a do risco. Nos “Demais” de todas as áreas não há miniatura, para a tela não ficar pesada.
+
 ## 11/12/2026 09:13
 
 **Aplicar em vários: nome do equipamento com erro de digitação não esconde mais o item.**
