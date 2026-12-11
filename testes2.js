@@ -3770,8 +3770,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   t("o painel some em qualquer desfecho das exportações", ()=>{
     eq((HTML.match(/progressoFechar\(painelExport\)/g)||[]).length, 1);
     eq((HTML.match(/progressoFechar\(painelWord\)/g)||[]).length, 1);
-    eq((HTML.match(/\}\s*finally\s*\{[^}]*progressoFechar/g)||[]).length, 4,
-       "Excel, Word, a geração de textos e a recuperação de fotos perdidas — sem finally, um erro deixaria o painel preso na frente do app");
+    eq((HTML.match(/\}\s*finally\s*\{[^}]*progressoFechar/g)||[]).length, 5,
+       "Excel, Word, a geração de textos, a recuperação de fotos perdidas e (11/12/2026) o backup completo — sem finally, um erro deixaria o painel preso na frente do app");
     ok(funcao("gerarLaudoIAItens").indexOf("finally{ progressoFechar(meuPainel); }") > 0);
     ok(HTML.indexOf("finally{\n      progressoFechar(souDono);\n    }") > 0);
   });
@@ -10369,7 +10369,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
        guarda que o backup continue lendo so o STATE: se um dia ele passar a
        varrer o banco inteiro, a assinatura sairia junto sem ninguem notar. */
     t("o backup continua saindo do STATE, e so dele", ()=>{
-      const f = funcao("backupV2EmPartes");
+      const f = funcao("backupV2ParaCadaLinha") + funcao("backupV2EmPartes"); // 11/12/2026: a definicao das linhas mudou de nome
       ok(f.indexOf("STATE.projetosSimples") > 0);
       ok(f.indexOf("DB_KEY_ASSINATURA") < 0 && f.indexOf("assinatura") < 0,
          "o backup encostou na assinatura");
@@ -10632,7 +10632,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       [ler, gravar].forEach(f=> ok(f.indexOf("STATE") < 0, "o arquivamento encostou no STATE"));
     });
     t("o backup continua saindo do STATE, e so dele", ()=>{
-      const f = funcao("backupV2EmPartes");
+      const f = funcao("backupV2ParaCadaLinha") + funcao("backupV2EmPartes"); // 11/12/2026: a definicao das linhas mudou de nome
       ok(f.indexOf("STATE.projetosSimples") > 0);
       ok(f.indexOf("ARQUIVADOS") < 0 && f.indexOf("Arquivad") < 0,
          "o backup encostou na lista de arquivados");
@@ -16942,6 +16942,141 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(HTML.indexOf('if(document.visibilityState !== "visible" && ehComputadorDeMesa()){ sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); }') > 0);
       ok(HTML.indexOf('if(document.visibilityState === "visible") sincronizarDownloadOneDrive();') > 0);
       ok(HTML.indexOf("setInterval(syncAutoVigiar, 60000);") > 0);
+    });
+  }
+
+  /* 11/12/2026: backup item por item e fotos na pasta local */
+  {
+    console.log("\n[t244] backup montado item por item, com as fotos, sem tocar no STATE");
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    const FOTOS = { "f1": "data:image/jpeg;base64,QUFBQQ==", "f2": "data:image/png;base64,QkJCQkJC", "f3": "data:image/jpeg;base64,Q0ND" };
+    const mkX = (fotosNoBanco, cancelar)=>{
+      const X = vm.createContext({ Blob, JSON, Math, String, Number, Set, Map, Array, Object, Promise, setTimeout, Uint8Array, atob, decodeURIComponent });
+      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var BACKUP_LOTE_BYTES = 64; var CANCELAR = ' + (cancelar ? "true" : "false") + ';'
+        + ' Date.now = function(){ return 1700000000000; };'
+        + ' function temIndexedDB(){ return true; } async function dbOpen(){ return {}; }'
+        + ' function progressoCancelado(){ return CANCELAR; }'
+        + ' var NO_BANCO = ' + JSON.stringify(fotosNoBanco) + ';'
+        + ' async function fotosLerLote(db, refs){ var m = new Map(); refs.forEach(function(id){ if(NO_BANCO[id]) m.set(id, NO_BANCO[id]); }); return m; }', X);
+      vm.runInContext(HTML.match(/\nconst __BACKUP_CAMPOS_EXCLUIR = new Set\(\[[^\]]*\]\);/)[0].replace("const ", "var "), X);
+      vm.runInContext(HTML.match(/\nconst __BACKUP_V2_MARCA = [^\n]*/)[0].replace("const ", "var "), X);
+      for(const f of ["ehFotoRefPersist", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "fotosColetarRefs", "__fotosTrocarNoLugar", "jsonEmPartes", "backupV2ParaCadaLinha", "backupV2EmPartes", "backupV2AnotarNome", "backupV2Rotulo", "backupV2EmBlobs", "__backupV2NovoEstado", "__backupV2AplicarLinha", "interpretarTextoBackup"]) vm.runInContext(funcao(f), X);
+      X.STATE = { ui:{ screen:"x" }, chave:"cfg", oneDrivePendentes:[1,2],
+        projetosSimples:[{ id:"p1", nome:"Vylor", areas:[{ id:"a1", nome:"Classificação", maquinas:[{ id:"m1", nome:"Classificadora", foto:"idbfoto:f1",
+          tarefas:[{ id:"t1", nome:"Operação", riscos:[
+            { id:"r1", nome:"Prensamento", foto:"idbfoto:f2", fotosOutras:["idbfoto:f3", "data:image/jpeg;base64,Tk9WQQ=="] },
+            { id:"r2", nome:"Sem foto", foto:null, fotosOutras:[] } ] }] }] }] }],
+        projetos:[] };
+      return X;
+    };
+    const trocaRefs = (txt, banco)=> txt.replace(/"idbfoto:([a-z0-9-]+)"/g, (m, id)=> banco[id] ? JSON.stringify(banco[id]) : m);
+    await ta("com todas as fotos no banco: mesmo arquivo do formato v2, com as fotos no lugar das referencias", async ()=>{
+      const X = mkX(FOTOS, false);
+      const antes = JSON.stringify(X.STATE);
+      const partes = []; X.backupV2EmPartes(partes);
+      const esperado = trocaRefs(partes.join(""), FOTOS);
+      const res = await vm.runInContext("backupV2EmBlobs()", X);
+      const txt = await res.blob.text();
+      eq(txt, esperado);
+      eq(res.foraN, 0); eq(res.fotos, 3); eq(txt.indexOf("idbfoto:"), -1);
+      eq(JSON.stringify(X.STATE), antes, "STATE intocado");
+    });
+    await ta("foto ausente nao trava: a referencia fica, o fim lista onde e a importacao ignora essa linha", async ()=>{
+      const banco = { f1: FOTOS.f1, f3: FOTOS.f3 };
+      const X = mkX(banco, false);
+      const antes = JSON.stringify(X.STATE);
+      const res = await vm.runInContext("backupV2EmBlobs()", X);
+      const txt = await res.blob.text();
+      eq(res.foraN, 1); eq(res.fotos, 2);
+      eq(res.fora.length, 1); eq(res.fora[0].onde, "Vylor › Classificação › Classificadora › Operação › Prensamento"); eq(res.fora[0].n, 1);
+      eq((txt.match(/"idbfoto:f2"/g) || []).length, 1);
+      const ultima = JSON.parse(txt.trim().split("\n").pop());
+      eq(ultima.t, "fim"); eq(ultima.fotosForaDoArquivo, 1);
+      X.TXT = txt;
+      const data = vm.runInContext("interpretarTextoBackup(TXT)", X);
+      eq(data.projetosSimples.length, 1);
+      const r = data.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos;
+      eq(r.length, 2); eq(r[0].foto, "idbfoto:f2"); eq(r[0].fotosOutras[0], FOTOS.f3); eq(data.projetosSimples[0].areas[0].maquinas[0].foto, FOTOS.f1);
+      eq(data.chave, "cfg"); eq(data.oneDrivePendentes, undefined, "cache do aparelho continua fora do backup");
+      eq(JSON.stringify(X.STATE), antes, "STATE intocado");
+    });
+    await ta("parar no meio nao gera arquivo", async ()=>{
+      const X = mkX(FOTOS, true);
+      eq(await vm.runInContext("backupV2EmBlobs()", X), null);
+    });
+
+    console.log("\n[t244b] pasta local: temporario que nao vira final e fotos gravadas aos poucos");
+    const mkFS = (opcoes)=>{
+      const arquivos = new Map(), log = [];
+      const mkDir = (caminho)=>({
+        kind:"directory",
+        async getDirectoryHandle(n){ return mkDir(caminho + "/" + n); },
+        async getFileHandle(n){ const p = caminho + "/" + n; return {
+          kind:"file",
+          async createWritable(){ let buf = ""; return { async write(x){ buf = (typeof x === "string") ? x : ("<" + (x.size) + " bytes>" + (x.__txt || "")); if(typeof x !== "string") buf = await x.text(); }, async close(){ arquivos.set(p, buf); log.push("grava " + p); } }; },
+          async getFile(){ const c = arquivos.get(p) || ""; return { size: new Blob([c]).size, async text(){ return c; } }; },
+          async move(novo){ if(opcoes.moveFalha) throw new Error("NoModificationAllowedError"); const c = arquivos.get(p); arquivos.delete(p); arquivos.set(caminho + "/" + novo, c); log.push("move " + novo); } }; },
+        async removeEntry(n){ if(opcoes.removeFalha && opcoes.removeFalha-- > 0) throw new Error("em uso"); if(!arquivos.has(caminho + "/" + n)){ const e = new Error("x"); e.name = "NotFoundError"; throw e; } arquivos.delete(caminho + "/" + n); log.push("apaga " + n); },
+        async *entries(){ for(const k of arquivos.keys()){ if(k.startsWith(caminho + "/") && k.slice(caminho.length + 1).indexOf("/") < 0) yield [k.slice(caminho.length + 1), { kind:"file" }]; } }
+      });
+      return { raiz: mkDir("R"), arquivos, log };
+    };
+    const mkP = (fotosNoBanco)=>{
+      const X = vm.createContext({ Blob, JSON, Math, String, Number, Set, Map, Array, Object, Promise, setTimeout, Uint8Array, atob, decodeURIComponent, console });
+      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var SUBPASTA_BACKUP = "Backup"; var __pastaSyncDeNovo = false; var AGORA = 1700000000000; Date.now = function(){ return AGORA; };'
+        + ' function temIndexedDB(){ return true; } async function dbOpen(){ return {}; } function ehComputadorDeMesa(){ return true; }'
+        + ' var NO_BANCO = ' + JSON.stringify(fotosNoBanco) + ';'
+        + ' async function fotosLerLote(db, refs){ var m = new Map(); refs.forEach(function(id){ if(NO_BANCO[id]) m.set(id, NO_BANCO[id]); }); return m; }'
+        + ' var SUBPASTA_FOTOS_BACKUP = "Fotos", PASTA_FOTOS_POR_VEZ = 2, PASTA_FOTOS_INTERVALO_MS = 110000, PASTA_FOTOS_TEMPO_MAX_MS = 45000, PASTA_FOTOS_AUSENTE_ESPERA_MS = 1800000;'
+        + ' var __pastaFotosGravadas = null, __pastaFotosUltimaRodada = 0, __pastaFotosResumo = null, __pastaFotosFalhas = new Map(), __pastaFotosAusentes = new Map(), __pastaTmpPendentes = [];', X);
+      for(const f of ["ehFotoRefPersist", "fotosColetarRefs", "pastaTmpLembrarApagar", "pastaTmpTentarApagar", "pastaFotosExtensao", "pastaFotosDataUrlParaBlob", "pastaFotosIdsEmUso", "pastaFotosListar", "pastaFotosResumoTexto", "pastaFotosGravarLote", "gravarItemNaPasta"]) vm.runInContext(funcao(f), X);
+      return X;
+    };
+    await ta("move recusado: o item e gravado direto no nome final e o .tmp sai", async ()=>{
+      const X = mkP({}); const fs1 = mkFS({ moveFalha:true }); X.BASE = fs1.raiz;
+      await vm.runInContext('gravarItemNaPasta(BASE, { pasta:["Simplificado","P (p1)"], arquivo:"risco_r1.json", dados:{ id:"r1", nome:"Prensamento" } })', X);
+      eq(fs1.arquivos.get("R/Backup/Simplificado/P (p1)/risco_r1.json"), JSON.stringify({ id:"r1", nome:"Prensamento" }));
+      eq(fs1.arquivos.has("R/Backup/Simplificado/P (p1)/risco_r1.json.tmp"), false);
+    });
+    await ta("move funcionando: caminho de sempre, sem gravar duas vezes", async ()=>{
+      const X = mkP({}); const fs1 = mkFS({}); X.BASE = fs1.raiz;
+      await vm.runInContext('gravarItemNaPasta(BASE, { pasta:["Simplificado"], arquivo:"risco_r2.json", dados:{ id:"r2" } })', X);
+      eq(fs1.log.filter(l => l.startsWith("grava")).length, 1); ok(fs1.log.indexOf("move risco_r2.json") >= 0);
+    });
+    await ta("OneDrive segurando o .tmp: o final fica gravado, o .tmp fica anotado e sai na rodada seguinte", async ()=>{
+      const X = mkP({}); const fs1 = mkFS({ moveFalha:true, removeFalha:1 }); X.BASE = fs1.raiz;
+      await vm.runInContext('gravarItemNaPasta(BASE, { pasta:["Simplificado"], arquivo:"_tarefa.json", dados:{ id:"t1" } })', X);
+      ok(fs1.arquivos.has("R/Backup/Simplificado/_tarefa.json")); ok(fs1.arquivos.has("R/Backup/Simplificado/_tarefa.json.tmp"));
+      eq(X.__pastaTmpPendentes.length, 1);
+      eq(await vm.runInContext("pastaTmpTentarApagar()", X), 1);
+      ok(!fs1.arquivos.has("R/Backup/Simplificado/_tarefa.json.tmp")); ok(fs1.arquivos.has("R/Backup/Simplificado/_tarefa.json"));
+      vm.runInContext('pastaTmpLembrarApagar(BASE, "risco_r1.json")', X); eq(X.__pastaTmpPendentes.length, 0, "nome sem .tmp nunca entra na lista");
+    });
+    await ta("fotos: grava so as que faltam, aos poucos, com o id no nome, e o conteudo e a imagem de verdade", async ()=>{
+      const banco = { "a1": "data:image/jpeg;base64,QUFBQQ==", "b2": "data:image/png;base64,QkJC", "c3": "data:image/jpeg;base64,Q0NDQw==" };
+      const X = mkP(banco); const fs1 = mkFS({}); X.BASE = fs1.raiz;
+      fs1.arquivos.set("R/Backup/Fotos/a1.jpg", "AAAA");
+      X.STATE = { projetosSimples:[{ id:"p", foto:"idbfoto:a1", areas:[{ maquinas:[{ foto:"idbfoto:b2", fotosOutras:["idbfoto:c3", "idbfoto:zz"] }] }] }], projetos:[] };
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 2);
+      eq(fs1.arquivos.get("R/Backup/Fotos/b2.png"), "BBB"); eq(fs1.arquivos.get("R/Backup/Fotos/c3.jpg"), "CCCC");
+      eq(fs1.log.filter(l => l.indexOf("a1") >= 0).length, 0, "a que ja estava na pasta nao e regravada");
+      eq(X.__pastaFotosResumo.total, 4); eq(X.__pastaFotosResumo.naPasta, 3); eq(X.__pastaFotosResumo.ausentes, 0, "limite da rodada atingido antes de olhar a quarta");
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 0, "antes do intervalo nao roda de novo");
+      vm.runInContext("AGORA += 120000", X);
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 0, "a que falta nao esta neste aparelho");
+      eq(X.__pastaFotosResumo.ausentes, 1); eq(X.__pastaFotosResumo.naPasta, 3);
+      ok(fs1.log.every(l => !l.startsWith("apaga")), "nunca apaga nada");
+    });
+    await ta("fotos: limite por rodada e so no computador", async ()=>{
+      const banco = { "a": "data:image/jpeg;base64,QQ==", "b": "data:image/jpeg;base64,Qg==", "c": "data:image/jpeg;base64,Qw==" };
+      const X = mkP(banco); const fs1 = mkFS({}); X.BASE = fs1.raiz;
+      X.STATE = { projetosSimples:[{ fotos:["idbfoto:a","idbfoto:b","idbfoto:c"] }], projetos:[] };
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 2);
+      vm.runInContext("AGORA += 120000", X);
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 1);
+      const Y = mkP(banco); const fs2 = mkFS({}); Y.BASE = fs2.raiz; Y.STATE = X.STATE;
+      vm.runInContext("ehComputadorDeMesa = function(){ return false; }", Y);
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", Y), 0); eq(fs2.arquivos.size, 0);
     });
   }
 

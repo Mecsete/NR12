@@ -3685,7 +3685,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "11/12/2026 17:56";
+const APP_BUILD = "11/12/2026 18:27";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -4000,14 +4000,20 @@ async function salvarBlobNaPasta(subpasta, blob, filename){
     // Promove o temporário para o nome final. move() é suportado nos mesmos
     // navegadores que suportam showDirectoryPicker; se não existir, recorre a
     // copiar o conteúdo já confirmado para o arquivo final e então apagar o temporário.
+    // Mesma correção de gravarItemNaPasta (11/12/2026): move() recusado porque
+    // o OneDrive segura o temporário recém-criado → grava direto no nome final.
+    let promovido = false;
     if(typeof fileHandleTemp.move === "function"){
-      await fileHandleTemp.move(filename);
-    }else{
+      try{ await fileHandleTemp.move(filename); promovido = true; }catch(eMover){}
+    }
+    if(!promovido){
       const fileHandleFinal = await dir.getFileHandle(filename, {create:true});
       const writableFinal = await fileHandleFinal.createWritable();
       await writableFinal.write(arquivoGravado);
       await writableFinal.close();
-      await dir.removeEntry(nomeTemp);
+      const finalGravado = await fileHandleFinal.getFile();
+      if(finalGravado.size !== blob.size) return false;
+      try{ await dir.removeEntry(nomeTemp); }catch(e3){ pastaTmpLembrarApagar(dir, nomeTemp); }
     }
     return true;
   }catch(e){ return false; }
@@ -4204,14 +4210,178 @@ async function gravarItemNaPasta(base, item){
     try{ await dir.removeEntry(nomeTemp); }catch(e2){}
     throw new Error("Gravação incompleta — arquivo temporário descartado");
   }
+  /* 11/12/2026 — CASO REAL: 591 arquivos da pasta (191 riscos, 46 máquinas,
+     tarefas, áreas) existiam só como ".tmp". O move() logo depois de gravar o
+     temporário falhava — o OneDrive segura o arquivo recém-criado para
+     enviá-lo à nuvem —, o erro escapava, o item ficava sem o arquivo final e
+     era regravado a cada ciclo de 2 minutos, falhando de novo, sem fim.
+     Agora, se o move() falhar, o conteúdo (já conferido acima) é gravado
+     direto no nome final. A gravação do navegador já é atômica: ele escreve
+     num arquivo de troca e só substitui o final no close(). O temporário só
+     é apagado depois de o final ser conferido; se o OneDrive ainda o estiver
+     segurando, fica anotado e sai numa rodada seguinte. */
+  let promovido = false;
   if(typeof fileHandleTemp.move === "function"){
-    await fileHandleTemp.move(item.arquivo);
-  }else{
+    try{ await fileHandleTemp.move(item.arquivo); promovido = true; }catch(eMover){}
+  }
+  if(!promovido){
     const fileHandleFinal = await dir.getFileHandle(item.arquivo, {create:true});
     const writableFinal = await fileHandleFinal.createWritable();
     await writableFinal.write(conteudo);
     await writableFinal.close();
-    await dir.removeEntry(nomeTemp);
+    const finalGravado = await fileHandleFinal.getFile();
+    if(finalGravado.size !== arquivoGravado.size) throw new Error("Gravação incompleta do arquivo final — o temporário fica guardado");
+    try{ await dir.removeEntry(nomeTemp); }catch(e3){ pastaTmpLembrarApagar(dir, nomeTemp); }
+  }
+}
+/* TEMPORÁRIOS QUE FICARAM PARA TRÁS (11/12/2026). Quando o arquivo final já
+   foi gravado e conferido mas o OneDrive ainda segura o ".tmp", ele fica
+   anotado aqui e sai numa rodada seguinte da pasta. Só entra nesta lista um
+   temporário cujo arquivo final já está gravado e conferido. */
+let __pastaTmpPendentes = [];
+function pastaTmpLembrarApagar(dir, nome){
+  if(!dir || !/\.tmp$/.test(String(nome||""))) return;
+  if(__pastaTmpPendentes.length >= 500) return;
+  __pastaTmpPendentes.push({ dir, nome });
+}
+async function pastaTmpTentarApagar(){
+  if(!__pastaTmpPendentes.length) return 0;
+  const ainda = [];
+  let n = 0;
+  for(const x of __pastaTmpPendentes){
+    try{ await x.dir.removeEntry(x.nome); n++; }
+    catch(e){ if(!(e && e.name === "NotFoundError")) ainda.push(x); }
+  }
+  __pastaTmpPendentes = ainda;
+  return n;
+}
+/* FOTOS NA PASTA LOCAL (11/12/2026).
+   Desde que as fotos passaram a ser guardadas por referência (setembro), o
+   arquivo de cada item na pasta Backup só cita a foto pela referência curta: a
+   pasta tinha todos os textos e nenhuma foto nova. Aqui cada foto vira um
+   arquivo de imagem em Backup/Fotos, com o próprio id no nome — o mesmo id
+   que o arquivo do item cita. Regras:
+     - só no computador (no celular, gigabytes de foto encheriam o aparelho);
+     - aos poucos: no máximo PASTA_FOTOS_POR_VEZ fotos por rodada e uma
+       rodada a cada PASTA_FOTOS_INTERVALO_MS — gravar milhares de arquivos
+       de uma vez na pasta do OneDrive já travou o computador (ver LENTIDAO
+       DO COMPUTADOR);
+     - nunca apaga foto da pasta, nem quando ela sai do app;
+     - foto que não está neste aparelho fica para quando chegar;
+     - o que já está na pasta é lido da própria pasta, uma vez por sessão.
+   Só lê o banco e grava arquivos novos: o STATE não muda. */
+const SUBPASTA_FOTOS_BACKUP = "Fotos";
+const PASTA_FOTOS_POR_VEZ = 40;
+const PASTA_FOTOS_INTERVALO_MS = 110 * 1000;
+const PASTA_FOTOS_TEMPO_MAX_MS = 45 * 1000;
+const PASTA_FOTOS_AUSENTE_ESPERA_MS = 30 * 60 * 1000;
+let __pastaFotosGravadas = null;     // ids já na pasta (lido da pasta na 1ª rodada da sessão)
+let __pastaFotosUltimaRodada = 0;
+let __pastaFotosResumo = null;       // { total, naPasta, ausentes } — para a tela
+const __pastaFotosFalhas = new Map();   // id → tentativas que falharam (desiste na 3ª, nesta sessão)
+const __pastaFotosAusentes = new Map(); // id → quando se viu que a foto não está neste aparelho
+function pastaFotosExtensao(dataUrl){
+  const m = /^data:image\/([a-z0-9.+-]+)[;,]/i.exec(String(dataUrl||""));
+  const tipo = m ? m[1].toLowerCase() : "jpeg";
+  if(tipo === "jpeg" || tipo === "jpg" || tipo === "pjpeg") return "jpg";
+  if(tipo === "svg+xml") return "svg";
+  return tipo.replace(/[^a-z0-9]/g, "") || "jpg";
+}
+function pastaFotosDataUrlParaBlob(dataUrl){
+  const s = String(dataUrl||"");
+  const virgula = s.indexOf(",");
+  const meta = s.slice(5, virgula);
+  const tipo = meta.split(";")[0] || "application/octet-stream";
+  const corpo = s.slice(virgula + 1);
+  if(meta.indexOf(";base64") < 0) return new Blob([decodeURIComponent(corpo)], { type: tipo });
+  const bin = atob(corpo);
+  const bytes = new Uint8Array(bin.length);
+  for(let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+  return new Blob([bytes], { type: tipo });
+}
+function pastaFotosIdsEmUso(){
+  const ids = new Set();
+  fotosColetarRefs(STATE.projetosSimples, ids);
+  fotosColetarRefs(STATE.projetos, ids);
+  return ids;
+}
+async function pastaFotosListar(dirFotos){
+  const ids = new Set();
+  for await (const [nome, h] of dirFotos.entries()){
+    if(!h || h.kind !== "file") continue;
+    if(/\.(crswap|tmp)$/i.test(nome)) continue;
+    const p = nome.lastIndexOf(".");
+    ids.add(p > 0 ? nome.slice(0, p) : nome);
+  }
+  return ids;
+}
+function pastaFotosResumoTexto(){
+  const r = __pastaFotosResumo;
+  if(!r) return "Fotos na pasta: conferindo na próxima rodada…";
+  let h = `Fotos na pasta: <b>${r.naPasta} de ${r.total}</b>`;
+  if(r.naPasta >= r.total) return h + " — todas guardadas.";
+  h += " — as que faltam vão sendo gravadas aos poucos.";
+  if(r.ausentes > 0) h += ` ${r.ausentes} ainda não ${r.ausentes===1?'está':'estão'} neste computador e ${r.ausentes===1?'entra quando chegar':'entram quando chegarem'} pela sincronização.`;
+  return h;
+}
+function pastaFotosResumoHtml(){
+  if(!ehComputadorDeMesa()) return "";
+  return `<div class="field-hint" id="pastaFotosResumo" style="margin-top:6px">${pastaFotosResumoTexto()}</div>`;
+}
+async function pastaFotosGravarLote(base){
+  if(!ehComputadorDeMesa() || !temIndexedDB()) return 0;
+  if(Date.now() - __pastaFotosUltimaRodada < PASTA_FOTOS_INTERVALO_MS) return 0;
+  __pastaFotosUltimaRodada = Date.now();
+  try{
+    const ids = pastaFotosIdsEmUso();
+    const dirBackup = await base.getDirectoryHandle(SUBPASTA_BACKUP, {create:true});
+    const dirFotos = await dirBackup.getDirectoryHandle(SUBPASTA_FOTOS_BACKUP, {create:true});
+    if(!__pastaFotosGravadas) __pastaFotosGravadas = await pastaFotosListar(dirFotos);
+    const inicio = Date.now();
+    const faltam = [];
+    ids.forEach(id => {
+      if(__pastaFotosGravadas.has(id)) return;
+      if((__pastaFotosFalhas.get(id) || 0) >= 3) return;
+      const ausenteDesde = __pastaFotosAusentes.get(id);
+      if(ausenteDesde && inicio - ausenteDesde < PASTA_FOTOS_AUSENTE_ESPERA_MS) return;
+      faltam.push(id);
+    });
+    let gravadas = 0;
+    if(faltam.length > 0){
+      const db = await dbOpen();
+      for(let i = 0; i < faltam.length && gravadas < PASTA_FOTOS_POR_VEZ; i += 5){
+        // Edição nova esperando: os itens vão primeiro; as fotos continuam depois.
+        if(__pastaSyncDeNovo || Date.now() - inicio > PASTA_FOTOS_TEMPO_MAX_MS) break;
+        const lote = new Set(faltam.slice(i, i + 5));
+        const mapa = await fotosLerLote(db, lote);
+        for(const id of lote){
+          const dataUrl = mapa.get(id);
+          if(gravadas >= PASTA_FOTOS_POR_VEZ) break;
+          if(dataUrl === undefined){ __pastaFotosAusentes.set(id, Date.now()); continue; }
+          __pastaFotosAusentes.delete(id);
+          try{
+            const blob = pastaFotosDataUrlParaBlob(dataUrl);
+            const fh = await dirFotos.getFileHandle(id + "." + pastaFotosExtensao(dataUrl), {create:true});
+            const w = await fh.createWritable();
+            await w.write(blob);
+            await w.close();
+            const f = await fh.getFile();
+            if(f.size !== blob.size) throw new Error("tamanho diferente do esperado");
+            __pastaFotosGravadas.add(id);
+            gravadas++;
+          }catch(e){ __pastaFotosFalhas.set(id, (__pastaFotosFalhas.get(id) || 0) + 1); }
+        }
+        mapa.clear();
+      }
+    }
+    let naPasta = 0, ausentes = 0;
+    ids.forEach(id => { if(__pastaFotosGravadas.has(id)) naPasta++; else if(__pastaFotosAusentes.has(id)) ausentes++; });
+    __pastaFotosResumo = { total: ids.size, naPasta, ausentes };
+    if(typeof document !== "undefined"){ const el = document.getElementById("pastaFotosResumo"); if(el) el.innerHTML = pastaFotosResumoTexto(); }
+    return gravadas;
+  }catch(e){
+    console.warn("Fotos na pasta local: rodada interrompida (tenta de novo na próxima)", e && e.message);
+    return 0;
   }
 }
 /* Apaga o arquivo de um item específico dentro da subpasta Backup (usado quando
@@ -4446,6 +4616,10 @@ async function __sincronizarPastaUmaPassada(){
       __pastaGravadosDesdeCheckpoint = 0;
       await assinaturasPastaGravar();
     }
+    /* 11/12/2026: temporários que ficaram para trás e fotos na pasta — ver
+       pastaTmpTentarApagar e pastaFotosGravarLote. Nenhum dos dois lança erro. */
+    await pastaTmpTentarApagar();
+    await pastaFotosGravarLote(base);
     __syncStatusAtual = "ok";
     __avisouPermissaoExpirada = false;
     // Guarda o horário só em memória; ele é persistido "de carona" na próxima
@@ -29743,7 +29917,9 @@ function screenSimplesConfigBackup(){
   ` : STATE.pastaConfigNome ? `
   <div class="card card-pad">
     <div class="pasta-nome" style="font-weight:800;font-size:14px">${ic('folder')} ${STATE.pastaConfigNome}</div>
-    <p style="font-size:12.5px;color:var(--ink-dim);margin-top:4px">Dentro dela, o app usa duas subpastas: <b>${SUBPASTA_BACKUP}</b> e <b>${SUBPASTA_DOWNLOADS}</b>. A cada área, máquina, tarefa ou risco criado, editado ou excluído, a pasta Backup é atualizada automaticamente (só o item que mudou — o resto não é tocado). As fotos vão junto, dentro do arquivo de cada máquina ou risco. Se essa pasta for a do app OneDrive do aparelho, cada alteração sincroniza com a nuvem sozinha.</p>
+    <p style="font-size:12.5px;color:var(--ink-dim);margin-top:4px">Dentro dela, o app usa duas subpastas: <b>${SUBPASTA_BACKUP}</b> e <b>${SUBPASTA_DOWNLOADS}</b>. A cada área, máquina, tarefa ou risco criado, editado ou excluído, a pasta Backup é atualizada automaticamente (só o item que mudou — o resto não é tocado). As fotos ficam na subpasta <b>${SUBPASTA_BACKUP}/${SUBPASTA_FOTOS_BACKUP}</b>, uma imagem por foto, gravadas só no computador. Se essa pasta for a do app OneDrive do aparelho, cada alteração sincroniza com a nuvem sozinha. <button type="button" class="info-btn" style="vertical-align:middle" onclick="App.alternarAjudaBackup('ajudaPastaFotos')" title="Como a pasta guarda textos e fotos">${ic('info')}</button></p>
+    <div id="ajudaPastaFotos" class="info-box" style="${ajudaBackupAberta('ajudaPastaFotos') ? '' : 'display:none'}"><b>Como a pasta guarda tudo:</b> cada área, máquina, tarefa e risco vira um arquivo de texto, e cada foto vira uma imagem na subpasta Fotos. O arquivo do item cita a foto pelo nome. Exemplo: o risco <i>Corte dos dedos na lâmina</i> fica em <i>Backup/Simplificado/…/risco_….json</i> e cita <i>idbfoto:1a2b-c3d4</i>; a foto é o arquivo <i>Backup/Fotos/1a2b-c3d4.jpg</i>, que abre em qualquer visualizador de imagem. As fotos são gravadas aos poucos, cerca de 40 a cada 2 minutos, para não pesar no computador, e nunca são apagadas desta pasta. No celular, a pasta guarda só os textos.</div>
+    ${pastaFotosResumoHtml()}
   </div>
   <button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="App.escolherPastaBase()">${ic('folder')} Trocar pasta</button>
   <button class="btn btn-danger btn-block" style="margin-top:8px" onclick="App.removerPastaBase()">${ic('trash')} Remover pasta configurada</button>
@@ -29753,8 +29929,10 @@ function screenSimplesConfigBackup(){
   </div>
   <button class="btn btn-primary btn-block" style="margin-top:8px" onclick="App.escolherPastaBase()">${ic('folder')} Escolher pasta</button>
   `}
-  <div class="section-title">Backup · Arquivo completo (.json)</div>
+  <div class="section-title">Backup · Arquivo completo (.json) <button type="button" class="info-btn" onclick="App.alternarAjudaBackup('ajudaBackupArquivo')" title="O que vai no arquivo">${ic('info')}</button></div>
+  <div id="ajudaBackupArquivo" class="info-box" style="margin:0 0 8px;${ajudaBackupAberta('ajudaBackupArquivo') ? '' : 'display:none'}"><b>O que vai no arquivo:</b> todos os projetos deste aparelho, com textos, decisões do laudo e as fotos dentro do próprio arquivo. Ele é montado item por item, então funciona mesmo com vários GB; um painel mostra o andamento e dá para parar. <b>Foto que não está neste aparelho</b> (perdida aqui ou ainda não baixada da nuvem) não trava o backup: ele termina e mostra abaixo do botão quais ficaram de fora. Exemplo: <i>1 foto ficou fora: Vylor › Classificação 3º piso › Classificadora SZ-5254 › Operação normal › Prensamento dos dedos</i>. Para incluí-la, toque em <b>Devolver fotos — o projeto inteiro</b>, mais abaixo, e exporte de novo. O arquivo abre e importa no computador.</div>
   <button class="btn btn-primary btn-block" onclick="App.exportarBackup()">${ic('download')} Exportar backup (.json) — ${STATE.projetosSimples.length} projeto(s) / ${linhas.length} risco(s)</button>
+  ${backupResumoHtml()}
   <button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="document.getElementById('fileImport').click()">${ic('upload')} Importar backup (.json)</button>
   <p style="text-align:center;font-size:11px;color:var(--ink-faint);margin-top:16px">Versão ${APP_BUILD}</p>
   <div class="section-title">Backup · Recuperar fotos perdidas</div>
@@ -30220,11 +30398,16 @@ const __BACKUP_V2_MARCA = '{"__formatoBackup":"apr-v2"';
 // Caches internos deste aparelho que não devem viajar num backup (são
 // por-aparelho; levá-los junto confundia o controle de envio do destino).
 const __BACKUP_CAMPOS_EXCLUIR = new Set(["projetosSimples","projetos","oneDriveAssinaturasSimples","oneDriveAssinaturasCompleto","oneDrivePendentes","oneDriveDeltaFila","oneDriveJaExistentes","arquivosCorrompidosIgnorados","logSincronizacao","oneDriveStatusPendente","oneDriveIndiceNuvem","exclusoesConfirmadas","oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);
-function backupV2EmPartes(partes){
+/* Percorre as linhas do backup v2 na ordem do arquivo (cabeçalho, depois
+   cada item) e entrega cada uma a `emitir`. É a ÚNICA definição da ordem e
+   do conteúdo das linhas: backupV2EmPartes (texto em memória) e
+   backupV2EmBlobs (arquivo montado item a item, com as fotos) usam esta
+   mesma função — os dois saem no mesmo formato. (11/12/2026) */
+function backupV2ParaCadaLinha(emitir){
   const resto = {};
   for(const k in STATE){ if(!__BACKUP_CAMPOS_EXCLUIR.has(k)) resto[k] = STATE[k]; }
-  jsonEmPartes({ __formatoBackup:"apr-v2", geradoEm: Date.now(), resto }, partes); partes.push("\n");
-  const linha = (obj) => { jsonEmPartes(obj, partes); partes.push("\n"); };
+  emitir({ __formatoBackup:"apr-v2", geradoEm: Date.now(), resto });
+  const linha = emitir;
   const sem = (obj, chave) => { const o={}; for(const k in obj){ if(k!==chave) o[k]=obj[k]; } return o; };
   for(const p of (STATE.projetosSimples||[])){
     linha({t:"pS", d:sem(p,"areas")});
@@ -30254,6 +30437,84 @@ function backupV2EmPartes(partes){
       }
     }
   }
+}
+function backupV2EmPartes(partes){
+  backupV2ParaCadaLinha(obj => { jsonEmPartes(obj, partes); partes.push("\n"); });
+}
+/* BACKUP MONTADO ITEM POR ITEM (11/12/2026).
+   Antes, o backup carregava TODAS as fotos na memória de uma vez e só então
+   montava o arquivo. Com o volume atual (2 GB+ de fotos), o navegador não
+   aguentava e o botão não entregava arquivo nenhum. E uma única foto que
+   faltasse no aparelho interrompia o backup inteiro.
+   Agora cada linha (um item) é montada sozinha: lê do banco só as fotos
+   daquele item, transforma em pedaço de arquivo, solta da memória e segue
+   para o próximo. O STATE nunca é tocado — as fotos entram numa CÓPIA da
+   linha —, então a sincronização, rodando ao mesmo tempo, não vê diferença.
+   Foto que não está neste aparelho (perdida aqui ou ainda não baixada) não
+   trava mais: a referência dela fica no arquivo, o backup termina e a lista
+   do que ficou de fora vai na última linha do arquivo e na tela de Backup.
+   A importação ignora essa última linha (ela não tem "d"). */
+const BACKUP_LOTE_BYTES = 4 * 1024 * 1024;
+function backupV2AnotarNome(nomes, l){
+  const nome = (l && l.d && l.d.nome) ? String(l.d.nome) : "";
+  switch(l && l.t){
+    case "pS": case "pC": nomes.p = nome; nomes.a = ""; nomes.m = ""; nomes.t = ""; break;
+    case "aS": case "aC": nomes.a = nome; nomes.m = ""; nomes.t = ""; break;
+    case "mS": case "mC": nomes.m = nome; nomes.t = ""; break;
+    case "tS": case "tC": nomes.t = nome; break;
+  }
+}
+function backupV2Rotulo(nomes, l){
+  const t = l && l.t;
+  if(!t) return "configurações do app";
+  const nivel = ({ p:1, a:2, m:3, t:4, r:5, g:5 })[t[0]] || 1;
+  const cadeia = [nomes.p, nomes.a, nomes.m, nomes.t].slice(0, Math.min(nivel, 4));
+  if(nivel === 5) cadeia.push((l.d && l.d.nome) || "risco");
+  return cadeia.map(s => s || "(sem nome)").join(" › ");
+}
+async function backupV2EmBlobs(aoAvancar){
+  const linhas = [];
+  backupV2ParaCadaLinha(o => { linhas.push(o); });
+  const total = linhas.length;
+  const db = temIndexedDB() ? await dbOpen() : null;
+  const blobs = [], fora = [], nomes = {};
+  let lote = [], loteTam = 0, fotos = 0, foraN = 0;
+  const descarregar = () => { if(lote.length){ blobs.push(new Blob(lote)); lote = []; loteTam = 0; } };
+  const escrever = (obj) => {
+    const partes = [];
+    jsonEmPartes(obj, partes); partes.push("\n");
+    for(let k = 0; k < partes.length; k++){ lote.push(partes[k]); loteTam += partes[k].length; }
+    if(loteTam >= BACKUP_LOTE_BYTES) descarregar();
+  };
+  for(let i = 0; i < total; i++){
+    if(progressoCancelado()) return null;
+    const original = linhas[i];
+    let obj = original;
+    backupV2AnotarNome(nomes, original);
+    const refs = new Set();
+    fotosColetarRefs(original, refs);
+    if(refs.size > 0){
+      const mapa = db ? await fotosLerLote(db, refs) : new Map();
+      if(mapa.size > 0){
+        obj = clonarCompartilhandoFotos(original); // cópia da estrutura: o original continua só com as referências
+        const contador = { n: 0 };
+        __fotosTrocarNoLugar(obj, mapa, contador);
+        fotos += contador.n;
+      }
+      const faltam = refs.size - mapa.size;
+      if(faltam > 0){ foraN += faltam; fora.push({ onde: backupV2Rotulo(nomes, original), n: faltam }); }
+      mapa.clear();
+    }
+    escrever(obj);
+    linhas[i] = null; // linha já escrita: solta
+    if(i % 100 === 0){
+      if(aoAvancar) aoAvancar(i, total, fotos);
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  if(foraN > 0) escrever({ t:"fim", fotosForaDoArquivo: foraN, itens: fora });
+  descarregar();
+  return { blob: new Blob(blobs, { type:"application/json" }), linhas: total, fotos, foraN, fora };
 }
 function __backupV2NovoEstado(cabecalho){
   const data = Object.assign({}, (cabecalho && cabecalho.resto) || {});
@@ -30375,29 +30636,50 @@ async function exportarBackup(){
 }
 async function __exportarBackupInterno(){
   const filename = `backup_apr_${hoje()}.json`;
-  /* CARGA SOB DEMANDA: o app não lê mais foto nenhuma ao abrir, então o
-     STATE guarda referências. Um backup gerado assim sairia com
-     "idbfoto:abc" no lugar de cada foto — um arquivo que parece completo,
-     tem o tamanho errado e não devolve foto nenhuma na hora de restaurar.
-     Backup é a última linha de defesa: aqui as fotos são carregadas de
-     verdade, e a trava logo abaixo confere que não sobrou nenhuma. */
-  toast("Preparando o backup — carregando as fotos…");
-  const partes = await comFotosCarregadas(STATE.projetosSimples, async ()=>{
-    const ps = [];
-    backupV2EmPartes(ps); // formato v2 (uma linha por item) — importável em qualquer tamanho no computador
-    exigirSemReferenciaDeFoto(ps, "backup completo");
-    return ps;
-  });
-  const blob = new Blob(partes, {type:"application/json"});
-  salvarBlobNaPasta(SUBPASTA_BACKUP, blob, filename); // silencioso e em paralelo — já envia também ao OneDrive (o envio duplicado direto que existia aqui foi removido: mandava o mesmo backup duas vezes)
-  downloadBlobDireto(blob, filename);
+  /* Montado item por item, com as fotos lidas do banco uma linha de cada vez
+     (ver backupV2EmBlobs). A trava antiga — interromper tudo se sobrasse uma
+     referência de foto — virou a lista "ficaram fora", mostrada no fim: uma
+     foto ausente não pode mais impedir o backup de todo o resto. */
+  const meu = progressoAbrir("Gerando o backup completo", 0);
+  let res = null;
+  try{
+    res = await backupV2EmBlobs((feito, total, fotos) =>
+      progressoAtualizar(feito, total, `${fotos} foto${fotos===1?'':'s'} já no arquivo`));
+  }finally{ progressoFechar(meu); }
+  if(!res){ toast("Backup interrompido — nenhum arquivo foi gerado", false); return; }
+  salvarBlobNaPasta(SUBPASTA_BACKUP, res.blob, filename); // silencioso e em paralelo — já envia também ao OneDrive
+  downloadBlobDireto(res.blob, filename);
   // Guarda quando foi o último backup local de verdade (arquivo baixado no aparelho,
   // não apenas o que já está salvo no IndexedDB) — é o que permite avisar a pessoa
-  // antes que ela vá pra campo sem internet com um backup desatualizado. Esse arquivo
-  // sobrevive mesmo se o navegador apagar os dados do app sozinho (comum no iOS).
+  // antes que ela vá pra campo sem internet com um backup desatualizado.
   STATE.ultimoBackupLocalEm = Date.now();
+  STATE.ultimoBackupResumo = { em: STATE.ultimoBackupLocalEm, arquivo: filename, bytes: res.blob.size,
+    fotos: res.fotos, foraN: res.foraN, fora: res.fora.slice(0, 50) };
   dbSet(STATE);
-  toast("Backup exportado");
+  renderAdiavelSeDigitando();
+  if(res.foraN > 0) toast(`Backup exportado — ${res.foraN} foto${res.foraN===1?' ficou':'s ficaram'} fora por não estar${res.foraN===1?'':'em'} neste aparelho. A lista está na tela de Backup.`, false);
+  else toast("Backup exportado");
+}
+/* Tela de Backup: ajudas "i" (abertas só enquanto a pessoa quiser) e o
+   resumo do último backup, com o que ficou de fora. */
+const __ajudasBackupAbertas = new Set();
+function ajudaBackupAberta(id){ return __ajudasBackupAbertas.has(id); }
+function backupTamanhoTexto(bytes){
+  const b = Number(bytes) || 0;
+  if(b >= 1024*1024*1024) return (b/1024/1024/1024).toFixed(1).replace(".", ",") + " GB";
+  return Math.max(1, Math.round(b/1024/1024)) + " MB";
+}
+function backupResumoHtml(){
+  const r = STATE.ultimoBackupResumo;
+  if(!r) return "";
+  let h = `Último backup: ${escapeHtml(fmtQuandoSync(r.em))} · ${backupTamanhoTexto(r.bytes)} · ${r.fotos} foto${r.fotos===1?'':'s'} dentro do arquivo.`;
+  if(r.foraN > 0){
+    const itens = r.fora || [];
+    const lista = itens.slice(0, 5).map(x => escapeHtml(x.onde) + (x.n > 1 ? ` (${x.n} fotos)` : "")).join("; ");
+    const resto = itens.length - 5;
+    h += ` <b>${r.foraN} foto${r.foraN===1?' ficou':'s ficaram'} fora</b>, por não estar${r.foraN===1?'':'em'} neste aparelho: ${lista}${resto > 0 ? ` e mais ${resto} ite${resto===1?'m':'ns'}` : ""}.`;
+  }
+  return `<div class="field-hint" style="margin-top:6px">${h}</div>`;
 }
 /* Aviso proativo de backup local desatualizado — mostrado na tela inicial de cada
    módulo. Isso existe porque o navegador (principalmente no iOS/Safari) pode apagar
@@ -33359,6 +33641,11 @@ Devolver agora?`)) return;
     renderModalEntidade();
   },
   cancelarTrocaFotoOutra(){ __fotoTroca = null; renderModalEntidade(); },
+  alternarAjudaBackup(id){
+    if(__ajudasBackupAbertas.has(id)) __ajudasBackupAbertas.delete(id); else __ajudasBackupAbertas.add(id);
+    const el = document.getElementById(id);
+    if(el) el.style.display = __ajudasBackupAbertas.has(id) ? "" : "none";
+  },
   ajudaTrocaFoto(){
     __ajudaTrocaFotoDraft = fotoTrocaAjudaAberta() ? null : __draftEntity;
     const el = document.getElementById("ajudaTrocaFoto");

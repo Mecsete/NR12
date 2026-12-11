@@ -64,6 +64,16 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 11/12/2026 18:27
+
+**Backup completo que sai em qualquer tamanho e pasta local com as fotos.**
+
+- Exportar backup: o arquivo é montado item por item, lendo do banco só as fotos de cada item e soltando-as em seguida. Antes, todas as fotos iam para a memória de uma vez e o navegador não aguentava o volume atual (2 GB+).
+- Foto que não está no aparelho (perdida ou ainda não baixada) não interrompe mais o backup: ele termina, e a lista do que ficou de fora aparece na tela de Backup e na última linha do arquivo. O formato do arquivo é o mesmo; a importação não muda.
+- Pasta local: quando o OneDrive segura o arquivo temporário e a troca de nome falha, o item é gravado direto no nome final. Antes, 591 arquivos ficaram só como ".tmp" e eram regravados a cada 2 minutos, sem nunca terminar.
+- Pasta local: as fotos passam a ser gravadas em Backup/Fotos, uma imagem por foto, só no computador, cerca de 40 a cada 2 minutos. Nunca são apagadas dali.
+- Tela de Backup: texto da pasta corrigido ("as fotos vão junto" deixou de ser verdade em setembro), com ajuda "i" e exemplo na pasta e no backup completo.
+
 ## 11/12/2026 17:56
 
 **Sincronização automática que não para.**
