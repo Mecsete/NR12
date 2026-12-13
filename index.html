@@ -456,6 +456,12 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .laudo-acoes .btn{flex:1;min-width:150px;}
 .laudo-lista{display:block;}
 .laudo-card{margin-bottom:8px;position:relative;}
+.laudo-busca-fora{background:#FDECEA;border:1px solid #EF9A9A;border-left:5px solid #C62828;border-radius:12px;padding:10px 12px 12px;margin:0 0 12px;}
+.laudo-busca-fora-tit{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;color:#B71C1C;line-height:1.3;}
+.laudo-busca-fora-tit svg{width:18px;height:18px;flex-shrink:0;}
+.laudo-busca-fora .laudo-lista{margin-top:10px;}
+.laudo-card.laudo-card-outra{background:#FFF8F7;border:1.5px dashed #E57373;}
+.laudo-outra-tag{display:inline-block;margin-top:8px;font-size:10.5px;font-weight:800;color:#fff;background:#C62828;border-radius:999px;padding:2px 9px;letter-spacing:.02em;}
 .laudo-card.laudo-card-fora{overflow:hidden;}
 .laudo-card.laudo-card-fora .laudo-card-in{opacity:.45;}
 .laudo-card.laudo-card-fora::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 1.5px),rgba(198,40,40,.45) calc(50% - 1.5px),rgba(198,40,40,.45) calc(50% + 1.5px),transparent calc(50% + 1.5px));}
@@ -3685,7 +3691,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "11/12/2026 18:46";
+const APP_BUILD = "13/12/2026 16:28";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -27507,14 +27513,101 @@ function laudoFiltrar(itens, filtro){
     return true;
   });
 }
+/* BUSCA PELO NÚMERO DO ITEM (13/12/2026, pedido do engenheiro). "124.1.1" acha
+   o risco 124.1.1; parte do número também vale, sempre inteira entre os
+   pontos: "124" acha os riscos do equipamento 124 e "124.1" os da atividade 1
+   dele — "12" não traz o 124. O ponto no fim (ainda digitando "124.") é
+   ignorado. A busca por texto continua igual: um número que aparece no nome
+   (a TAG) também acha. */
+function laudoBuscaNumero(q){
+  const t = String(q||"").trim().replace(/\.+$/, "");
+  return /^\d+(\.\d+)*$/.test(t) ? t : "";
+}
+function laudoNumeroCasa(n, num){ return !!(n && num) && (n === num || n.indexOf(num + ".") === 0); }
 function laudoBuscar(itens, q){
   const t = String(q||"").trim().toLowerCase();
   if(!t) return itens;
+  const num = laudoBuscaNumero(t);
   return itens.filter(it=>{
+    if(num && laudoNumeroCasa(numeroDoRisco(it), num)) return true;
     const alvo = [it.area.nome, nomeMaquinaS(it.maquina), valOuOutro(it.tarefa.tarefa, it.tarefa.tarefaOutro),
       (it.risco.nome===OUTRO? it.risco.nomeOutro : it.risco.nome), it.risco.descricao].join(" ").toLowerCase();
     return alvo.indexOf(t) >= 0;
   });
+}
+/* O NÚMERO EXISTE, MAS ESTÁ FORA DO QUE A LISTA MOSTRA. Só para busca por
+   número (texto pode achar centenas de riscos em outras áreas). Procura em
+   todos os projetos do aparelho e diz o motivo de cada um: área não marcada
+   para o laudo na aba Áreas, filtro de área/equipamento/tarefa, ou outra aba
+   de situação (Prontas, A decidir…). Só lê — não muda filtro nem seleção. */
+const LAUDO_BUSCA_FORA_MAX = 12;
+let __laudoAjudaBuscaNum = false;
+function laudoBuscaForaDoFiltro(lista, q){
+  const num = laudoBuscaNumero(q);
+  if(!num) return [];
+  const naLista = new Set(lista.map(it=> it.risco.id));
+  const escopo = new Set(getAreasSelecionadasExport());
+  const fa = STATE.ui.laudoFiltroArea || "", fm = STATE.ui.laudoFiltroMaq || "", ft = STATE.ui.laudoFiltroTar || "";
+  const out = [];
+  linhasEscopoSimples().forEach(it=>{
+    if(naLista.has(it.risco.id)) return;
+    if(!laudoNumeroCasa(numeroDoRisco(it), num)) return;
+    let motivo = "situacao";
+    if(!escopo.has(it.area.id)) motivo = "laudo";
+    else if(fa && it.area.id !== fa) motivo = "area";
+    else if(fm && it.maquina.id !== fm) motivo = "equipamento";
+    else if(ft && it.tarefa.id !== ft && laudoTarefaChave(it.tarefa) !== ft) motivo = "tarefa";
+    out.push({ it, motivo });
+  });
+  return out;
+}
+function laudoBuscaForaHtml(fora, q){
+  const num = laudoBuscaNumero(q);
+  if(!num || !fora || !fora.length) return "";
+  const um = fora.length === 1;
+  const rotNum = um ? (numeroDoRisco(fora[0].it) || num) : num;
+  const soLaudo = fora.every(f=> f.motivo === "laudo");
+  const titulo = soLaudo
+    ? (um ? `O item ${rotNum} não faz parte das áreas selecionadas` : `${fora.length} itens com o número ${num} não fazem parte das áreas selecionadas`)
+    : (um ? `O item ${rotNum} não aparece nesta lista` : `${fora.length} itens com o número ${num} não aparecem nesta lista`);
+  const motivoTxt = (f)=>{
+    if(f.motivo === "laudo") return "Fora das áreas selecionadas para o laudo";
+    if(f.motivo === "area") return "Fora da área filtrada";
+    if(f.motivo === "equipamento") return "Fora do equipamento filtrado";
+    if(f.motivo === "tarefa") return "Fora da tarefa filtrada";
+    const abas = LAUDO_FILTROS.filter(x=> x.k !== "todos" && laudoFiltrar([f.it], x.k).length).map(x=> x.rot);
+    return abas.length ? "Está em " + abas.join(" e ") : "Fora da aba escolhida";
+  };
+  const cards = fora.slice(0, LAUDO_BUSCA_FORA_MAX).map(f=>{
+    const it = f.it;
+    const trilha = [it.proj.empresa || it.proj.nome || "Projeto", it.area.nome || "—", nomeMaquinaS(it.maquina) || "—", valOuOutro(it.tarefa.tarefa, it.tarefa.tarefaOutro) || "—"].join(" · ");
+    return `<div class="card laudo-card laudo-card-outra">
+      <button class="laudo-card-in" onclick="App.laudoAbrirItem('${it.risco.id}')">
+        <div class="laudo-thumbs">
+          ${laudoMiniatura(it, "equipamento")}
+          ${laudoMiniatura(it, "risco")}
+        </div>
+        <div class="laudo-card-body">
+          <div class="laudo-card-trilha" title="${escapeHtml(trilha)}">${escapeHtml(trilha)}</div>
+          <div style="font-size:15px;font-weight:800;color:var(--ink);line-height:1.25;margin-top:3px">${numeroCardHtml(numeroDoRisco(it))}${escapeHtml(nomeRiscoNaTela(it.risco)||"Risco sem nome")}</div>
+          <span class="laudo-outra-tag">${escapeHtml(motivoTxt(f))}</span>
+        </div>
+      </button>
+    </div>`;
+  }).join("");
+  const resto = fora.length - LAUDO_BUSCA_FORA_MAX;
+  const motivos = new Set(fora.map(f=> f.motivo));
+  const acoes = [];
+  if(motivos.has("laudo")) acoes.push(`<button class="btn btn-secondary btn-sm" onclick="App.laudoSetAba('escopo')">${ic('folder')} Marcar a área na aba Áreas</button>`);
+  if(motivos.has("area") || motivos.has("equipamento") || motivos.has("tarefa")) acoes.push(`<button class="btn btn-secondary btn-sm" onclick="App.laudoLimparFiltros()">${ic('close')} Limpar filtros de área, equipamento e tarefa</button>`);
+  if(motivos.has("situacao")) acoes.push(`<button class="btn btn-secondary btn-sm" onclick="App.laudoSetFiltro('todos')">${ic('check')} Mostrar todas as situações</button>`);
+  return `<div class="laudo-busca-fora">
+    <div class="laudo-busca-fora-tit">${ic('warn')}<span style="flex:1">${escapeHtml(titulo)}</span><button type="button" class="info-btn" onclick="App.laudoAjudaBuscaNumero()" title="Como funciona a busca pelo número">${ic('info')}</button></div>
+    ${__laudoAjudaBuscaNum ? `<div class="info-box"><b>Busca pelo número do item.</b> Digite o número como aparece no cartão, por exemplo <i>124.1.1</i>. Parte do número também vale, sempre inteira entre os pontos: <i>124</i> mostra os riscos do equipamento 124 e <i>124.1</i> os da atividade 1 dele; <i>12</i> não traz o 124.<br><br><b>Este quadro vermelho</b> mostra o número que existe, mas está fora do que a lista mostra, com o motivo em cada cartão: área não marcada para o laudo na aba Áreas, filtro de área, equipamento ou tarefa, ou outra aba de situação. Exemplo: com só o Secador 300 marcado, buscar <i>98.1.1</i> mostra o risco da Recepção com a etiqueta <i>Fora das áreas selecionadas para o laudo</i>. Tocar no cartão abre o item do mesmo jeito.<br><br>O número é contado dentro de cada projeto, então o mesmo número pode aparecer em projetos diferentes: o nome do projeto vem no começo de cada cartão.</div>` : ""}
+    <div class="laudo-lista">${cards}</div>
+    ${resto > 0 ? `<div class="field-hint" style="margin-top:6px">E mais ${resto} ite${resto===1?"m":"ns"} com este número. Digite o número completo para achar um item só.</div>` : ""}
+    ${acoes.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${acoes.join("")}</div>` : ""}
+  </div>`;
 }
 function laudoBadge(st){
   return `<span style="display:inline-block;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:${LAUDO_ST_FUNDO[st]||LAUDO_ST_FUNDO[""]};color:${LAUDO_ST_COR[st]||LAUDO_ST_COR[""]};white-space:nowrap">${escapeHtml(LAUDO_ST_ROTULO[st]||LAUDO_ST_ROTULO[""])}</span>`;
@@ -27840,6 +27933,7 @@ function laudoAbaRevisao(){
   const t = laudoResumoLista(base);
   const filtro = getLaudoFiltro();
   const lista = laudoBuscar(laudoFiltrar(base, filtro), __buscaAtual);
+  const foraBusca = laudoBuscaForaDoFiltro(lista, __buscaAtual);  // 13/12/2026: número achado fora do que a lista mostra
   const limite = STATE.ui.laudoLimite || 60;
   const visiveis = lista.slice(0, limite);
   const temIA = !!getIAApiKey();
@@ -27909,7 +28003,7 @@ function laudoAbaRevisao(){
   <div style="display:flex;justify-content:flex-end;margin:8px 0 0"><button class="btn btn-secondary btn-sm" onclick="App.laudoNovoRiscoEscolher()">${ic('plus')} Novo risco</button></div>
   <div class="laudo-barra">
     <div class="search-wrap">
-      <input type="text" id="buscaInput" class="search-input" placeholder="Buscar por máquina, tarefa ou risco…" value="${escapeHtml(__buscaAtual)}" oninput="App.onBuscaChange(this.value)">
+      <input type="text" id="buscaInput" class="search-input" placeholder="Buscar por nº do item, máquina, tarefa ou risco…" value="${escapeHtml(__buscaAtual)}" oninput="App.onBuscaChange(this.value)">
       ${__buscaAtual? `<button class="search-clear" onclick="App.onBuscaChange('')">${ic('close')}</button>` : ""}
     </div>
     <div class="field" style="margin-bottom:0">
@@ -27933,7 +28027,8 @@ function laudoAbaRevisao(){
   </div>
   ${temEscolha? `<button class="btn btn-ghost btn-sm" style="margin:-2px 0 10px;border:1px solid var(--line)" onclick="App.laudoLimparFiltros()">${ic('close')} Limpar filtros de área, equipamento e tarefa</button>`:""}
   <div class="scope-toggle" style="margin-top:2px;flex-wrap:wrap">${chips}</div>
-  ${lista.length===0? `<div class="empty">${ic('check')}<h3>Nada neste filtro</h3><p>Troque a área, o equipamento ou limpe a busca.</p></div>` : `<div class="laudo-lista">${cards}</div>`}
+  ${laudoBuscaForaHtml(foraBusca, __buscaAtual)}
+  ${lista.length===0? (foraBusca.length ? "" : `<div class="empty">${ic('check')}<h3>Nada neste filtro</h3><p>${laudoBuscaNumero(__buscaAtual) ? `Nenhum risco com o número ${escapeHtml(laudoBuscaNumero(__buscaAtual))} em nenhum projeto deste aparelho.` : "Troque a área, o equipamento ou limpe a busca."}</p></div>`) : `<div class="laudo-lista">${cards}</div>`}
   ${lista.length>visiveis.length? `<button class="btn btn-secondary btn-block" style="margin-top:6px" onclick="App.laudoMostrarMais()">${ic('chev')} Mostrar mais ${Math.min(60, lista.length-visiveis.length)} de ${lista.length-visiveis.length}</button>`:""}
   `;
 }
@@ -35142,6 +35237,7 @@ Devolver agora?`)) return;
   /* ---- Central do Laudo ---- */
   laudoSetAba(k){ STATE.ui.laudoAba = k; STATE.ui.laudoLimite = 60; __buscaAtual = ""; render(); window.scrollTo(0,0); },
   laudoSetFiltro(k){ STATE.ui.laudoFiltro = k; STATE.ui.laudoLimite = 60; render(); },
+  laudoAjudaBuscaNumero(){ __laudoAjudaBuscaNum = !__laudoAjudaBuscaNum; render(); },
   /* "Revisar" da aba Exportar: abre a Revisão só com a área e o que falta nela.
      Não mexe nas áreas marcadas para exportar (o "Revisar" da aba Áreas mexe). */
   laudoRevisarPendArea(id, f){

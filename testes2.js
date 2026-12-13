@@ -14999,7 +14999,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(funcao("montarItensInventario").indexOf("Number(numeroDaMaquina(item)) || n") > 0, "inventario das planilhas");
       ok(funcao("numerarHierarquiaSimples").indexOf("numeroDoRisco(item)") > 0, "Word");
       ok(funcao("montarDadosMaquinaDocx").indexOf("numero: numeroDoRisco({ proj:projDaArea, risco })") > 0, "Word com modelo");
-      eq((HTML.match(/numeroCardHtml\((numP\.(maq|tar|risco)\[|numeroDoRisco\()/g)||[]).length, 5, "cards: equipamento, atividade, risco, Revisao (lista e topo)");
+      /* 13/12/2026: +1 de proposito -- cartao do quadro da busca por numero na Revisao */
+      eq((HTML.match(/numeroCardHtml\((numP\.(maq|tar|risco)\[|numeroDoRisco\()/g)||[]).length, 5 + (HTML.indexOf("function laudoBuscaForaHtml(") > 0 ? 1 : 0), "cards: equipamento, atividade, risco, Revisao (lista e topo)");
     });
     t(".xlsm da Corteva: Nº no FIM (AW na Base Completa, N no Resumo) — nada antes muda de lugar", ()=>{
       const b = funcao("xlsmLinhaBaseCompleta");
@@ -17145,6 +17146,85 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(m.indexOf("return devolvidas;") > 0);
       ok(HTML.indexOf('onclick="App.recuperarFotosPerdidas(0)"') > 0 && HTML.indexOf('onclick="App.recuperarFotosPerdidas(7)"') > 0, "os botoes chamam sem o modo automatico");
     });
+  }
+
+  /* 13/12/2026: busca da Revisao pelo numero do item */
+  {
+    console.log("\n[t246] busca da Revisao pelo numero do item");
+    const salvo = { proj: STATE.projetosSimples, ui: JSON.stringify(STATE.ui), busca: ctx.__buscaAtual };
+    const p = mkProjeto();
+    p.areas[1].maquinas.push({ id:"m7", nome:"Recepção 3-CV-1100", descricao:"Esteira", fotoGeral:null, fotoPlaqueta:null, fotosOutras:[],
+      tarefas:[{ id:"t7", tarefa:"Manutenção", tarefaOutro:"", descricao:"", frequencia:"Semanal", numPessoas:"1",
+        riscos:[{ id:"r7", nome:"Agarramento", descricao:"Rolo sem proteção", foto:null, fotosOutras:[], medidaImplementada:"Nao", descMedida:"", sugestaoMitigacao:"", po:"", gpd:"", fe:"", np:"" }] }] });
+    STATE.projetosSimples = [p];
+    STATE.ui.areasSelecionadasExport = ["a1"]; STATE.ui.areasExportConhecidas = ["a1","a2"];
+    STATE.ui.laudoAba = "revisao"; STATE.ui.laudoFiltro = "todos"; STATE.ui.laudoRiscoId = null;
+    STATE.ui.laudoFiltroArea = ""; STATE.ui.laudoFiltroMaq = ""; STATE.ui.laudoFiltroTar = "";
+    const busca = (q)=>{ ctx.__buscaAtual = q; vm.runInContext("__buscaAtual = " + JSON.stringify(q), ctx); };
+    t("numero inteiro acha so aquele risco", ()=>{
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1.1.2").map(it=>it.risco.id).join(","), "r2");
+    });
+    t("parte do numero vale, sempre inteira entre os pontos", ()=>{
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1.1").length, 2);
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1.1.").length, 2, "ponto no fim, ainda digitando");
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1").length, 3);
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1.12").length, 0, "1.12 nao e 1.1.2");
+    });
+    t("busca por texto continua igual (TAG com numero tambem acha)", ()=>{
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "corte").length, 1);
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "2703").length, 3);
+    });
+    t("numero de area nao marcada para o laudo: quadro vermelho com o motivo", ()=>{
+      busca("2.1.1");
+      eq(C.laudoListaAtual().length, 0);
+      const fora = C.laudoBuscaForaDoFiltro(C.laudoListaAtual(), "2.1.1");
+      eq(fora.length, 1); eq(fora[0].motivo, "laudo"); eq(fora[0].it.risco.id, "r7");
+      const h = C.laudoAbaRevisao();
+      ok(h.indexOf("laudo-busca-fora") > 0, "sem o quadro");
+      ok(h.indexOf("O item 2.1.1 não faz parte das áreas selecionadas") > 0, "sem o titulo");
+      ok(h.indexOf("Fora das áreas selecionadas para o laudo") > 0, "sem a etiqueta");
+      ok(h.indexOf("App.laudoAbrirItem('r7')") > 0, "o cartao nao abre o item");
+      ok(h.indexOf("App.laudoSetAba('escopo')") > 0, "sem o atalho para a aba Areas");
+      ok(h.indexOf("Nada neste filtro") < 0, "o vazio nao deveria aparecer junto");
+      ok(h.indexOf("Corteva · Alfa - area A · Recepção 3-CV-1100 · Manutenção") > 0, "trilha sem o projeto");
+    });
+    t("filtro de area da tela: motivo proprio e botao de limpar", ()=>{
+      STATE.ui.areasSelecionadasExport = ["a1","a2"]; STATE.ui.laudoFiltroArea = "a1";
+      const fora = C.laudoBuscaForaDoFiltro(C.laudoListaAtual(), "2.1.1");
+      eq(fora.length, 1); eq(fora[0].motivo, "area");
+      const h = C.laudoAbaRevisao();
+      ok(h.indexOf("O item 2.1.1 não aparece nesta lista") > 0);
+      ok(h.indexOf("Fora da área filtrada") > 0 && h.indexOf("App.laudoLimparFiltros()") > 0);
+      STATE.ui.laudoFiltroArea = "";
+    });
+    t("outra aba de situacao: diz em qual aba o item esta", ()=>{
+      busca("1.1.1"); STATE.ui.laudoFiltro = "ok";
+      const fora = C.laudoBuscaForaDoFiltro(C.laudoListaAtual(), "1.1.1");
+      eq(fora.length, 1); eq(fora[0].motivo, "situacao");
+      const h = C.laudoAbaRevisao();
+      ok(/Está em [A-Z]/.test(h), "sem a aba onde o item esta");
+      ok(h.indexOf("App.laudoSetFiltro('todos')") > 0);
+      STATE.ui.laudoFiltro = "todos";
+    });
+    t("busca por texto nunca abre o quadro", ()=>{
+      busca("agarramento");
+      eq(C.laudoBuscaForaDoFiltro(C.laudoListaAtual(), "agarramento").length, 0);
+      ok(C.laudoAbaRevisao().indexOf("laudo-busca-fora") < 0);
+    });
+    t("numero que nao existe: a tela diz isso", ()=>{
+      busca("9.9.9");
+      const h = C.laudoAbaRevisao();
+      ok(h.indexOf("Nenhum risco com o número 9.9.9 em nenhum projeto deste aparelho.") > 0);
+      ok(h.indexOf("laudo-busca-fora") < 0);
+    });
+    t("ajuda do quadro abre com explicacao e exemplo", ()=>{
+      busca("2.1.1"); STATE.ui.areasSelecionadasExport = ["a1"];
+      vm.runInContext("__laudoAjudaBuscaNum = true", ctx);
+      const h = C.laudoAbaRevisao();
+      ok(h.indexOf("Busca pelo número do item.") > 0 && h.indexOf("<i>124.1</i> os da atividade 1 dele") > 0);
+      vm.runInContext("__laudoAjudaBuscaNum = false", ctx);
+    });
+    busca(salvo.busca || ""); STATE.projetosSimples = salvo.proj; STATE.ui = Object.assign(STATE.ui, JSON.parse(salvo.ui));
   }
 
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");

@@ -64,6 +64,15 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 13/12/2026 16:28
+
+**Busca da Revisão pelo número do item.**
+
+- O campo de busca da Revisão aceita o número do item, como aparece no cartão: "124.1.1" acha esse risco; "124" acha os riscos do equipamento 124 e "124.1" os da atividade 1 dele ("12" não traz o 124). A busca por texto continua igual.
+- Quando o número existe mas está fora do que a lista mostra, aparece um quadro vermelho acima da lista com o motivo de cada item: área não marcada para o laudo, filtro de área, equipamento ou tarefa, ou outra aba de situação. O cartão continua abrindo o item.
+- Número que não existe em nenhum projeto: a tela diz isso, em vez de "Nada neste filtro".
+- Ícone "i" no quadro com a explicação e exemplos.
+
 ## 11/12/2026 18:46
 
 **Backup que busca sozinho as fotos que faltam.**
