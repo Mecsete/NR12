@@ -17368,7 +17368,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const ex = funcao("exportarBaseIAXlsx");
       ok(ex.indexOf("await baseIAFotosDosGrupos(grupos);") > 0 && ex.indexOf('nomeX.replace(/\\.xlsx$/i, ".zip")') > 0);
       ok(funcao("importarPlanilhaRespostasIA").indexOf("zip.file(/\\.xlsx$/i)[0]") > 0);
-      ok(funcao("baseIAMiniatura").indexOf("Math.min(420, w0)") > 0 && funcao("baseIAMiniatura").indexOf('toDataURL("image/jpeg", 0.55)') > 0);
+      ok(funcao("baseIAMiniatura").indexOf("Math.min(800, w0)") > 0 && funcao("baseIAMiniatura").indexOf('toDataURL("image/jpeg", 0.7)') > 0);
       ok(HTML.indexOf('salvarPontoDeRestauracao("Antes de importar a planilha da IA")') > 0);
     });
     STATE.projetosSimples = salvo;

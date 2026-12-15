@@ -7030,7 +7030,7 @@ chk("a volta do HRN nao toca texto do laudo, respeita simulacao, arquivado e dec
     and "if(temTarefa && !L.primeira){ res.ignoradas++; }" in _hr251 and "hrnDoItem(" in _hr251)
 chk("importarTextosLaudo so ganhou a marca de origem",
     _so_funcao(novo, "importarTextosLaudo").count("if(origem) laudoMarcarOrigem(item, campo, origem, texto);") == 2
-    and _so_funcao(novo, "importarTextosLaudo").replace(" if(origem) laudoMarcarOrigem(item, campo, origem, texto);", "").replace('\n  const origem = String((opts && opts.origem) || "");   // 15/12/2026: "planilha" quando vem da base para a IA', "") == _so_funcao(orig, "importarTextosLaudo"))
+    and _so_funcao(novo, "importarTextosLaudo").replace(" if(origem) laudoMarcarOrigem(item, campo, origem, texto);", "").replace('\n  const origem = String((opts && opts.origem) || "");   // 15/12/2026: "planilha" quando vem da base para a IA', "") == _so_funcao(orig, "importarTextosLaudo").replace(" if(origem) laudoMarcarOrigem(item, campo, origem, texto);", "").replace('\n  const origem = String((opts && opts.origem) || "");   // 15/12/2026: "planilha" quando vem da base para a IA', ""))
 _pr251 = novo[novo.index("const BASE_IA_PROMPT = ["):novo.index("const BASE_IA_ABA_INSTRUCOES")]
 chk("instrucoes: No app, coerencia com o risco de campo, fotos, textos padrao, conflitos, HRN, pendencia e conferencia final",
     all(x in _pr251 for x in ["AS FONTES", "COERÊNCIA COM O RISCO DE CAMPO", '"FOTOS",', "TEXTOS PADRÃO DO ENGENHEIRO", "CONFLITOS — VOCÊ DECIDE, SEM PERGUNTAR",

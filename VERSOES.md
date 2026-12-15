@@ -64,6 +64,10 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 15/12/2026 10:57
+
+- Miniaturas das fotos da planilha da IA passam de 420 px / qualidade 0,55 para 800 px / qualidade 0,7: a IA enxerga melhor proteção, abertura e fixação. Cada foto fica cerca de 3 vezes maior.
+
 ## 15/12/2026 10:42
 
 **Planilha da IA faz o trabalho da revisão por área.**

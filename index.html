@@ -3692,7 +3692,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "15/12/2026 10:42";
+const APP_BUILD = "15/12/2026 10:57";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -25683,13 +25683,13 @@ function baseIAMiniatura(dataUrl){
     img.onload = ()=>{
       try{
         const w0 = img.naturalWidth || 1, h0 = img.naturalHeight || 1;
-        const w = Math.min(420, w0), h = Math.max(1, Math.round(h0 * w / w0));
+        const w = Math.min(800, w0), h = Math.max(1, Math.round(h0 * w / w0));
         const c = document.createElement("canvas");
         c.width = w; c.height = h;
         const g = c.getContext("2d");
         g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
         g.drawImage(img, 0, 0, w, h);
-        resolve(c.toDataURL("image/jpeg", 0.55));
+        resolve(c.toDataURL("image/jpeg", 0.7));   // 15/12/2026: 800 px / 0,7 — a IA ve proteção, abertura e fixação com mais detalhe
       }catch(e){ resolve(null); }
     };
     img.onerror = ()=> resolve(null);
