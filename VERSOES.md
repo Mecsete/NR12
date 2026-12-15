@@ -64,6 +64,16 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 15/12/2026 10:42
+
+**Planilha da IA faz o trabalho da revisão por área.**
+
+- Exportação: sai um .zip com a planilha e a pasta "fotos" (miniaturas de 420 px nomeadas pelo ID da linha). Colunas novas de leitura: Nº no app, Nº de pessoas, Estimado pelo app, Fotos do risco, Foto do equipamento, Foto compartilhada com e as seis "No app - ..." (texto que já está no app, com a situação).
+- Colunas novas de resposta, com lista suspensa (aba LISTAS): Nome da tarefa, Frequência (FE) e Nº de pessoas (NP) só na primeira linha de cada tarefa; Grau do dano e Probabilidade em todas as linhas com risco; Origem do HRN; Pendência.
+- Importação: aplica nome da tarefa, FE, NP, Grau do dano e Probabilidade (o HRN é sempre calculado pelo app). Valor fora da lista é recusado só naquela célula. HRN marcado como decidido por você não muda. Os textos importados guardam a origem "planilha" e a data. A Pendência vira nota no cartão da Revisão. Relatório detalhado na aba IA. Antes de importar, o app salva um ponto de restauração. Aceita a planilha ou o .zip inteiro.
+- Marca "decidido por você": gravada quando você muda Probabilidade ou Grau do dano no Laudo, ou FE, NP, Grau do dano ou Probabilidade de um item já existente no formulário.
+- Instruções da planilha (COMO PREENCHER): colunas "No app" como referência obrigatória, coerência com os campos do risco, fotos, textos padrão do engenheiro, nome da tarefa, regras do HRN, conflitos decididos sem perguntar, camadas de 1º a 8º e conferência final por linha.
+
 ## 13/12/2026 16:28
 
 **Busca da Revisão pelo número do item.**

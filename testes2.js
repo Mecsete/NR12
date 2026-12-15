@@ -11933,7 +11933,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
        isso que nao pode ir para um laudo assinado. Os dois testes que
        defendiam a duvida viraram estes, que defendem o contrario. */
     t("nao existe mais coluna de duvida na planilha", ()=>{
-      eq(COLUNAS.filter(c=>c.resp).length, 6, "sao 6 colunas de resposta, uma por campo");
+      /* 15/12/2026: de proposito -- as respostas de HRN, tarefa e pendencia nao sao texto do laudo; as de texto continuam 6 */
+      eq(COLUNAS.filter(c=>c.resp && c.resp.tipo === "texto").length, 6, "sao 6 colunas de resposta de texto, uma por campo");
       ok(!COLUNAS.some(c=> /d[uú]vida/i.test(c.h)), "coluna de dúvida voltou por engano");
       ok(!COLUNAS.some(c=> c.resp && c.resp.tipo === "duvida"));
     });
@@ -12379,8 +12380,9 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("a ordem das camadas esta declarada, com a dependencia de cada uma", ()=>{
       ok(PROMPT.indexOf("1º Escopo do equipamento (usa a varredura)") > 0);
       ok(PROMPT.indexOf("2º Descrição da tarefa (usa o Escopo que você acabou de escrever)") > 0);
-      ok(PROMPT.indexOf("4º Descrição do risco (usa o Nome que você acabou de escrever)") > 0);
-      const o = ["1º Escopo", "2º Descrição da tarefa", "3º Nome do risco", "4º Descrição do risco", "5º Mitigação", "6º Solução"];
+      /* 15/12/2026: de proposito -- GPD e PO viraram a 4a camada; a Descricao do risco passou a 5a */
+      ok(PROMPT.indexOf("5º Descrição do risco (usa o Nome que você acabou de escrever e o GPD e a PO finais)") > 0);
+      const o = ["1º Escopo", "2º Descrição da tarefa", "3º Nome do risco", "4º Grau do dano", "5º Descrição do risco", "6º Mitigação", "7º Solução", "8º Conferência final"];
       for(let i=1;i<o.length;i++) ok(PROMPT.indexOf(o[i-1]) < PROMPT.indexOf(o[i]), "camada fora de ordem: " + o[i]);
     });
     t("a tarefa usa o escopo como apoio, sem repeti-lo", ()=>{
@@ -17225,6 +17227,151 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       vm.runInContext("__laudoAjudaBuscaNum = false", ctx);
     });
     busca(salvo.busca || ""); STATE.projetosSimples = salvo.proj; STATE.ui = Object.assign(STATE.ui, JSON.parse(salvo.ui));
+  }
+
+  /* 15/12/2026: planilha da IA faz o trabalho da revisao por area */
+  {
+    console.log("\n[t247] planilha da IA: HRN, nome da tarefa, pendencia, colunas No app e fotos");
+    const garante = (nome, codigo)=>{ if(vm.runInContext("typeof " + nome, ctx) === "undefined") vm.runInContext(codigo(), ctx); };
+    garante("TAREFAS", ()=> "var TAREFAS = " + /const TAREFAS = (\[[\s\S]*?\])\.sort/.exec(HTML)[1] + ";");
+    garante("FREQUENCIA_TAREFA", ()=> constante("FREQUENCIA_TAREFA"));
+    garante("NUM_PESSOAS", ()=> constante("NUM_PESSOAS"));
+    garante("colLetter", ()=> funcao("colLetter"));
+    garante("escapeXml", ()=> HTML.slice(HTML.indexOf("function escapeXml(s){"), HTML.indexOf("\nfunction xlsCellLegacy")));
+    garante("ehFotoRefPersist", ()=> funcao("ehFotoRefPersist"));
+    const salvo = STATE.projetosSimples;
+    const COLS = vm.runInContext("BASE_IA_COLUNAS", ctx);
+    const letra = (i)=>{ let n=i+1, s=""; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26);} return s; };
+    const aba = (linhas)=>{
+      const cab = { n:1, cells:{} };
+      COLS.forEach((c,i)=> cab.cells[letra(i)] = c.h);
+      return [cab].concat(linhas.map((l, li)=>{ const cells = {}; COLS.forEach((c,i)=>{ if(l[c.h] !== undefined) cells[letra(i)] = String(l[c.h]); }); return { n:li+2, cells }; }));
+    };
+    const novo = ()=>{
+      const p = mkProjeto();
+      STATE.projetosSimples = [p];
+      return p;
+    };
+
+    t("colunas novas: leitura antes das respostas; as seis de texto continuam; HRN e nota nao viram texto", ()=>{
+      ["Nº no app (E.T.R)","Nº de pessoas","Estimado pelo app (GPD · PO)","Fotos do risco","Foto do equipamento","Foto compartilhada com",
+       "No app - Escopo","No app - Tarefa","No app - Nome","No app - Descrição do risco","No app - Mitigação","No app - Solução"]
+        .forEach(h=>{ const i = COLS.findIndex(c=> c.h === h); ok(i > 0 && !COLS[i].resp, h); ok(i < COLS.findIndex(c=> c.resp), "leitura depois de resposta: " + h); });
+      eq(COLS.filter(c=> c.resp && c.resp.tipo === "texto").length, 6);
+      eq(COLS.filter(c=> c.resp).map(c=> c.resp.campo).join(","), "escopo,nomeTarefa,tarefa,fe,np,nome,gpd,po,origemHrn,risco,existente,solucao,pendencia");
+    });
+    t("No app: so texto do engenheiro, com a situacao; sugestao de IA sem decisao nao sai", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], tf = m.tarefas[0], r = tf.riscos[0];
+      const it = { proj:p, area:p.areas[0], maquina:m, tarefa:tf, risco:r };
+      m.laudoIA = { escopoSug:"SUGESTAO", escopoSt:"pend" };
+      eq(C.baseIATextoNoApp(it, "escopo"), "");
+      m.laudoIA = { escopoSug:"SUGESTAO", escopoFin:"MEU TEXTO", escopoSt:"pend" };
+      eq(C.baseIATextoNoApp(it, "escopo"), "[Seu texto editado (aguardando decisão)] MEU TEXTO");
+      m.laudoIA = { escopoSug:"SUGESTAO", escopoFin:"APLICADO", escopoSt:"ok" };
+      eq(C.baseIATextoNoApp(it, "escopo"), "[Aplicado] APLICADO");
+      r.laudoIA = { riscoSug:"X", riscoSt:"no" };
+      eq(C.baseIATextoNoApp(it, "risco"), "[Recusado — vale o seu texto] " + r.descricao);
+    });
+    t("Ja decidido no app leva a marca do HRN decidido; numero do item e Nº de pessoas na linha", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], tf = m.tarefas[0], r = tf.riscos[0];
+      r.hrnDecididoEm = "2026-12-15T10:00:00Z"; tf.hrnDecididoEm = "2026-12-15T10:00:00Z";
+      const v = C.baseIACamposDaLinha({ proj:p, area:p.areas[0], maquina:m, tarefa:tf, risco:r });
+      ok(v["Já decidido no app"].indexOf("hrn: decidido por você") >= 0, v["Já decidido no app"]);
+      ok(v["Já decidido no app"].indexOf("hrn da tarefa (FE e NP): decidido por você") >= 0);
+      eq(v["Nº no app (E.T.R)"], C.numeroDoRisco({ proj:p, risco:r }));
+      eq(v["Nº de pessoas"], "2");
+      ok(/^GPD: .+ · PO: .+$/.test(v["Estimado pelo app (GPD · PO)"]), v["Estimado pelo app (GPD · PO)"]);
+    });
+    t("O PONTO: nome/FE so da 1a linha da tarefa, NP da linha secundaria ignorado, valor fora da lista recusado, HRN decidido mantido", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], t1 = m.tarefas[0], t2 = m.tarefas[1];
+      const [r1, r2] = t1.riscos, r3 = t2.riscos[0];
+      r3.hrnDecididoEm = "2026-12-15T10:00:00Z"; r3.gpd = "Fratura osso maior";
+      const hrnAntes = C.hrnDoItem({ tarefa:t1, risco:r1 }).hrn;
+      const linhas = aba([
+        { "ID_Risco":"r1", "ID_Tarefa":"t1", "ID_Maquina":"m1", "RESPOSTA - Nome da tarefa":"Desembuchar", "RESPOSTA - Frequência (FE)":"semanal",
+          "RESPOSTA - Grau do dano (GPD)":"Fratura osso menor", "RESPOSTA - Probabilidade (PO)":"Possível",
+          "RESPOSTA - Origem do HRN":"GPD pela fratura de dedos", "RESPOSTA - Pendência":"Conferir a foto da tampa" },
+        { "ID_Risco":"r2", "ID_Tarefa":"t1", "ID_Maquina":"m1", "RESPOSTA - Nº de pessoas (NP)":"5", "RESPOSTA - Grau do dano (GPD)":"Quebrado" },
+        { "ID_Risco":"r3", "ID_Tarefa":"t2", "ID_Maquina":"m1", "RESPOSTA - Nº de pessoas (NP)":"3", "RESPOSTA - Grau do dano (GPD)":"Corte / Laceração" },
+      ]);
+      const sim = C.importarHrnDaPlanilha([C.baseIAHrnDaAba(linhas)], { simular:true });
+      eq(sim.gravou, false); eq(t1.frequencia, "Diário", "simulacao nao grava");
+      const h = C.importarHrnDaPlanilha([C.baseIAHrnDaAba(linhas)], {});
+      eq(t1.tarefa, OUTRO); eq(t1.tarefaOutro, "Desembuchar");
+      eq(t1.frequencia, "Semanal", "valor da lista, sem diferenca de caixa");
+      eq(t1.numPessoas, "2", "NP da linha que nao e a primeira da tarefa e ignorado");
+      eq(t2.numPessoas, "3", "NP da primeira linha da tarefa vale");
+      eq(r1.gpd, "Fratura osso menor"); eq(r1.po, "Possível");
+      eq(r2.gpd, "", "valor fora da lista: so aquela celula recusada");
+      eq(r3.gpd, "Fratura osso maior", "HRN decidido pelo engenheiro nao muda");
+      eq(h.ignoradas, 1); eq(h.recusadas.length, 1); eq(h.recusadas[0].coluna, "Grau do dano (GPD)"); eq(h.decididos, 1);
+      eq(h.nomes.length, 1); eq(h.nomes[0].para, "Desembuchar");
+      eq(r1.laudoIA.pendPlanilha, "Conferir a foto da tampa"); eq(r1.laudoIA.hrnOrigemPlanilha, "GPD pela fratura de dedos");
+      const x = h.riscos.find(z=> z.de === hrnAntes && z.motivos.some(mm=> mm.indexOf("GPD") === 0));
+      ok(x && x.para === C.hrnDoItem({ tarefa:t1, risco:r1 }).hrn, "relatorio com HRN antes e depois");
+      ok(C.baseIARelatorioHtml({ porCampo:{ risco:2 } }, h).indexOf("Células recusadas") > 0);
+      ok(C.laudoPendPlanilhaNota(r1).indexOf("Conferir a foto da tampa") > 0);
+      ok(C.laudoPendPlanilhaBox({ risco:r1 }).indexOf("App.laudoResolverPendPlanilha('r1')") > 0);
+      /* a mesma linha respondida de novo sem pendencia limpa a nota */
+      C.importarHrnDaPlanilha([C.baseIAHrnDaAba(aba([{ "ID_Risco":"r1", "ID_Tarefa":"t1", "ID_Maquina":"m1", "RESPOSTA - Probabilidade (PO)":"Possível" }]))], {});
+      eq(r1.laudoIA.pendPlanilha, "");
+    });
+    t("Outro: <nome> vira tarefa Outro; nome da lista do app fica como esta", ()=>{
+      eq(JSON.stringify(C.baseIAValorNomeTarefa("Outro: Abastecimento")), JSON.stringify({ rot:"Abastecimento", tarefa:OUTRO, outro:"Abastecimento" }));
+      eq(C.baseIAValorNomeTarefa("manutenção preventiva").tarefa, "Manutenção preventiva");
+      eq(C.baseIAValorNomeTarefa("Qualquer coisa"), null);
+      eq(C.baseIAValorNP("4"), "4"); eq(C.baseIAValorNP("11"), ""); eq(C.baseIAValorNP("2.0"), "2");
+      eq(C.baseIAValorGPD("Corte"), "Corte / Laceração", "nome antigo aceito");
+    });
+    t("textos importados pela planilha guardam a origem, e a marca some se a sugestao mudar", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], tf = m.tarefas[0], r = tf.riscos[1];
+      const it = { proj:p, area:p.areas[0], maquina:m, tarefa:tf, risco:r };
+      ctx.__p = { formato:"apr-textos-laudo-v1", textos:[{ id:"r2", campo:"risco", texto:"Risco de corte dos dedos na porta da grade." }] };
+      const res = vm.runInContext("importarTextosLaudo(__p, { origem:'planilha' })", ctx);
+      eq(res.aplicados, 1);
+      ok(C.laudoOrigemPlanilha(it, "risco"), "sem a origem");
+      ok(C.laudoOrigemPlanilhaHtml(it, "risco", "r2").indexOf("Sugestão veio da planilha da IA") >= 0);
+      r.laudoIA.riscoSug = "Outro texto";
+      eq(C.laudoOrigemPlanilha(it, "risco"), null);
+    });
+    t("marca de HRN decidido: so em item que ja existia e mudou a mao", ()=>{
+      const lista = [{ id:"t1", frequencia:"Diário", numPessoas:"2" }];
+      const igual = { id:"t1", frequencia:"Diário", numPessoas:"2" }; C.marcarHrnDecididoNaEdicao("tarefaS", lista, igual); ok(!igual.hrnDecididoEm);
+      const mud = { id:"t1", frequencia:"Semanal", numPessoas:"2" }; C.marcarHrnDecididoNaEdicao("tarefaS", lista, mud); ok(!!mud.hrnDecididoEm);
+      const nova = { id:"t9", frequencia:"Semanal" }; C.marcarHrnDecididoNaEdicao("tarefaS", lista, nova); ok(!nova.hrnDecididoEm, "item novo e levantamento de campo");
+      const lr = [{ id:"r1", po:"Possível", gpd:"Corte / Laceração" }];
+      const rp = { id:"r1", po:"Provável", gpd:"Corte / Laceração" }; C.marcarHrnDecididoNaEdicao("riscoS", lr, rp); ok(!!rp.hrnDecididoEm);
+      ok(HTML.indexOf("item.risco.hrnDecididoEm = valor ?") > 0, "laudoSetHRN grava a marca");
+    });
+    t("listas suspensas: tarefa/FE/NP so na 1a linha da tarefa, GPD/PO em linha com risco, tudo apontando para a aba LISTAS", ()=>{
+      eq(C.baseIAFaixasSqref("E", [2,3,4,7]), "E2:E4 E7");
+      const iR = COLS.findIndex(c=> c.h === "ID_Risco"), iT = COLS.findIndex(c=> c.h === "ID_Tarefa");
+      const row = (r, tf)=>{ const a = new Array(COLS.length).fill(""); a[iR] = r; a[iT] = tf; return a; };
+      const xml = C.baseIAValidacoesXml([row("r1","t1"), row("r2","t1"), row("","t2"), row("r3","t3")], "LISTAS");
+      const col = (campo)=> letra(COLS.findIndex(c=> c.resp && c.resp.campo === campo));
+      ok(xml.indexOf('sqref="' + col("fe") + '2 ' + col("fe") + '4:' + col("fe") + '5"') > 0, xml);
+      ok(xml.indexOf('sqref="' + col("gpd") + '2:' + col("gpd") + '3 ' + col("gpd") + '5"') > 0, xml);
+      ok(xml.indexOf("&apos;LISTAS&apos;!$A$2") > 0 || xml.indexOf("'LISTAS'!$A$2") > 0, "formula da lista de tarefas");
+      ok(xml.indexOf('errorStyle="warning"') > 0, "nome da tarefa aceita Outro: com aviso");
+      const est = C.baseIAEstiloResp(COLS.find(c=> c.resp && c.resp.campo === "np"), row("r2","t1"), false);
+      eq(est, 3, "celula que nao vale sai cinza");
+    });
+    t("instrucoes: coerencia com o risco de campo, fotos, conflitos, pendencia e lista de valores gerada", ()=>{
+      const PROMPT = HTML.slice(HTML.indexOf("const BASE_IA_PROMPT = ["), HTML.indexOf("const BASE_IA_ABA_INSTRUCOES"));
+      ["COERÊNCIA COM O RISCO DE CAMPO", "TEXTOS PADRÃO DO ENGENHEIRO", "CONFLITOS — VOCÊ DECIDE, SEM PERGUNTAR", "12. CONFERÊNCIA FINAL POR LINHA",
+       "Sugestões antigas de IA não são exportadas", "RESPOSTA - Pendência", "Origem do HRN"].forEach(x=> ok(PROMPT.indexOf(x) > 0, "faltou: " + x));
+      ok(PROMPT.indexOf("ignore-os por completo") < 0, "a regra antiga da fonte saiu");
+      const lis = C.baseIAListasRespostaTexto();
+      ok(lis.indexOf("Desembuchar Shaker") > 0 && lis.indexOf("Mais de 2x por turno") > 0 && lis.indexOf("Perda de Vários membros") > 0, lis);
+    });
+    t("exportacao em .zip com as fotos e importacao aceitando o .zip", ()=>{
+      const ex = funcao("exportarBaseIAXlsx");
+      ok(ex.indexOf("await baseIAFotosDosGrupos(grupos);") > 0 && ex.indexOf('nomeX.replace(/\\.xlsx$/i, ".zip")') > 0);
+      ok(funcao("importarPlanilhaRespostasIA").indexOf("zip.file(/\\.xlsx$/i)[0]") > 0);
+      ok(funcao("baseIAMiniatura").indexOf("Math.min(420, w0)") > 0 && funcao("baseIAMiniatura").indexOf('toDataURL("image/jpeg", 0.55)') > 0);
+      ok(HTML.indexOf('salvarPontoDeRestauracao("Antes de importar a planilha da IA")') > 0);
+    });
+    STATE.projetosSimples = salvo;
   }
 
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");

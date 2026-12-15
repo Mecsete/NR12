@@ -462,6 +462,7 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .laudo-busca-fora .laudo-lista{margin-top:10px;}
 .laudo-card.laudo-card-outra{background:#FFF8F7;border:1.5px dashed #E57373;}
 .laudo-outra-tag{display:inline-block;margin-top:8px;font-size:10.5px;font-weight:800;color:#fff;background:#C62828;border-radius:999px;padding:2px 9px;letter-spacing:.02em;}
+.laudo-pend-nota{margin-top:8px;font-size:12px;line-height:1.35;color:#5C3D00;background:#FFF3D6;border:1px solid #E9C46A;border-radius:8px;padding:6px 9px;text-align:left;}
 .laudo-card.laudo-card-fora{overflow:hidden;}
 .laudo-card.laudo-card-fora .laudo-card-in{opacity:.45;}
 .laudo-card.laudo-card-fora::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 1.5px),rgba(198,40,40,.45) calc(50% - 1.5px),rgba(198,40,40,.45) calc(50% + 1.5px),transparent calc(50% + 1.5px));}
@@ -1390,7 +1391,7 @@ var st,ct,ut,lt,dt,ht,pt,gt,ft,mt=function(){function t(e,t,r){this.networkInter
 <input type="file" id="fileHazardGaleria" accept="image/*" multiple hidden>
 <input type="file" id="fileImport" accept="application/json" hidden>
 <input type="file" id="fileTextosLaudo" accept="application/json,.json" hidden>
-<input type="file" id="filePlanilhaIA" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+<input type="file" id="filePlanilhaIA" accept=".xlsx,.zip,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <input type="file" id="fileModeloXLSX" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <input type="file" id="fileDadosPlaqueta" accept="application/json,.json" hidden>
 <input type="file" id="fileFotosRecuperadas" accept="application/json,.json" hidden>
@@ -3691,7 +3692,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "13/12/2026 16:28";
+const APP_BUILD = "15/12/2026 10:42";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -24555,6 +24556,7 @@ function importarTextosLaudo(pacote, opts){
      engenheiro foi explícito: nunca tirar um campo de "Aplicado" sem
      avisar e esperar aprovação primeiro. */
   const simular = !!(opts && opts.simular);
+  const origem = String((opts && opts.origem) || "");   // 15/12/2026: "planilha" quando vem da base para a IA
   const reavaliar = !!getIAConfig().iaReavaliarAplicados;
   const res = { aplicados:0, reavaliados:0, pulados:0, naoAchados:0, invalidos:0, arquivados:0, porCampo:{}, atualizados:0, iguais:0 };
   /* Um índice por nível: escopo é da MÁQUINA e tarefa é da TAREFA, então
@@ -24590,7 +24592,7 @@ function importarTextosLaudo(pacote, opts){
        nada a fazer. Celula em branco nem chega aqui (sai como invalida). */
     if(g.st !== "ok" && g.st !== "edit" && (g.sug || g.fin || g.st)){
       if(String(g.sug || "").trim() === texto){ res.iguais++; return; }
-      if(!simular){ laudoSet(item, campo, { sug: texto, st: "pend", duv: String((linha && linha.duvida) || "").trim() }); laudoMarcarImportacao(item, campo); }
+      if(!simular){ laudoSet(item, campo, { sug: texto, st: "pend", duv: String((linha && linha.duvida) || "").trim() }); laudoMarcarImportacao(item, campo); if(origem) laudoMarcarOrigem(item, campo, origem, texto); }
       res.atualizados++;
       res.porCampo[campo] = (res.porCampo[campo] || 0) + 1;
       return;
@@ -24601,7 +24603,7 @@ function importarTextosLaudo(pacote, opts){
        vai para o laudo até a pessoa, na tela de Revisão, decidir usar a
        sugestão nova — reavaliar não é reaplicar sozinho. Em modo simulação
        nem isso é gravado: só a contagem importa. */
-    if(!simular){ laudoSet(item, campo, { sug: texto, st: "pend", duv: String((linha && linha.duvida) || "").trim() }); laudoMarcarImportacao(item, campo); }
+    if(!simular){ laudoSet(item, campo, { sug: texto, st: "pend", duv: String((linha && linha.duvida) || "").trim() }); laudoMarcarImportacao(item, campo); if(origem) laudoMarcarOrigem(item, campo, origem, texto); }
     if(jaTinhaAlgo) res.reavaliados++; else res.aplicados++;
     res.porCampo[campo] = (res.porCampo[campo] || 0) + 1;
   });
@@ -24657,6 +24659,7 @@ const BASE_IA_COLUNAS = [
   { h:"ID_Risco",   larg:20 },
   { h:"ID_Tarefa",  larg:20 },
   { h:"ID_Maquina", larg:20 },
+  { h:"Nº no app (E.T.R)", larg:12 },
   { h:"Área",       larg:22 },
   { h:"Local da área", larg:22 },
   { h:"Descrição da área", larg:34 },
@@ -24666,6 +24669,7 @@ const BASE_IA_COLUNAS = [
   { h:"Tarefa", larg:24 },
   { h:"Descrição da tarefa (campo)", larg:40 },
   { h:"Frequência da tarefa", larg:18 },
+  { h:"Nº de pessoas", larg:10 },
   { h:"Nome do risco (campo)", larg:28 },
   { h:"Descrição do risco (campo)", larg:44 },
   { h:"Risco: local", larg:18 },
@@ -24678,6 +24682,7 @@ const BASE_IA_COLUNAS = [
   { h:"O que o grau do dano significa", larg:34 },
   { h:"HRN", larg:8 },
   { h:"Nível de risco", larg:16 },
+  { h:"Estimado pelo app (GPD · PO)", larg:30 },
   { h:"Há medida existente?", larg:14 },
   { h:"Descrição da Mitigação Existente", larg:44 },
   { h:"Medidas existentes marcadas", larg:30 },
@@ -24686,14 +24691,30 @@ const BASE_IA_COLUNAS = [
   { h:"Solução Editável", larg:44 },
   { h:"Medida proposta marcada", larg:26 },
   { h:"Sugestão Solução", larg:44 },
+  { h:"Fotos do risco", larg:30 },
+  { h:"Foto do equipamento", larg:22 },
+  { h:"Foto compartilhada com", larg:24 },
   { h:"Já decidido no app", larg:30 },
+  { h:"No app - Escopo", larg:44 },
+  { h:"No app - Tarefa", larg:44 },
+  { h:"No app - Nome", larg:44 },
+  { h:"No app - Descrição do risco", larg:44 },
+  { h:"No app - Mitigação", larg:44 },
+  { h:"No app - Solução", larg:44 },
   { h:"Escopo e tarefa nesta linha", larg:34 },
   { h:"RESPOSTA - Escopo do equipamento", larg:56, resp:{ campo:"escopo",    tipo:"texto"  } },
+  { h:"RESPOSTA - Nome da tarefa",        larg:28, resp:{ campo:"nomeTarefa", tipo:"valor" } },
   { h:"RESPOSTA - Descrição da tarefa",   larg:56, resp:{ campo:"tarefa",    tipo:"texto"  } },
+  { h:"RESPOSTA - Frequência (FE)",       larg:18, resp:{ campo:"fe",        tipo:"valor"  } },
+  { h:"RESPOSTA - Nº de pessoas (NP)",    larg:14, resp:{ campo:"np",        tipo:"valor"  } },
   { h:"RESPOSTA - Nome do risco",         larg:34, resp:{ campo:"nome",      tipo:"texto"  } },
+  { h:"RESPOSTA - Grau do dano (GPD)",    larg:26, resp:{ campo:"gpd",       tipo:"valor"  } },
+  { h:"RESPOSTA - Probabilidade (PO)",    larg:22, resp:{ campo:"po",        tipo:"valor"  } },
+  { h:"RESPOSTA - Origem do HRN",         larg:40, resp:{ campo:"origemHrn", tipo:"nota"   } },
   { h:"RESPOSTA - Descrição do risco",    larg:56, resp:{ campo:"risco",     tipo:"texto"  } },
   { h:"RESPOSTA - Mitigação existente",   larg:56, resp:{ campo:"existente", tipo:"texto"  } },
   { h:"RESPOSTA - Solução",               larg:56, resp:{ campo:"solucao",   tipo:"texto"  } },
+  { h:"RESPOSTA - Pendência",             larg:40, resp:{ campo:"pendencia", tipo:"nota"   } },
 ];
 /* INSTRUCOES PARA A IA — viajam DENTRO da planilha, na primeira aba, e tambem
    podem ser copiadas para colar no chat. Ficam aqui, junto de BASE_IA_COLUNAS,
@@ -24728,6 +24749,7 @@ const BASE_IA_PROMPT = [
 "4. Devolva a planilha no mesmo formato .xlsx.",
 "5. Trabalhe em BLOCOS, agrupando por tipo de equipamento (silos, transportadores, elevadores, debulhadores, quadros elétricos...). Entregue bloco a bloco. Não tente todas as linhas de uma vez: o risco é degradar no meio ou pular linhas em silêncio. Você pode devolver a planilha várias vezes — o aplicativo aceita entrega parcial e nunca reimporta o que já entrou.",
 "6. A coluna \"Escopo e tarefa nesta linha\" diz em quais linhas responder o Escopo e a Descrição da tarefa (só na primeira de cada equipamento e de cada tarefa). A coluna \"Já decidido no app\" diz quais campos daquela linha o engenheiro já aprovou. Campo citado ali NÃO precisa de resposta: deixe a célula correspondente em branco e siga para os demais. Escrever ali é trabalho perdido — o aplicativo descarta.",
+"7. \"RESPOSTA - Nome da tarefa\", \"RESPOSTA - Frequência (FE)\" e \"RESPOSTA - Nº de pessoas (NP)\" só na primeira linha de cada tarefa (\"Tarefa: responder\"); nas demais o aplicativo ignora. \"RESPOSTA - Grau do dano (GPD)\" e \"RESPOSTA - Probabilidade (PO)\" em TODAS as linhas com risco, mesmo quando todos os textos da linha já estão decididos. Exceções: \"hrn: decidido por você\" em \"Já decidido no app\" deixa GPD e PO em branco; \"hrn da tarefa (FE e NP): decidido por você\" deixa FE e NP em branco. Use só os valores da aba LISTAS (lista suspensa nas células); valor fora da lista é recusado na importação.",
 "",
 "COMO TRABALHAR: PRIMEIRO A VARREDURA, DEPOIS OS TEXTOS",
 "Um equipamento aparece em várias linhas, uma por risco, e cada risco carrega só um pedaço da informação sobre ele. Escrever linha a linha, de cima para baixo, joga isso fora — é o que produz escopo pobre e frases que se contradizem entre linhas do mesmo equipamento.",
@@ -24738,14 +24760,33 @@ const BASE_IA_PROMPT = [
 "d) se ele recebe material de outro equipamento do bloco ou entrega para outro. Só registre isso quando algum texto de campo disser; encadeamento deduzido por semelhança de nome não vale.",
 "Depois escreva em CAMADAS, nesta ordem — cada uma serve de apoio à seguinte:",
 "1º Escopo do equipamento (usa a varredura)",
-"2º Descrição da tarefa (usa o Escopo que você acabou de escrever)",
+"2º Descrição da tarefa (usa o Escopo que você acabou de escrever), com o Nome da tarefa, a Frequência (FE) e o Nº de pessoas (NP)",
 "3º Nome do risco",
-"4º Descrição do risco (usa o Nome que você acabou de escrever)",
-"5º Mitigação existente",
-"6º Solução",
+"4º Grau do dano (GPD) e Probabilidade (PO), com a Origem do HRN (usa o Nome do risco, os campos do risco e as fotos)",
+"5º Descrição do risco (usa o Nome que você acabou de escrever e o GPD e a PO finais)",
+"6º Mitigação existente",
+"7º Solução",
+"8º Conferência final da linha (item 12 de ANTES DE ENTREGAR)",
 "",
-"A FONTE",
-"A única fonte é o que está nesta planilha, escrito por quem esteve na frente do equipamento. Se você tiver acesso a textos de laudo já gerados por IA neste projeto, ignore-os por completo: eles estão comprovadamente trocados entre equipamentos.",
+"AS FONTES",
+"A fonte é o que está nesta planilha, escrito por quem esteve na frente do equipamento, e as fotos que vêm junto. Sugestões antigas de IA não são exportadas e não devem ser procuradas; os textos do engenheiro nas colunas \"No app - ...\" são confiáveis.",
+"As colunas \"No app - Escopo / Tarefa / Nome / Descrição do risco / Mitigação / Solução\" são referência OBRIGATÓRIA. Cada uma traz o texto que está hoje no aplicativo, com a situação entre colchetes:",
+"— [Aplicado], [Editado por você] ou [Recusado — vale o seu texto]: o campo já está decidido. A célula de resposta dele fica em branco, mas os outros textos da linha precisam ficar coerentes com ele: mesmo local, componente, parte do corpo, lesão e condição.",
+"— [Seu texto editado (aguardando decisão)]: é texto do engenheiro e é a base daquele campo. Toda informação dele é mantida; você só corrige o português e a coerência com o resto da linha.",
+"COERÊNCIA COM O RISCO DE CAMPO. Todas as respostas da linha descrevem o MESMO risco dos campos \"Risco: local\", \"Risco: componente\", \"Risco: evento\", \"Risco: parte do corpo\" e \"Descrição do risco (campo)\": mesmo local, mesmo componente, mesmo evento, mesma parte do corpo. Nome, Descrição do risco, Grau do dano, Probabilidade, Mitigação e Solução não podem trocar nem contradizer esses campos. Campo incompleto: complete só com o que a linha e as fotos sustentam. Campos que se contradizem: siga CONFLITOS.",
+"",
+"FOTOS",
+"O pacote traz a pasta \"fotos\", com miniaturas nomeadas pelo ID da linha: <ID_Risco>_1.jpg, <ID_Risco>_2.jpg... (fotos do risco) e <ID_Maquina>_equip.jpg (foto do equipamento). As colunas \"Fotos do risco\" e \"Foto do equipamento\" dizem quais arquivos são de cada linha, ou \"sem foto\".",
+"Antes de escrever a linha, olhe TODAS as fotos do risco e a do equipamento. A foto só acrescenta o que mostra sem dúvida: local, componente, proteção visível. Foto compartilhada (coluna \"Foto compartilhada com\" preenchida), escura ou que não mostra o ponto do risco não confirma nada. Se a foto contradisser o dado de campo, vale o campo, e a linha recebe Pendência.",
+"",
+"TEXTOS PADRÃO DO ENGENHEIRO",
+"Quando a situação da linha for a mesma, use o texto padrão, palavra por palavra:",
+"— Tarefa sem atividade no local (Nome da tarefa: \"Circulação de pessoas\"). Descrição da tarefa: \"Não são realizadas atividades operacionais ou intervenções manuais neste local durante a rotina de trabalho. Entretanto, devido à proximidade com equipamentos e componentes em funcionamento, existe possibilidade de exposição ao risco para pessoas que circulam nas imediações, principalmente em caso de acesso indevido às zonas de perigo ou aproximação de partes móveis.\"",
+"— Limpeza da fornalha com exaustor ou ventilador de recirculação. Descrição da tarefa: \"Durante a limpeza da fornalha, o operador realiza o desligamento do exaustor [ou do ventilador de recirculação] e efetua o bloqueio do equipamento, garantindo que não haja acionamento ou funcionamento inesperado durante a execução da atividade.\" (use exaustor ou ventilador de recirculação, conforme o equipamento da linha)",
+"— Elevador sem operação no processo (Nome da tarefa: \"Manutenção\"). Descrição da tarefa: \"O equipamento não possui operação durante o processo produtivo, sendo utilizado/acessado exclusivamente para atividades de manutenção, inspeção e eventuais intervenções necessárias.\"",
+"— Calador. Solução: \"Recomenda-se substituir o calador por uma barra telescópica e de alumínio.\"",
+"— Fornalha com queimadura na parte superior. Descrição do risco: \"Risco de queimadura na fornalha, na parte superior da máquina, com possível lesão na mão.\" Solução: \"Instalar um portão com cadeado, para que possam acessar apenas pessoas autorizadas.\"",
+"— Incêndio por acúmulo de material sobre a proteção. Solução: \"Aumentar a frequência de limpeza para evitar o acúmulo de material combustível e adequar a proteção, mantendo-a na posição vertical para facilitar a limpeza e reduzir o acúmulo de material.\"",
 "",
 "O QUE NUNCA FAZER",
 "1. Nunca inventar dado. Se a linha não diz a altura, a potência, a dimensão ou o modo de operar, isso não entra no texto.",
@@ -24759,6 +24800,16 @@ const BASE_IA_PROMPT = [
 "Repetir o mesmo texto em várias linhas é CERTO quando o dado de campo é o mesmo: treze silos com a mesma constatação recebem o mesmo texto.",
 "Repetir é ERRO GRAVE quando as descrições de campo são diferentes. Caso real: \"abertura com acesso à ponta de eixo\" (a proteção existe, mas tem vão) e \"proteção desparafusada com acesso à ponta de eixo\" (a proteção está solta) receberam o mesmo texto dizendo \"encontra-se desparafusada\" — falso para o primeiro. Um é falha de projeto, o outro de manutenção, e a solução de cada um é diferente.",
 "Antes de repetir um texto, compare a coluna \"Descrição do risco (campo)\" das duas linhas. Iguais: pode repetir. Diferentes em algum detalhe que muda a condição: textos diferentes.",
+"",
+"CONFLITOS — VOCÊ DECIDE, SEM PERGUNTAR",
+"Antes de qualquer Pendência, procure a resposta na área inteira: outras linhas, equipamentos semelhantes, colunas \"No app - ...\", fotos e procedimento operacional do cliente. Regras:",
+"1. Proposta escrita x medida marcada: vale a proposta escrita pelo inspetor (\"Solução Editável\"); a citação segue a medida realmente proposta, pelas fontes na ordem descrita na Solução.",
+"2. \"Não precisa\" x medida marcada: vale o \"não precisa\" quando a \"Situação da mitigação existente\" for \"Atende\"; senão vale a medida marcada.",
+"3. Checklist x campo: vale o texto de campo, complementado pelo checklist.",
+"4. Dano descrito no campo x Grau do dano gravado: corrija o Grau do dano na coluna de resposta dele.",
+"5. Citação do inspetor que não trata da medida proposta: troque pela fonte seguinte, sem perguntar.",
+"6. Alternativas do inspetor (\"ou\"): mantenha todas no texto, na ordem dele.",
+"Pendência só para: dado de campo contraditório sem desempate; foto que contradiz o campo; citação que não se confirma. A lista LACUNAS DE NORMA continua no fim do lote, no chat, com a pergunta final.",
 "",
 "COLUNA A COLUNA",
 "",
@@ -24788,6 +24839,13 @@ const BASE_IA_PROMPT = [
 "Para limpeza ou higienização, separe os dois tipos. A limpeza frequente é feita pela equipe de operação, que remove impurezas sem desmontar equipamento. A limpeza completa, menos frequente, exige bloqueio LOTO e é a MANUTENÇÃO quem remove as proteções fixas, com ferramenta, para que a limpeza seja feita. O texto nunca pode dar a entender que a operação remove proteção. Não é preciso explicar isso em toda linha — deixe claro onde a linha sustentar.",
 "Sem limite de linhas fixo: use o espaço que o conteúdo pedir, sem repetir a mesma informação de outro jeito.",
 "",
+"RESPOSTA - Nome da tarefa",
+"Só na primeira linha de cada tarefa (\"Tarefa: responder\"); nas demais, em branco — o aplicativo ignora. Valor da lista (aba LISTAS) ou \"Outro: <nome>\" quando nenhum nome da lista servir.",
+"Repita o nome atual (coluna \"Tarefa\") quando ele combinar com a descrição da tarefa. Quando a descrição (de campo ou do procedimento operacional) não combinar com o nome — por exemplo \"Operação normal\" com \"sem operação, só manutenção\" —, escolha o nome certo da lista.",
+"",
+"RESPOSTA - Frequência (FE) e Nº de pessoas (NP)",
+"Só na primeira linha de cada tarefa: mesma tarefa = mesma FE e mesmo NP em todos os riscos. FE pela frequência que a descrição da tarefa sustenta; NP de 1 a 10. NP em branco no app pode vir do procedimento operacional da Corteva (texto base + Formosa, mesmo setor e mesma linha). Sem nenhuma base, repita o valor atual (colunas \"Frequência da tarefa\" e \"Nº de pessoas\").",
+"",
 "RESPOSTA - Nome do risco",
 "De 3 a 7 palavras (artigos e preposições contam), dizendo qual é o DANO, qual PARTE DO CORPO é atingida e em qual COMPONENTE do equipamento ocorre, com a concordância correta (\"na correia\", \"no eixo\", \"na comporta\"). Use o nome mais curto que ainda diga os três; passar de 7 palavras é sinal de que o nome virou descrição. Sem ponto final.",
 "Bons: \"Prensamento dos dedos na comporta\" · \"Agarramento das mãos no eixo do motor\" · \"Corte da perna na proteção danificada\".",
@@ -24798,12 +24856,24 @@ const BASE_IA_PROMPT = [
 "Evite a palavra genérica \"membros\"/\"membro\": é vaga demais para um laudo. Quando \"Risco: parte do corpo\" trouxer o valor específico (dedos, mãos, braços, pés, pernas...), use esse valor no nome. Sem esse campo preenchido, procure a parte específica na \"Descrição do risco (campo)\" antes de recorrer a \"membros\" — só use o termo genérico quando a linha, em lugar nenhum, nomear uma parte específica.",
 "Quando \"Risco: parte do corpo\" vier \"Corpo inteiro\" — típico de queda, atropelamento, esmagamento por veículo —, não force isso no nome. Numa queda a pessoa inteira é afetada por natureza, e escrever \"Queda do corpo\" soa redundante. Só cite a parte do corpo quando ela for informação real: uma lesão localizada (mãos, dedos, cabeça, perna).",
 "",
+"RESPOSTA - Grau do dano (GPD) e Probabilidade (PO)",
+"Em TODAS as linhas com risco. Valor da lista (aba LISTAS). Decida depois do Nome do risco e antes da Descrição do risco. O HRN é sempre calculado pelo aplicativo: você nunca escreve HRN.",
+"Grau do dano pela lesão que o campo e as fotos descrevem: Arranhão / Escoriação / Contusão = arranhão, escoriação, contusão, batida. Corte / Laceração = corte, laceração, dilaceração. Fratura osso menor = fratura de dedos, mão ou pé, esmagamento de dedos. Fratura osso maior = fratura de braço, perna ou antebraço, queda com fratura. Perda de membro, visão ou audição = amputação, perda de dedo ou mão. Perda de Vários membros = amputação de vários dedos ou membros. Fatalidade = choque elétrico, queda de altura, soterramento.",
+"Queimadura: use o Grau do dano já gravado se ele for coerente com a extensão descrita; sem base para decidir, mantenha o gravado e diga isso na Origem do HRN.",
+"Probabilidade pela facilidade de chegar à zona de perigo descrita — abertura, proteção solta, ponto no caminho de quem passa, acesso só de propósito, acesso só subindo em algo —, usando o significado de cada nível na aba LISTAS.",
+"Sem contexto para o Grau do dano ou a Probabilidade, use o valor da coluna \"Estimado pelo app (GPD · PO)\": Probabilidade = medida existente \"Sim\" → Altamente Improvável, \"Não\" → Possível; Grau do dano = o da tabela do aplicativo para o nome do risco, ou Fratura osso maior.",
+"Valor atual (colunas \"Grau do dano\" e \"Probabilidade\") coerente com a linha é mantido: repita o mesmo valor.",
+"",
+"RESPOSTA - Origem do HRN",
+"Uma frase curta dizendo de onde veio cada valor de GPD, PO, FE e NP da linha. Ex.: \"GPD pela fratura de dedos descrita em campo; PO pela abertura no corredor de passagem; FE e NP mantidos.\" Valor estimado: diga que é estimado.",
+"",
 "RESPOSTA - Descrição do risco",
 "Uma frase corrida que SEMPRE abre com o risco e a parte do corpo atingida — \"Risco de [dano] [do/da/dos/das + parte do corpo] [no/na + componente]\" — e só depois traz a condição observada e como a pessoa se expõe. Só com o que está na linha.",
 "ORDEM DA FRASE (obrigatória). O começo é fixo: risco + parte do corpo, com o componente logo em seguida. O restante (condição observada, exposição) pode ser reordenado conforme o dado de campo, para a frase fluir. Modelo: \"Risco de agarramento dos dedos na esteira de costura da ensacadeira ao se aproximar dela em movimento, mesmo estando atento.\" ERRADO: abrir pelo componente ou pela condição (\"A esteira de costura da ensacadeira, com risco de agarramento dos dedos de quem se aproxima dela…\"; \"A proteção do cilindro encontra-se desparafusada…\"). Quando \"Risco: parte do corpo\" for \"Corpo inteiro\" e o evento já implicar isso (queda, atropelamento), abra só com o risco: \"Risco de queda de quem circula na passarela…\".",
 "Fontes: \"Descrição do risco (campo)\", os quatro campos \"Risco: local / componente / evento / parte do corpo\", o nome do risco — tanto o de campo quanto o que você acabou de escrever — e a \"Solução Editável\" quando ela revela o que será protegido.",
 "A coluna \"O que a probabilidade significa\" descreve como a pessoa alcança a zona de perigo e ajuda a escrever a exposição. Uma ressalva: quando ela disser \"Precisa deitar ou subir em algo para alcançar\", não afirme que a pessoa deita ou sobe — diga apenas que o acesso é bastante restrito.",
 "O dano que abre a frase (agarramento, corte, prensamento, queda) vem do que o campo descreve, e nunca da classificação de Grau do dano, que sai na tabela do laudo e não em texto.",
+"A frase é escrita com o Grau do dano e a Probabilidade FINAIS — os que você respondeu nas colunas de resposta, quando diferentes dos gravados: a lesão combina com o Grau do dano final e a facilidade de acesso com a Probabilidade final, sem citar a classificação no texto.",
 "Quando os quatro campos estruturados trouxerem um detalhe que a Descrição de campo não nomeia por extenso — o componente técnico certo, o evento exato, a parte do corpo —, esse detalhe entra na frase. O texto final precisa ficar pelo menos tão completo quanto a soma das fontes disponíveis, nunca mais pobre que a Descrição de campo sozinha.",
 "Mesma ressalva vale aqui: \"parte do corpo\" = \"Corpo inteiro\" não precisa aparecer na frase quando o evento já implica isso por natureza (queda, atropelamento, esmagamento por veículo) — \"com lesão no corpo inteiro\" é redundante nesses casos. Cite a parte do corpo quando ela for uma lesão localizada.",
 "Mesma regra do Nome do risco vale aqui: \"membros\"/\"membro\" é vago demais. Prefira o valor específico de \"Risco: parte do corpo\" (dedos, mãos, braços, pés, pernas...) ou o que a Descrição de campo já nomear por extenso. Só mantenha \"membros\" quando a linha, em lugar nenhum, trouxer uma parte específica.",
@@ -24827,20 +24897,23 @@ const BASE_IA_PROMPT = [
 "A MITIGAÇÃO EXISTENTE É O DIAGNÓSTICO DA SOLUÇÃO. Muitas vezes ela diz que a proteção EXISTE e, na mesma frase, o que está errado com ela (vão grande, solta, desparafusada, curta, incompleta, danificada, sem intertravamento, sem cobertura até o chão). É esse defeito que mantém o risco, e a Solução tem de responder a ELE. Antes de escrever, leia \"Descrição da Mitigação Existente\", \"Medidas existentes marcadas\", \"Situação da mitigação existente\" e \"O que falta na mitigação existente\", localize o defeito específico e monte a Solução em três movimentos: (1) o que já existe; (2) por que, como está, ela não elimina a exposição — só o que o texto de campo disser, sem inventar causa; (3) o que fazer, que é a proposta de campo reescrita, amarrada àquele defeito. Descrição que menciona existência E problema conta como \"Atende em parte\" ou \"Não atende\" mesmo com a coluna Situação vazia, e nesse caso o problema entra pela fórmula \"Constatado em campo: ...\". Solução que só acrescenta \"Recomenda-se\" na frente do texto de campo, ignorando o que a mitigação existente diz, é resposta rasa: só é aceitável quando NÃO há mitigação existente nem qualquer contexto além da própria proposta.",
 "A [proposta] é a \"Solução Editável\" reescrita em linguagem de laudo, sem mudar a intenção técnica.",
 "SEM PROPOSTA EM CAMPO: quando a \"Solução Editável\" E a \"Sugestão Solução\" estiverem vazias, o inspetor não propôs nada — e você não inventa proposta. Deixe a célula \"RESPOSTA - Solução\" EM BRANCO. Nunca escreva \"Não há solução registrada\" nem qualquer frase que diga que falta informação: célula em branco é \"sem resposta\", e o aplicativo mantém o que já existe. A descrição escrita na Mitigação Existente NÃO é proposta: não a transforme em solução.",
-"A coluna \"Medida proposta marcada\" diz que tipo de proteção o inspetor escolheu no checklist. Ela manda no TIPO da medida: com proteção móvel intertravada marcada, a solução não pode propor proteção fixa. O texto de campo é o conteúdo; a medida marcada é a natureza dela.",
+"A coluna \"Medida proposta marcada\" diz que tipo de proteção o inspetor escolheu no checklist. Quando ela e a \"Solução Editável\" apontarem medidas diferentes, vale a proposta escrita (CONFLITOS, regra 1), e a citação da \"Sugestão Solução\" deixa de servir: passe para a fonte seguinte.",
 "CITAÇÃO DE NORMA NA SOLUÇÃO — CINCO FONTES, NESTA ORDEM. Você nunca escolhe item de norma: só reproduz o que uma fonte já traz pronto. Passe para a fonte seguinte apenas quando a anterior não servir. Cada fonte está descrita logo abaixo; a quinta diz o que fazer quando nenhuma serve. Antes de deixar uma citação na célula, aponte de QUAL fonte ela veio, palavra por palavra; se não consegue apontar, apague-a. Se você tem acesso à pasta de normas (os guias, os textos extraídos em TXT e os PDFs), CONFIRME cada citação nesses arquivos antes de deixá-la: abra o item citado (o guia informa a página do PDF; os TXT ficam em _gerador_guia/normas_txt), leia o texto e confirme que o item existe e trata EXATAMENTE da medida proposta. O aplicativo não confere citação nenhuma na importação: a conferência é sua. Item que você não consegue confirmar nos arquivos sai da célula. Nenhuma norma ABNT/ISO e nenhum item de NR-12 entra por sua conta, mesmo que seja pertinente e você a conheça: caso real, a ISO 13854 (distâncias mínimas contra esmagamento) foi acrescentada em sete Soluções sem constar de fonte nenhuma, e um item do 12.8.9.2 foi escolhido de fora da citação pronta do assunto. Combinar pedaços de citações diferentes (um item de uma linha com uma norma de outra) também é inventar.",
 "1ª FONTE. A coluna \"Sugestão Solução\" traz a frase que o aplicativo monta a partir da medida marcada no checklist, e ela termina com a referência normativa já conferida — por exemplo \"..., conforme NR-12, item 12.5.9 e item 12.5.11; ABNT NBR ISO 14120.\". Use essa frase para dar forma técnica ao que foi proposto em campo e TERMINE A SOLUÇÃO COM A CITAÇÃO DELA, reproduzida exatamente como está. Praticamente toda solução deve fechar com o item da norma.",
 "Quando essa citação trouxer mais de uma norma — NR-12 e uma ou mais ABNT/ISO, como no exemplo acima —, a Solução termina com TODAS elas, na mesma ordem, palavra por palavra. Cortar para citar só a NR-12 e descartar as ABNT/ISO é o mesmo erro que inventar uma citação: deixa o embasamento normativo incompleto.",
-"2ª FONTE. Quando essa coluna estiver vazia — o inspetor não marcou medida no checklist —, olhe a própria \"Solução Editável\": se ela já trouxer uma citação escrita à mão pelo inspetor (por exemplo \"...conforme NR-12 item 12.5.9\"), essa citação TAMBÉM é reproduzida palavra por palavra — ela veio do campo, não foi inventada pela IA. Só quando NENHUMA das três colunas (\"Sugestão Solução\", \"Descrição da Mitigação Existente\", \"Solução Editável\") trouxer citação nenhuma é que você passa para a tabela e para os guias. Nunca invente o item, nunca deduza pelo tipo de proteção, nunca traga de memória.",
+"2ª FONTE. Quando essa coluna estiver vazia — o inspetor não marcou medida no checklist —, olhe a própria \"Solução Editável\": se ela já trouxer uma citação escrita à mão pelo inspetor (por exemplo \"...conforme NR-12 item 12.5.9\"), essa citação TAMBÉM é reproduzida palavra por palavra — ela veio do campo, não foi inventada pela IA. Se ela não tratar da medida proposta, troque pela fonte seguinte, sem perguntar (CONFLITOS, regra 5). Só quando NENHUMA das três colunas (\"Sugestão Solução\", \"Descrição da Mitigação Existente\", \"Solução Editável\") trouxer citação nenhuma é que você passa para a tabela e para os guias. Nunca invente o item, nunca deduza pelo tipo de proteção, nunca traga de memória.",
 "3ª FONTE. SEM MEDIDA MARCADA, MAS COM PROPOSTA EM CAMPO — USE A TABELA. Quando \"Sugestão Solução\" estiver vazia e a \"Solução Editável\" trouxer proposta, confira a TABELA DE MEDIDAS E CITAÇÕES CONFERIDAS (no fim destas instruções). Se a proposta de campo for, sem margem de dúvida, do MESMO TIPO de uma das medidas da tabela (o tipo da medida, não uma palavra parecida), feche a Solução com a citação daquela linha, reproduzida palavra por palavra e completa (NR-12 e as normas técnicas dela, na mesma ordem). Você escolhe a LINHA da tabela — nunca o item de norma. Se duas linhas servem, se a proposta for de outro tipo (reparo de peça, troca, limpeza, borracha ou amortecimento, informação escrita em português, ajuste de tamanho) ou se houver dúvida, NÃO cite. Nunca misture itens de linhas diferentes.",
 "4ª FONTE. GUIAS DE NORMAS DO PROJETO. Os arquivos GUIA_NORMAS_RESUMO.md (uma linha por assunto) e GUIA_NORMAS_POR_ASSUNTO.md (completo: texto literal dos itens da NR-12 e resumo das normas técnicas, com a página do PDF) ficam anexados ao projeto ou na pasta de normas a que você tem acesso. Eles são fonte de citação para as propostas que NÃO têm linha na TABELA DE MEDIDAS, ou que a tabela não resolve. Se você puder executar Python, use-o para BUSCAR nos guias (por palavra-chave, pelo índice remissivo ou pelo código do assunto): a busca ajuda a achar o assunto, mas quem confere e decide é você. Como usar, nesta ordem: (1) A prioridade é: a citação da \"Sugestão Solução\"; depois a TABELA; só então os guias. (2) No RESUMO, ache o assunto pela SITUAÇÃO da proposta de campo, lendo \"Usar quando\" e \"Atenção\" — a palavra-chave só serve para chegar ao assunto (o índice remissivo no fim do guia completo lista as palavras, com e sem acento). (3) Abra o MESMO assunto (mesmo código, por exemplo S35) no guia completo e confira: o item da NR-12 escrito lá trata EXATAMENTE da medida proposta? Leia também \"Quando NÃO usar e cuidados\". (4) Feche a Solução com a \"Citação pronta\" do assunto, ou com a \"Variante\" quando ela descreve o caso, palavra por palavra e completa; o símbolo † que aparece nos guias é marca deles e NÃO entra na citação. (5) Confiança \"Parcial\" não impede a citação: só indica que alguma norma técnica não foi conferida. Assunto com Confiança \"Proposto\" está esperando aprovação do engenheiro: NÃO use. (6) Nunca use: item que não esteja na Citação pronta nem na Variante do assunto; texto de \"Interpretação\"; valores de \"Parâmetros numéricos de referência\" (a regra de não trazer medida numérica continua valendo); itens de assuntos diferentes misturados. O número do item é copiado do jeito que está escrito lá, e a norma é a que o próprio guia traz. Lembrar de um item de memória, por mais certo que pareça, não vale — só o que você consegue apontar nos guias. (7) Sem assunto que trate exatamente da medida proposta, ou em dúvida entre dois: não cite. (8) Se os guias NÃO estiverem acessíveis nesta conversa, ignore este bloco e use só a tabela. Exemplos: manual em outro idioma → assunto S37, \"item 12.13.2, alínea a\"; legendas dos comandos em inglês → S37, \"item 12.12.4\"; esteira sem parada de emergência ao longo da extensão → S35 e S10; escada de marinheiro sem gaiola → S21.",
 "Quando o risco for de alcance através de abertura (vão, grade, malha), a dimensão da abertura é o que define a distância de segurança. Se a \"Solução Editável\" JÁ TRAZ essa dimensão — por exemplo \"abertura máx. de 4 mm\" ou \"menor que 20mm\" —, reproduza o valor exatamente como o inspetor escreveu: não é a IA inventando, o campo já trouxe a medida. A proibição de inventar vale só quando a linha NÃO traz dimensão nenhuma — nesse caso, e só nesse caso, não invente valor nem cite tabela: escreva a recomendação deixando a verificação dimensional a cargo do projeto — por exemplo \"...com abertura e distanciamento dimensionados para impedir o alcance da parte do corpo exposta\". Única exceção: quando a proposta for, sem dúvida, do mesmo tipo de uma linha da TABELA DE MEDIDAS que já traz o valor escrito (por exemplo, \"Tela ou grade contra passagem de dedo\", malha de 4 mm), o valor daquela linha pode entrar no texto, exatamente como está nela. Nenhum outro valor de norma.",
 "5ª — NENHUMA FONTE SERVE: LACUNAS DE NORMA. É assim que o guia cresce com o uso. Quando a proposta de campo é uma medida real de proteção ou de segurança e NÃO existe assunto para ela nos guias (nem linha na tabela), a Solução sai sem citação, como manda o item (7) acima, e você anota a lacuna. Ao final do lote, na sua resposta do chat e FORA da planilha, entregue a lista LACUNAS DE NORMA, uma linha por lacuna: o ID_Risco, a proposta de campo em poucas palavras e o assunto provável (por exemplo \"pontos de ancoragem para trabalho em altura\"); lacunas iguais vão numa linha só, com todos os IDs. Termine a lista com a pergunta: \"Posso investigar os PDFs da pasta de normas para propor esses assuntos novos no guia?\". Você NÃO interrompe o preenchimento do lote para perguntar, NÃO investiga nem altera os guias antes da resposta do engenheiro, e NÃO usa nesta planilha item de norma de um assunto que ainda não existe nos guias. Depois que o engenheiro autorizar, siga as instruções de manutenção dos guias que estiverem no projeto; sem elas, não edite os guias. Não é lacuna a proposta que é reparo, troca, limpeza, ajuste de tamanho ou outro tipo sem norma: essa simplesmente fica sem citação.",
 "",
+"RESPOSTA - Pendência",
+"Só o que você não conseguiu decidir depois de procurar na área inteira (CONFLITOS): dado de campo contraditório sem desempate, foto que contradiz o campo, citação que não se confirma. Uma frase curta dizendo o que conferir. Sem pendência: em branco. A Pendência vira uma nota para o engenheiro e não trava a importação.",
+"",
 "ANTES DE ENTREGAR CADA BLOCO, confira e relate:",
 "1. A varredura foi feita antes de escrever, e o escopo de cada equipamento cita as mitigações levantadas em TODOS os riscos dele?",
 "2. Todas as linhas do bloco têm ID, e nenhum ID foi alterado?",
-"3. Toda célula de resposta que a linha permitia escrever está preenchida? (Exceções: \"RESPOSTA - Solução\" fica em branco quando não há proposta em campo, e Escopo e Tarefa ficam em branco onde a coluna \"Escopo e tarefa nesta linha\" diz \"NÃO responder\", como explicado acima.)",
+"3. Toda célula de resposta que a linha permitia escrever está preenchida? (Exceções: \"RESPOSTA - Solução\" fica em branco quando não há proposta em campo, e Escopo e Tarefa ficam em branco onde a coluna \"Escopo e tarefa nesta linha\" diz \"NÃO responder\", como explicado acima; Nome da tarefa, FE e NP só na primeira linha de cada tarefa; GPD e PO ficam em branco com \"hrn: decidido por você\"; Pendência fica em branco quando não há pendência.)",
 "4. Nenhum texto afirma dado que não está na planilha?",
 "5. Onde repeti texto, a descrição de campo era mesmo idêntica?",
 "6. Nenhum texto menciona a ausência de informação? Toda citação de norma que aparece foi reproduzida de uma coluna da planilha, da tabela de medidas ou dos guias de normas do projeto, sem nenhum item escolhido por você de memória?",
@@ -24849,6 +24922,7 @@ const BASE_IA_PROMPT = [
 "9. Nas linhas com mitigação existente, a Solução aponta o defeito específico da medida existente e responde a ele, em vez de só repetir a proposta de campo?",
 "10. Toda Solução cuja proposta é do mesmo tipo de uma medida da tabela (ou dos guias de normas) fecha com a citação correspondente?",
 "11. Toda proposta de medida real sem assunto nos guias nem linha na tabela ficou sem citação e foi anotada em LACUNAS DE NORMA, fora da planilha?",
+"12. CONFERÊNCIA FINAL POR LINHA: leia a linha inteira — os 6 textos, as colunas \"No app - ...\", o HRN final e as fotos — e confirme: mesma lesão no Nome, na Descrição e no Grau do dano; mesmo local, componente, evento e parte do corpo dos campos \"Risco: ...\"; facilidade de acesso coerente com a Probabilidade; tarefa coerente com o nome, a FE e o NP; Mitigação e Solução tratando o mesmo defeito; nenhum texto contrariando a foto ou um texto já decidido no app.",
 "Se alguma linha não pôde ser respondida, liste-a na sua resposta do chat, FORA da planilha, dizendo o que faltou. Ao final, entregue também a lista LACUNAS DE NORMA (se houver), com a pergunta sobre investigar os PDFs.",
 ].join("\n");
 const BASE_IA_ABA_INSTRUCOES = "COMO PREENCHER";
@@ -24926,7 +25000,22 @@ function baseIAProjetosSelecionados(){
 /* O texto que SAI (aba do arquivo e botao de copiar): o atual, com a linha
    PROJETO: preenchida. */
 function basePlanilhaPromptExportado(){
-  return baseIAPreencherProjeto(basePlanilhaPromptAtual(), baseIAProjetosSelecionados());
+  return baseIAPreencherProjeto(basePlanilhaPromptAtual(), baseIAProjetosSelecionados()) + "\n\n" + baseIAListasRespostaTexto();
+}
+/* 15/12/2026: valores aceitos nas colunas de resposta do HRN e da tarefa,
+   montados das listas do app (nunca copiados a mao). Saem tambem com
+   instrucoes personalizadas. */
+function baseIAListasRespostaTexto(){
+  const L = baseIAListasValores();
+  return [
+    "VALORES ACEITOS NAS COLUNAS DE RESPOSTA (gerado pelo aplicativo; os mesmos da aba LISTAS)",
+    "RESPOSTA - Nome da tarefa: " + L.tarefa.join("; ") + "; ou \"Outro: <nome>\".",
+    "RESPOSTA - Frequência (FE): " + L.fe.join("; ") + ".",
+    "RESPOSTA - Nº de pessoas (NP): " + L.np[0] + " a " + L.np[L.np.length - 1] + ".",
+    "RESPOSTA - Grau do dano (GPD): " + L.gpd.map(x=> x.v + " (" + x.d + ")").join("; ") + ".",
+    "RESPOSTA - Probabilidade (PO): " + L.po.map(x=> x.v + " (" + x.d + ")").join("; ") + ".",
+    "Valor fora da lista é recusado na importação (só aquela célula).",
+  ].join("\n");
 }
 function basePlanilhaPromptAtual(){
   const v = String(getIAConfig().promptPlanilha || "").trim();
@@ -25148,10 +25237,15 @@ function baseIACamposDaLinha(ctx){
        para a IA responder e a resposta nova substituir a sugestao antiga. */
     if(g.st === "ok" || g.st === "edit" || g.st === "no") decid.push(c + ": " + (LAUDO_ST_ROTULO[g.st] || g.st));
   });
+  /* 15/12/2026: HRN mudado a mao pelo engenheiro — a planilha nao altera. */
+  if(baseIAHrnDecidido(risco)) decid.push("hrn: decidido por você");
+  if(baseIAHrnDecidido(tarefa)) decid.push("hrn da tarefa (FE e NP): decidido por você");
+  const numApp = risco ? numeroDoRisco(it) : tarefa ? numeroDaTarefa(it) : numeroDaMaquina(it);
   return {
     "ID_Risco":   risco ? risco.id : "",
     "ID_Tarefa":  tarefa ? tarefa.id : "",
     "ID_Maquina": maquina ? maquina.id : "",
+    "Nº no app (E.T.R)": numApp,
     "Área":          ctx.area ? (ctx.area.nome || "") : "",
     "Local da área": ctx.area ? (ctx.area.local || "") : "",
     "Descrição da área": ctx.area ? (ctx.area.descricao || "") : "",
@@ -25161,6 +25255,7 @@ function baseIACamposDaLinha(ctx){
     "Tarefa": tarefa ? valOuOutro(tarefa.tarefa, tarefa.tarefaOutro) : "",
     "Descrição da tarefa (campo)": tarefa ? (tarefa.descricao || "") : "",
     "Frequência da tarefa": tarefa ? valOuOutro(tarefa.frequencia, tarefa.frequenciaOutro) : "",
+    "Nº de pessoas": tarefa ? valOuOutro(tarefa.numPessoas, tarefa.numPessoasOutro) : "",
     "Nome do risco (campo)": risco ? (risco.nome === OUTRO ? (risco.nomeOutro||"") : (risco.nome||"")) : "",
     "Descrição do risco (campo)": risco ? (risco.descricao || "") : "",
     "Risco: local":          risco ? (risco.local || "") : "",
@@ -25173,6 +25268,7 @@ function baseIACamposDaLinha(ctx){
     "O que o grau do dano significa": gpdInfo ? gpdInfo.desc : "",
     "HRN": h ? String(h.hrn) : "",
     "Nível de risco": h ? h.nivel : "",
+    "Estimado pelo app (GPD · PO)": baseIAEstimadoTexto(risco),
     "Há medida existente?": risco ? (risco.medidaImplementada || "") : "",
     "Descrição da Mitigação Existente": risco ? (risco.descMedida || "") : "",
     "Medidas existentes marcadas": marcadas.join(" | "),
@@ -25181,7 +25277,16 @@ function baseIACamposDaLinha(ctx){
     "Solução Editável": risco ? (risco.sugestaoMitigacao || "") : "",
     "Medida proposta marcada": prop ? prop.rot : "",
     "Sugestão Solução": (risco && prop) ? medidaTextoProposto(risco, risco.medidaPropostaTipo) : "",
+    "Fotos do risco": "",            // preenchidas na exportacao (baseIAFotosDosGrupos)
+    "Foto do equipamento": "",
+    "Foto compartilhada com": "",
     "Já decidido no app": decid.join(" | "),
+    "No app - Escopo": maquina ? baseIATextoNoApp(it, "escopo") : "",
+    "No app - Tarefa": tarefa ? baseIATextoNoApp(it, "tarefa") : "",
+    "No app - Nome": risco ? baseIATextoNoApp(it, "nome") : "",
+    "No app - Descrição do risco": risco ? baseIATextoNoApp(it, "risco") : "",
+    "No app - Mitigação": risco ? baseIATextoNoApp(it, "existente") : "",
+    "No app - Solução": risco ? baseIATextoNoApp(it, "solucao") : "",
     "Escopo e tarefa nesta linha": "",   // preenchida depois, por aba, em baseIAMarcarRepeticoes
   };
 }
@@ -25314,26 +25419,30 @@ function gerarBytesBaseIAXlsx(grupos){
   const sheetDefs = [], sheetsXml = [];
   sheetsXml.push(baseIAAbaInstrucoesXml(sst));
   sheetDefs.push({ name:baseIANomeAba(BASE_IA_ABA_INSTRUCOES, usados), sheetId:1, rId:"rId1" });
+  const nomeListas = baseIANomeAba(BASE_IA_ABA_LISTAS, usados);   // 15/12/2026: reservado antes das areas; a aba vai no fim
   grupos.forEach((g, i)=>{
     const nome = baseIANomeAba(g.nomeAba, usados);
     const head = BASE_IA_COLUNAS.map((c,ci)=> sst.cell(ci+1, 1, c.h, c.resp?2:1)).join("");
     baseIAMarcarRepeticoes(g.linhas);
+    const primT = baseIAPrimeirasDaTarefa(g.linhas);
     let dados = "";
     g.linhas.forEach((row, ri)=>{
       const rn = ri + 2;
       dados += `<row r="${rn}">` + BASE_IA_COLUNAS.map((c,ci)=>
-        sst.cell(ci+1, rn, row[ci] || "", c.resp?4:3)).join("") + `</row>`;
+        sst.cell(ci+1, rn, row[ci] || "", baseIAEstiloResp(c, row, primT[ri]) || (c.resp?4:3))).join("") + `</row>`;
     });
     const totalRows = g.linhas.length + 1;
     sheetsXml.push(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <dimension ref="A1:${colLetter(totalCols)}${totalRows}"/>
-<sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="1" topLeftCell="D2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
+<sheetViews><sheetView workbookViewId="0"><pane xSplit="4" ySplit="1" topLeftCell="E2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="15"/>${colsXml}
-<sheetData><row r="1" ht="30" customHeight="1">${head}</row>${dados}</sheetData>
+<sheetData><row r="1" ht="30" customHeight="1">${head}</row>${dados}</sheetData>${baseIAValidacoesXml(g.linhas, nomeListas)}
 </worksheet>`);
     sheetDefs.push({ name:nome, sheetId:i+2, rId:"rId"+(i+2) });
   });
+  sheetsXml.push(baseIAAbaListasXml(sst));
+  sheetDefs.push({ name:nomeListas, sheetId:grupos.length+2, rId:"rId"+(grupos.length+2) });
   const nAbas = sheetsXml.length;
   const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`+
     `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`+
@@ -25399,31 +25508,567 @@ function baseIANomeArquivo(grupos){
 async function exportarBaseIAXlsx(){
   const grupos = baseIAGruposParaExportar();
   if(grupos.length === 0){ toast("Nenhuma área selecionada em Configurações → Exportações", false); return; }
+  /* 15/12/2026: as colunas de foto sao preenchidas antes de montar a planilha;
+     com foto disponivel, sai um .zip com a planilha e a pasta fotos/. */
+  const fotos = await baseIAFotosDosGrupos(grupos);
   const bytes = gerarBytesBaseIAXlsx(grupos);
   const n = grupos.reduce((t,g)=> t + g.linhas.length, 0);
   const blob = new Blob([bytes], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const f = grupos.fora || {};
   const extra = (f.excluidos ? " · " + f.excluidos + " item(ns) excluído(s) em outro aparelho ficaram de fora" : "")
     + (f.arquivados ? " · " + f.arquivados + " projeto(s) arquivado(s) ficaram de fora" : "");
+  if(fotos.files.length){
+    const nomeX = baseIANomeArquivo(grupos);
+    const zipBytes = buildZip([{ name:nomeX, data:bytes }].concat(fotos.files));
+    await compartilharOuBaixarBlob(new Blob([zipBytes], { type:"application/zip" }), nomeX.replace(/\.xlsx$/i, ".zip"), "application/zip",
+      n + " linha(s) em " + grupos.length + " aba(s) · " + fotos.files.length + " miniatura(s) de foto" + extra + avisoFotosPerdidasExport());
+    return;
+  }
   await compartilharOuBaixarBlob(blob, baseIANomeArquivo(grupos),
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     n + " linha(s) em " + grupos.length + " aba(s)" + extra);
 }
+/* =========================================================================
+   PLANILHA DA IA FAZ A REVISAO POR AREA (15/12/2026)
+   Pedido do engenheiro: importar a planilha respondida sem precisar revisar
+   depois. A planilha passa a levar (leitura) o numero do item, o Nº de
+   pessoas, o texto que JA esta no app com a situacao dele e as fotos em
+   miniatura; e a trazer de volta (resposta) o nome da tarefa, FE, NP, Grau
+   do dano, Probabilidade, a origem do HRN e a pendencia.
+   Os textos continuam entrando por importarTextosLaudo (a mesma porta de
+   sempre, agora com a origem "planilha" gravada). Os valores do HRN e o nome
+   da tarefa entram por importarHrnDaPlanilha, com as protecoes proprias:
+   projeto arquivado nao e tocado, HRN "decidido por voce" nao e tocado,
+   valor fora da lista e recusado celula a celula, e o HRN e sempre calculado
+   pelo app (hrnDoItem) — a planilha nunca traz numero de HRN.
+   ========================================================================= */
+const BASE_IA_TAREFAS_EXTRAS = ["Desembuchar", "Desembuchar rolos", "Desembuchar Shaker", "Circulação de pessoas", "Manutenção", "Retirada de amostra", "Troca de Híbrido", "Retirada de cinzas aquecidas", "Descarte das cinzas"];
+const BASE_IA_ABA_LISTAS = "LISTAS";
+const BASE_IA_RESP_POR_TAREFA = ["nomeTarefa", "fe", "np"];
+const BASE_IA_RESP_HRN_RISCO = ["gpd", "po"];
+function baseIAListaNomesTarefa(){
+  const out = [];
+  TAREFAS.concat(BASE_IA_TAREFAS_EXTRAS).forEach(n=>{ if(out.indexOf(n) < 0) out.push(n); });
+  return out;
+}
+function baseIAListasValores(){
+  return {
+    tarefa: baseIAListaNomesTarefa(),
+    fe: FREQUENCIA_TAREFA.slice(),
+    np: NUM_PESSOAS.slice(),
+    gpd: HRN_GPD_TABELA.map(x=> ({ v:x.classificacao, d:x.desc })),
+    po:  HRN_PO_TABELA.map(x=> ({ v:x.classificacao, d:x.desc })),
+  };
+}
+/* Marca gravada quando o engenheiro muda o HRN a mao (Laudo ou formulario). */
+function baseIAHrnDecidido(x){ return !!(x && x.hrnDecididoEm); }
+/* O que o app estima sem nenhum dado: a mesma conta de hrnDoItem quando o
+   risco nao tem GPD/PO gravado. */
+function baseIAEstimadoTexto(risco){
+  if(!risco) return "";
+  const g = sugerirGPD(risco.nome === OUTRO ? risco.nomeOutro : risco.nome);
+  const p = sugerirPO(risco.medidaImplementada);
+  const rot = (tab, v)=> (tab.find(x=> x.valor === v) || {}).classificacao || "";
+  return "GPD: " + rot(HRN_GPD_TABELA, g) + " · PO: " + rot(HRN_PO_TABELA, p);
+}
+/* Texto que o engenheiro ja tem no app para o campo, com a situacao entre
+   colchetes. Sugestao de IA ainda sem decisao NAO sai (pedido explicito: as
+   sugestoes antigas nao vao para a planilha). */
+function baseIATextoNoApp(it, campo){
+  const g = laudoGet(it, campo);
+  const fin = String(g.fin || "").trim();
+  if(g.st === "ok" || g.st === "edit"){
+    const t = String(laudoTextoFinal(it, campo) || "").trim();
+    return t ? "[" + LAUDO_ST_ROTULO[g.st] + "] " + t : "";
+  }
+  if(g.st === "no"){
+    const t = String(laudoTextoOriginal(it, campo) || "").trim();
+    return t ? "[" + LAUDO_ST_ROTULO.no + "] " + t : "";
+  }
+  if(fin && (g.st === "pend" || !g.st)) return "[Seu texto editado (aguardando decisão)] " + fin;
+  return "";
+}
+/* Primeira linha de cada tarefa na aba: so nela valem Nome da tarefa, FE e NP. */
+function baseIAPrimeirasDaTarefa(linhas){
+  const iT = BASE_IA_COLUNAS.findIndex(c=> c.h === "ID_Tarefa");
+  const vistos = new Set();
+  return (linhas || []).map(row=>{
+    const t = row[iT];
+    if(!t || vistos.has(t)) return false;
+    vistos.add(t);
+    return true;
+  });
+}
+/* Celula de resposta que nao vale naquela linha sai cinza (estilo de leitura). */
+function baseIAEstiloResp(c, row, primeira){
+  if(!c.resp) return 0;
+  const iR = BASE_IA_COLUNAS.findIndex(x=> x.h === "ID_Risco");
+  if(BASE_IA_RESP_POR_TAREFA.indexOf(c.resp.campo) >= 0 && !primeira) return 3;
+  if(BASE_IA_RESP_HRN_RISCO.indexOf(c.resp.campo) >= 0 && !row[iR]) return 3;
+  return 0;
+}
+function baseIAFaixasSqref(letra, rows){
+  const out = [];
+  let i = 0;
+  while(i < rows.length){
+    let j = i;
+    while(j + 1 < rows.length && rows[j + 1] === rows[j] + 1) j++;
+    out.push(i === j ? letra + rows[i] : letra + rows[i] + ":" + letra + rows[j]);
+    i = j + 1;
+  }
+  return out.join(" ");
+}
+/* Listas suspensas das colunas de resposta. A lista de tarefas tem virgula
+   nos nomes e passa de 255 caracteres, entao todas apontam para a aba LISTAS. */
+function baseIAValidacoesXml(linhas, nomeAbaListas){
+  const L = baseIAListasValores();
+  const aba = "\x27" + String(nomeAbaListas).split("\x27").join("\x27\x27") + "\x27!";
+  const faixa = (col, n)=> aba + "$" + col + "$2:$" + col + "$" + (n + 1);
+  const iR = BASE_IA_COLUNAS.findIndex(c=> c.h === "ID_Risco");
+  const prim = baseIAPrimeirasDaTarefa(linhas);
+  const rowsT = [], rowsR = [];
+  (linhas || []).forEach((row, ri)=>{ if(prim[ri]) rowsT.push(ri + 2); if(row[iR]) rowsR.push(ri + 2); });
+  const dv = [];
+  const add = (campo, rows, formula, aviso)=>{
+    const ci = BASE_IA_COLUNAS.findIndex(c=> c.resp && c.resp.campo === campo);
+    if(ci < 0 || !rows.length) return;
+    const msg = aviso ? "Nome fora da lista. Para outro nome, escreva Outro: seguido do nome."
+                      : "Escolha um valor da lista (aba LISTAS). Valor fora da lista é recusado na importação.";
+    dv.push(`<dataValidation type="list" errorStyle="${aviso ? "warning" : "stop"}" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Valor fora da lista" error="${escapeXml(msg)}" sqref="${baseIAFaixasSqref(colLetter(ci + 1), rows)}"><formula1>${escapeXml(formula)}</formula1></dataValidation>`);
+  };
+  add("nomeTarefa", rowsT, faixa("A", L.tarefa.length), true);
+  add("fe", rowsT, faixa("B", L.fe.length));
+  add("np", rowsT, faixa("C", L.np.length));
+  add("gpd", rowsR, faixa("D", L.gpd.length));
+  add("po", rowsR, faixa("F", L.po.length));
+  return dv.length ? `<dataValidations count="${dv.length}">${dv.join("")}</dataValidations>` : "";
+}
+function baseIAAbaListasXml(sst){
+  const L = baseIAListasValores();
+  const n = Math.max(L.tarefa.length, L.fe.length, L.np.length, L.gpd.length, L.po.length);
+  const cab = ["Nome da tarefa", "Frequência (FE)", "Nº de pessoas (NP)", "Grau do dano (GPD)", "O que o grau do dano significa", "Probabilidade (PO)", "O que a probabilidade significa"];
+  let dados = `<row r="1">` + cab.map((h, i)=> sst.cell(i + 1, 1, h, 1)).join("") + `</row>`;
+  for(let i = 0; i < n; i++){
+    const rn = i + 2;
+    let cel = "";
+    if(L.tarefa[i]) cel += sst.cell(1, rn, L.tarefa[i], 0);
+    if(L.fe[i])     cel += sst.cell(2, rn, L.fe[i], 0);
+    if(L.np[i])     cel += `<c r="C${rn}"><v>${Number(L.np[i])}</v></c>`;   // numero de verdade: a lista suspensa devolve numero
+    if(L.gpd[i])    cel += sst.cell(4, rn, L.gpd[i].v, 0) + sst.cell(5, rn, L.gpd[i].d, 0);
+    if(L.po[i])     cel += sst.cell(6, rn, L.po[i].v, 0) + sst.cell(7, rn, L.po[i].d, 0);
+    dados += `<row r="${rn}">${cel}</row>`;
+  }
+  const larg = [44, 20, 18, 32, 56, 22, 50];
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<dimension ref="A1:G${n + 1}"/>
+<sheetViews><sheetView workbookViewId="0"/></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/><cols>${larg.map((w, i)=> `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>
+<sheetData>${dados}</sheetData>
+</worksheet>`;
+}
+/* ---------- fotos em miniatura ---------- */
+function baseIAFotosDoRisco(r){
+  return [r && r.foto].concat(r && Array.isArray(r.fotosOutras) ? r.fotosOutras : []).filter(v=> typeof v === "string" && !!v);
+}
+/* A referencia curta da camada de fotos e a identidade da imagem: duas linhas
+   com a mesma referencia usam a mesma imagem. Foto antiga gravada inline: tamanho + fim. */
+function baseIAChaveFoto(v){
+  if(!v) return "";
+  return ehFotoRefPersist(v) ? v : "d:" + v.length + ":" + v.slice(-48);
+}
+function baseIAMiniatura(dataUrl){
+  return new Promise(resolve=>{
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        const w0 = img.naturalWidth || 1, h0 = img.naturalHeight || 1;
+        const w = Math.min(420, w0), h = Math.max(1, Math.round(h0 * w / w0));
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+        g.drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL("image/jpeg", 0.55));
+      }catch(e){ resolve(null); }
+    };
+    img.onerror = ()=> resolve(null);
+    img.src = dataUrl;
+  });
+}
+/* Preenche as colunas de foto das linhas e devolve as miniaturas (fotos/...).
+   Carrega e libera as fotos uma area por vez, como as outras exportacoes. */
+async function baseIAFotosDosGrupos(grupos){
+  const col = (h)=> BASE_IA_COLUNAS.findIndex(c=> c.h === h);
+  const iR = col("ID_Risco"), iM = col("ID_Maquina"), iF = col("Fotos do risco"), iE = col("Foto do equipamento"), iC = col("Foto compartilhada com");
+  const riscosNaPlanilha = new Set(), maqsNaPlanilha = new Set();
+  grupos.forEach(g=> g.linhas.forEach(row=>{ if(row[iR]) riscosNaPlanilha.add(row[iR]); if(row[iM]) maqsNaPlanilha.add(row[iM]); }));
+  const riscos = new Map(), maquinas = new Map();
+  grupos.forEach(g=> ((g.area && g.area.maquinas) || []).forEach(m=>{
+    if(maqsNaPlanilha.has(m.id)) maquinas.set(m.id, m);
+    (m.tarefas || []).forEach(t=> (t.riscos || []).forEach(r=>{ if(riscosNaPlanilha.has(r.id)) riscos.set(r.id, r); }));
+  }));
+  /* Lido ANTES de carregar as fotos, enquanto o valor ainda e a referencia. */
+  const refsRisco = new Map(), refMaq = new Map(), uso = new Map();
+  riscos.forEach(r=>{
+    const ks = baseIAFotosDoRisco(r).map(baseIAChaveFoto);
+    refsRisco.set(r.id, ks);
+    ks.forEach(k=>{ if(!uso.has(k)) uso.set(k, []); if(uso.get(k).indexOf(r.id) < 0) uso.get(k).push(r.id); });
+  });
+  maquinas.forEach(m=>{ if(m.fotoGeral) refMaq.set(m.id, baseIAChaveFoto(m.fotoGeral)); });
+  const files = [], feitos = new Set(), cache = new Map();
+  zerarFotosPerdidasExport();
+  const mini = async (v, chave)=>{
+    if(cache.has(chave)) return cache.get(chave);
+    const f = fotoExportavel(v);
+    const b = f ? await baseIAMiniatura(f) : null;
+    const bytes = b ? dataUrlToBytes(b) : null;
+    cache.set(chave, bytes);
+    return bytes;
+  };
+  for(const g of grupos){
+    const area = g.area;
+    if(!area) continue;
+    const linhasArea = [{ area:area }];
+    await garantirFotosDasLinhas(linhasArea);
+    await __comLiberacao(linhasArea, async ()=>{
+      for(const m of (area.maquinas || [])){
+        if(refMaq.has(m.id) && m.fotoGeral){
+          const nome = m.id + "_equip.jpg";
+          if(!feitos.has(nome)){
+            feitos.add(nome);
+            const b = await mini(m.fotoGeral, refMaq.get(m.id));
+            if(b) files.push({ name:"fotos/" + nome, data:b });
+          }
+        }
+        for(const t of (m.tarefas || [])) for(const r of (t.riscos || [])){
+          if(!riscos.has(r.id)) continue;
+          const fs = baseIAFotosDoRisco(r), ks = refsRisco.get(r.id) || [];
+          for(let i = 0; i < fs.length; i++){
+            const nome = r.id + "_" + (i + 1) + ".jpg";
+            if(feitos.has(nome)) continue;
+            feitos.add(nome);
+            const b = await mini(fs[i], ks[i] || nome);
+            if(b) files.push({ name:"fotos/" + nome, data:b });
+          }
+        }
+      }
+    });
+  }
+  const gerados = new Set(files.map(f=> f.name.slice(6)));
+  const lista = (nomes)=> nomes.map(n=> gerados.has(n) ? n : n + " (não disponível neste aparelho)").join(" | ");
+  grupos.forEach(g=> g.linhas.forEach(row=>{
+    const r = riscos.get(row[iR]), m = maquinas.get(row[iM]);
+    if(r){
+      const ks = refsRisco.get(r.id) || [];
+      row[iF] = ks.length ? lista(ks.map((_, i)=> r.id + "_" + (i + 1) + ".jpg")) : "sem foto";
+      const outros = [];
+      ks.forEach(k=> (uso.get(k) || []).forEach(id=>{ if(id !== r.id && outros.indexOf(id) < 0) outros.push(id); }));
+      row[iC] = outros.join(" | ");
+    }
+    if(m) row[iE] = refMaq.has(m.id) ? lista([m.id + "_equip.jpg"]) : "sem foto";
+  }));
+  return { files:files };
+}
+/* ---------- a volta: origem dos textos ---------- */
+function baseIAHashTexto(s){
+  let h = 5381;
+  const t = String(s == null ? "" : s);
+  for(let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+/* Grava de onde veio a sugestao, junto com a marca do proprio texto: se a
+   sugestao for trocada depois (gerada de novo, outra importacao), a marca
+   deixa de valer sozinha, sem ninguem precisar apaga-la. */
+function laudoMarcarOrigem(item, campo, origem, texto){
+  const l = (campo === "escopo") ? getLaudoMaquina(item.maquina)
+          : (campo === "tarefa") ? getLaudoTarefa(item.tarefa)
+          : getLaudoRisco(item.risco);
+  if(!l) return;
+  l[campo + "Origem"] = origem;
+  l[campo + "OrigemEm"] = new Date().toISOString();
+  l[campo + "OrigemH"] = baseIAHashTexto(String(texto || "").trim());
+}
+function laudoOrigemPlanilha(item, campo){
+  const dono = (campo === "escopo") ? item.maquina : (campo === "tarefa") ? item.tarefa : item.risco;
+  const l = dono && dono.laudoIA;
+  if(!l || l[campo + "Origem"] !== "planilha") return null;
+  if(baseIAHashTexto(String(l[campo + "Sug"] || "").trim()) !== l[campo + "OrigemH"]) return null;
+  return { em: l[campo + "OrigemEm"] || "" };
+}
+function laudoOrigemPlanilhaHtml(item, campo, rid){
+  const o = laudoOrigemPlanilha(item, campo);
+  if(!o) return "";
+  const d = o.em ? new Date(o.em) : null;
+  const dia = (d && !isNaN(d.getTime())) ? d.toLocaleDateString("pt-BR") : "";
+  return `<div style="margin-top:8px;font-size:11.5px;color:var(--ink-dim)"><b>Sugestão veio da planilha da IA</b>${dia ? " em " + escapeHtml(dia) : ""} ${laudoAjudaBtn("origemPlanilha_" + campo, rid, "O que é Veio da planilha", "vertical-align:middle")}</div>${laudoAjudaCaixa("origemPlanilha_" + campo, rid, "origemPlanilha")}`;
+}
+/* ---------- pendencia e HRN na tela ---------- */
+function laudoPendPlanilhaNota(r){
+  const l = r && r.laudoIA;
+  if(!l || !l.pendPlanilha) return "";
+  const t = String(l.pendPlanilha);
+  return `<div class="laudo-pend-nota"><b>Pendência da planilha:</b> ${escapeHtml(t.length > 180 ? t.slice(0, 177) + "…" : t)}</div>`;
+}
+function laudoPendPlanilhaBox(item){
+  const l = item.risco.laudoIA;
+  if(!l || !l.pendPlanilha) return "";
+  const rid = item.risco.id;
+  return `<div class="card card-pad" style="background:#FFF3D6;border-color:#E9C46A">
+      <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:13.5px;color:#8A5B00">${ic('warn')} Pendência da planilha${laudoAjudaBtn("pendPlanilha", rid, "O que é a Pendência da planilha", "margin-left:auto")}</div>
+      <div style="font-size:13px;color:#5C3D00;margin-top:3px">${escapeHtml(l.pendPlanilha)}</div>
+      ${laudoAjudaCaixa("pendPlanilha", rid)}
+      <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="App.laudoResolverPendPlanilha('${rid}')">${ic('check')} Marcar como resolvida</button>
+    </div>`;
+}
+function laudoHrnNotasHtml(item){
+  const r = item.risco, l = r.laudoIA || {};
+  const partes = [];
+  if(baseIAHrnDecidido(r)) partes.push("<b>Probabilidade e Grau do dano decididos por você</b> — a planilha da IA não altera.");
+  if(baseIAHrnDecidido(item.tarefa)) partes.push("<b>Frequência e Nº de pessoas da tarefa decididos por você</b> — a planilha da IA não altera.");
+  if(l.hrnOrigemPlanilha) partes.push("<b>Origem do HRN (planilha da IA):</b> " + escapeHtml(l.hrnOrigemPlanilha));
+  if(!partes.length) return "";
+  return `<div class="field-hint" style="margin-top:8px">${partes.join("<br>")} ${laudoAjudaBtn("hrnDecidido", r.id, "Sobre o HRN e a planilha", "vertical-align:middle")}</div>${laudoAjudaCaixa("hrnDecidido", r.id)}`;
+}
+/* Edicao a mao de FE/NP (tarefa) ou GPD/PO (risco) num item que ja existia:
+   a partir dai a planilha da IA nao mexe mais nesses valores. Item novo e o
+   levantamento de campo, nao decisao sobre o HRN. GPD preenchido sozinho
+   pela sugestao do montador (campo vazio antes) tambem nao conta. */
+function marcarHrnDecididoNaEdicao(tipo, lista, ent){
+  if(!ent || !Array.isArray(lista)) return;
+  const antes = lista.find(x=> x && x.id === ent.id);
+  if(!antes) return;
+  let mudou = false;
+  if(tipo === "tarefaS"){
+    mudou = valOuOutro(antes.frequencia, antes.frequenciaOutro) !== valOuOutro(ent.frequencia, ent.frequenciaOutro)
+         || valOuOutro(antes.numPessoas, antes.numPessoasOutro) !== valOuOutro(ent.numPessoas, ent.numPessoasOutro);
+  } else if(tipo === "riscoS"){
+    const gA = gpdCanonico(antes.gpd), gN = gpdCanonico(ent.gpd);
+    const gpdAuto = !gA && !!gN && gN === sugerirGPDPorSelecao(ent);
+    mudou = String(antes.po || "").trim() !== String(ent.po || "").trim() || (gA !== gN && !gpdAuto);
+  }
+  if(mudou) ent.hrnDecididoEm = new Date().toISOString();
+}
+/* ---------- a volta: HRN, nome da tarefa e pendencia ---------- */
+function baseIAValorLista(v, lista){
+  const n = baseIANormalizarCabecalho(v);
+  return n ? (lista.find(x=> baseIANormalizarCabecalho(x) === n) || "") : "";
+}
+function baseIAValorNomeTarefa(v){
+  const s = String(v || "").trim();
+  const m = /^outro\s*:\s*(.+)$/i.exec(s);
+  const nome = m ? m[1].trim() : s;
+  if(!nome) return null;
+  const t = baseIAValorLista(nome, TAREFAS);
+  if(t) return { rot:t, tarefa:t, outro:"" };
+  const e = baseIAValorLista(nome, BASE_IA_TAREFAS_EXTRAS);
+  if(e) return { rot:e, tarefa:OUTRO, outro:e };
+  return m ? { rot:nome, tarefa:OUTRO, outro:nome } : null;
+}
+function baseIAValorNP(v){
+  const n = Number(String(v || "").replace(",", ".").trim());
+  return (Number.isInteger(n) && n >= 1 && n <= 10) ? String(n) : "";
+}
+function baseIAValorGPD(v){
+  const c = gpdCanonico(baseIAValorLista(v, HRN_GPD_TABELA.map(x=> x.classificacao).concat(Object.keys(GPD_RENOMEADOS))));
+  return c || "";
+}
+/* Le as colunas de resposta do HRN de uma aba. Null quando a aba nao e nossa. */
+function baseIAHrnDaAba(linhas){
+  let cab = null;
+  for(const l of (linhas || [])){
+    for(const letra in l.cells){
+      const n = baseIANormalizarCabecalho(l.cells[letra]);
+      if(n === "id_risco" || n === "id_maquina"){ cab = l; break; }
+    }
+    if(cab) break;
+  }
+  if(!cab) return null;
+  const mapa = {};
+  for(const letra in cab.cells){
+    const n = baseIANormalizarCabecalho(cab.cells[letra]);
+    if(n && mapa[n] === undefined) mapa[n] = letra;
+  }
+  const col = (h)=> mapa[baseIANormalizarCabecalho(h)] || null;
+  const porCampo = (campo)=>{ const c = BASE_IA_COLUNAS.find(x=> x.resp && x.resp.campo === campo); return c ? col(c.h) : null; };
+  const C = { risco:col("ID_Risco"), tarefa:col("ID_Tarefa"), maquina:col("ID_Maquina"), num:col("Nº no app (E.T.R)"),
+              nomeTarefa:porCampo("nomeTarefa"), fe:porCampo("fe"), np:porCampo("np"), gpd:porCampo("gpd"), po:porCampo("po"),
+              origem:porCampo("origemHrn"), pend:porCampo("pendencia") };
+  const respLetras = BASE_IA_COLUNAS.filter(c=> c.resp).map(c=> col(c.h)).filter(Boolean);
+  const out = { linhas:[] };
+  const primT = new Set();
+  (linhas || []).forEach(l=>{
+    if(l.n <= cab.n) return;
+    const get = (letra)=> letra ? String(l.cells[letra] || "").trim() : "";
+    const ids = { risco:get(C.risco), tarefa:get(C.tarefa), maquina:get(C.maquina) };
+    if(!ids.risco && !ids.tarefa && !ids.maquina) return;
+    const primeira = !!ids.tarefa && !primT.has(ids.tarefa);
+    if(ids.tarefa) primT.add(ids.tarefa);
+    out.linhas.push({ n:l.n, ids:ids, num:get(C.num), primeira:primeira,
+      nomeTarefa:get(C.nomeTarefa), fe:get(C.fe), np:get(C.np), gpd:get(C.gpd), po:get(C.po),
+      origem:get(C.origem), pend:get(C.pend), respondeu: respLetras.some(x=> !!get(x)) });
+  });
+  return out;
+}
+/* Grava nome da tarefa, FE, NP, GPD e PO, a origem do HRN e a pendencia.
+   Em simulacao nao faz nada (a pergunta de antes da importacao e so sobre
+   textos ja aplicados). */
+function importarHrnDaPlanilha(abas, opts){
+  const res = { riscos:[], tarefas:[], nomes:[], recusadas:[], ignoradas:0, decididos:0, pendencias:0, pendSemRisco:[], naoAchados:0, arquivados:0, gravou:false };
+  if(opts && opts.simular) return res;
+  const tarefasIdx = new Map(), riscosIdx = new Map();
+  (STATE.projetosSimples || []).forEach(proj=> (proj.areas || []).forEach(area=> (area.maquinas || []).forEach(maquina=> (maquina.tarefas || []).forEach(tarefa=>{
+    tarefasIdx.set(tarefa.id, { proj:proj, area:area, maquina:maquina, tarefa:tarefa });
+    (tarefa.riscos || []).forEach(risco=> riscosIdx.set(risco.id, { proj:proj, area:area, maquina:maquina, tarefa:tarefa, risco:risco }));
+  }))));
+  const antes = new Map();   // riscoId -> { hrn, motivos[] }
+  const guarda = (it, motivo)=>{
+    if(!antes.has(it.risco.id)) antes.set(it.risco.id, { it:it, hrn:hrnDoItem({ tarefa:it.tarefa, risco:it.risco }).hrn, motivos:[] });
+    if(motivo) antes.get(it.risco.id).motivos.push(motivo);
+  };
+  const recusa = (L, coluna, valor)=> res.recusadas.push({ linha:L.n, num:L.num, coluna:coluna, valor:valor });
+  const agora = new Date().toISOString();
+  (abas || []).forEach(a=>{
+    if(!a) return;
+    a.linhas.forEach(L=>{
+      /* tarefa: so a primeira linha dela */
+      const temTarefa = !!(L.nomeTarefa || L.fe || L.np);
+      const ti = L.ids.tarefa ? tarefasIdx.get(L.ids.tarefa) : null;
+      if(temTarefa && !L.primeira){ res.ignoradas++; }
+      else if(temTarefa && !ti){ res.naoAchados++; }
+      else if(temTarefa && projetoArquivado(ti.proj.id)){ res.arquivados++; }
+      else if(temTarefa){
+        const t = ti.tarefa, numT = numeroDaTarefa(ti);
+        let tocou = false;
+        if(L.nomeTarefa){
+          const nv = baseIAValorNomeTarefa(L.nomeTarefa);
+          if(!nv) recusa(L, "Nome da tarefa", L.nomeTarefa);
+          else{
+            const atual = valOuOutro(t.tarefa, t.tarefaOutro);
+            if(baseIANormalizarCabecalho(atual) !== baseIANormalizarCabecalho(nv.rot)){
+              res.nomes.push({ num:numT, de:atual, para:nv.rot });
+              t.tarefa = nv.tarefa; t.tarefaOutro = nv.outro; tocou = true;
+            }
+          }
+        }
+        if(L.fe || L.np){
+          if(baseIAHrnDecidido(t)) res.decididos++;
+          else{
+            const mud = [];
+            const riscosDaTarefa = (t.riscos || []).map(r=> riscosIdx.get(r.id)).filter(Boolean);
+            if(L.fe){
+              const fe = baseIAValorLista(L.fe, FREQUENCIA_TAREFA);
+              const atual = valOuOutro(t.frequencia, t.frequenciaOutro);
+              if(!fe) recusa(L, "Frequência (FE)", L.fe);
+              else if(fe !== atual){ riscosDaTarefa.forEach(it=> guarda(it, "FE")); mud.push("FE " + (atual || "vazio") + " → " + fe); t.frequencia = fe; t.frequenciaOutro = ""; }
+            }
+            if(L.np){
+              const np = baseIAValorNP(L.np);
+              const atual = valOuOutro(t.numPessoas, t.numPessoasOutro);
+              if(!np) recusa(L, "Nº de pessoas (NP)", L.np);
+              else if(np !== String(atual).trim()){ riscosDaTarefa.forEach(it=> guarda(it, "NP")); mud.push("NP " + (atual || "vazio") + " → " + np); t.numPessoas = np; t.numPessoasOutro = ""; }
+            }
+            if(mud.length){ res.tarefas.push({ num:numT, nome:valOuOutro(t.tarefa, t.tarefaOutro), mud:mud }); tocou = true; }
+          }
+        }
+        if(tocou){ t.atualizadoEm = agoraSync(); res.gravou = true; }
+      }
+      /* risco: GPD, PO, origem e pendencia */
+      if(!L.ids.risco){
+        if(L.pend) res.pendSemRisco.push({ linha:L.n, num:L.num, texto:L.pend });
+        return;
+      }
+      const ri = riscosIdx.get(L.ids.risco);
+      if(!ri){ if(L.gpd || L.po || L.pend) res.naoAchados++; return; }
+      if(projetoArquivado(ri.proj.id)){ if(L.gpd || L.po || L.pend) res.arquivados++; return; }
+      const r = ri.risco;
+      let tocouR = false;
+      if(L.gpd || L.po){
+        if(baseIAHrnDecidido(r)) res.decididos++;
+        else{
+          if(L.gpd){
+            const g = baseIAValorGPD(L.gpd);
+            if(!g) recusa(L, "Grau do dano (GPD)", L.gpd);
+            else if(g !== gpdCanonico(r.gpd)){ guarda(ri, "GPD " + (gpdCanonico(r.gpd) || "estimado") + " → " + g); r.gpd = g; tocouR = true; }
+          }
+          if(L.po){
+            const p = baseIAValorLista(L.po, HRN_PO_TABELA.map(x=> x.classificacao));
+            if(!p) recusa(L, "Probabilidade (PO)", L.po);
+            else if(p !== String(r.po || "").trim()){ guarda(ri, "PO " + (r.po || "estimado") + " → " + p); r.po = p; tocouR = true; }
+          }
+        }
+      }
+      if(L.respondeu){
+        const lr = getLaudoRisco(r);
+        if(L.pend !== String(lr.pendPlanilha || "")){ lr.pendPlanilha = L.pend; lr.pendPlanilhaEm = L.pend ? agora : ""; tocouR = true; }
+        if(L.origem && L.origem !== lr.hrnOrigemPlanilha){ lr.hrnOrigemPlanilha = L.origem; tocouR = true; }
+      }
+      if(L.pend) res.pendencias++;
+      if(tocouR){ r.atualizadoEm = agoraSync(); res.gravou = true; }
+    });
+  });
+  antes.forEach(a=>{
+    const depois = hrnDoItem({ tarefa:a.it.tarefa, risco:a.it.risco }).hrn;
+    res.riscos.push({ num:numeroDoRisco(a.it), nome:nomeRiscoNaTela(a.it.risco), de:a.hrn, para:depois, motivos:a.motivos });
+  });
+  if(res.gravou) marcarAlterado();
+  return res;
+}
+function baseIAMensagemHrn(h){
+  if(!h) return "";
+  const p = [];
+  if(h.riscos.length)       p.push(h.riscos.length + " risco(s) com HRN recalculado");
+  if(h.tarefas.length)      p.push(h.tarefas.length + " tarefa(s) com FE ou NP novos");
+  if(h.nomes.length)        p.push(h.nomes.length + " nome(s) de tarefa trocado(s)");
+  if(h.recusadas.length)    p.push(h.recusadas.length + " célula(s) recusada(s) por valor fora da lista");
+  if(h.ignoradas)           p.push(h.ignoradas + " linha(s) com nome, FE ou NP fora da primeira linha da tarefa (ignorados)");
+  if(h.decididos)           p.push(h.decididos + " valor(es) de HRN decididos por você mantidos");
+  if(h.pendencias)          p.push(h.pendencias + " pendência(s) anotada(s) nos cartões");
+  if(h.pendSemRisco.length) p.push(h.pendSemRisco.length + " pendência(s) em linha sem risco (no relatório)");
+  return p.length ? " HRN e tarefas: " + p.join("; ") + "." : "";
+}
+const BASE_IA_ROT_CAMPO = { escopo:"Escopo", tarefa:"Descrição da tarefa", nome:"Nome do risco", risco:"Descrição do risco", existente:"Mitigação existente", solucao:"Solução" };
+function baseIARelatorioHtml(r, h){
+  const li = (t)=> `<li>${t}</li>`;
+  const sec = (tit, itens)=> itens.length ? `<div style="margin-top:8px"><b>${escapeHtml(tit)}</b><ul style="margin:4px 0 0 18px;padding:0">${itens.join("")}</ul></div>` : "";
+  const n = (x)=> x ? escapeHtml(x) + " " : "";
+  const textos = Object.keys((r && r.porCampo) || {}).map(c=> li(escapeHtml((BASE_IA_ROT_CAMPO[c] || c) + ": " + r.porCampo[c])));
+  const hrn = (h ? h.riscos : []).map(x=> li(n(x.num) + escapeHtml(x.nome || "") + " — HRN " + escapeHtml(hrnNumeroBR(x.de)) + " → " + escapeHtml(hrnNumeroBR(x.para)) + (x.motivos.length ? " (" + escapeHtml(x.motivos.join("; ")) + ")" : "")));
+  const tar = (h ? h.tarefas : []).map(x=> li(n(x.num) + escapeHtml(x.nome || "") + " — " + escapeHtml(x.mud.join("; "))));
+  const nomes = (h ? h.nomes : []).map(x=> li(n(x.num) + escapeHtml((x.de || "vazio") + " → " + x.para)));
+  const rec = (h ? h.recusadas : []).map(x=> li("Linha " + x.linha + (x.num ? " (" + escapeHtml(x.num) + ")" : "") + ", " + escapeHtml(x.coluna) + ": “" + escapeHtml(x.valor) + "”"));
+  const pend = (h ? h.pendSemRisco : []).map(x=> li("Linha " + x.linha + (x.num ? " (" + escapeHtml(x.num) + ")" : "") + ": " + escapeHtml(x.texto)));
+  const corpo = sec("Textos importados, por campo", textos) + sec("Mudanças de HRN (risco: antes → depois)", hrn)
+    + sec("Tarefas com Frequência ou Nº de pessoas novos", tar) + sec("Nomes de tarefa trocados", nomes)
+    + sec("Células recusadas (valor fora da lista)", rec) + sec("Pendências em linha sem risco", pend)
+    + ((h && h.ignoradas) ? `<div style="margin-top:8px">${h.ignoradas} linha(s) traziam nome da tarefa, FE ou NP fora da primeira linha da tarefa: ignorados, como manda a planilha.</div>` : "");
+  return corpo ? `<details class="ia-explica" style="margin-top:8px" open><summary style="cursor:pointer;font-weight:700">Relatório da importação</summary>${corpo}</details>` : "";
+}
 /* A volta. So traduz e entrega — quem grava e importarTextosLaudo. */
 async function importarPlanilhaRespostasIA(file, opts){
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const zip = new window.PizZip(bytes);
+  let zip = new window.PizZip(bytes);
+  /* 15/12/2026: aceita tambem o pacote .zip (planilha + fotos) devolvido inteiro */
+  if(!zip.file("xl/workbook.xml")){
+    const dentro = zip.file(/\.xlsx$/i)[0];
+    if(dentro) zip = new window.PizZip(dentro.asUint8Array());
+  }
   const arqSst = zip.file("xl/sharedStrings.xml");
   const sst = arqSst ? baseIALerSst(arqSst.asText()) : [];
-  const abas = [];
+  const abas = [], abasHrn = [];
   zip.file(/^xl\/worksheets\/sheet\d+\.xml$/).forEach(f=>{
-    abas.push(baseIARespostasDaAba(baseIALerCelulas(f.asText(), sst)));
+    const celulas = baseIALerCelulas(f.asText(), sst);
+    abas.push(baseIARespostasDaAba(celulas));
+    abasHrn.push(baseIAHrnDaAba(celulas));
   });
   const { pacote, resumo } = baseIAPacoteDasAbas(abas);
   if(resumo.abas === 0) return { erro:true, mensagem:"Nenhuma aba com as colunas da base foi encontrada. Confira se a IA devolveu a planilha exportada pelo app, com a linha de cabeçalho e a coluna ID_Risco." };
+  opts = Object.assign({}, opts || {}, { origem:"planilha" });   // 15/12/2026: os textos guardam que vieram da planilha
   const r = importarTextosLaudo(pacote, opts);
   if(!r) return { erro:true, mensagem:"Não foi possível montar o pacote de textos a partir da planilha." };
-  return { erro:false, mensagem:baseIAMensagemImporte(resumo, r), aplicados:r.aplicados, reavaliados:r.reavaliados, atualizados:r.atualizados };
+  const hrn = importarHrnDaPlanilha(abasHrn, opts);
+  return { erro:false, mensagem:baseIAMensagemImporte(resumo, r) + baseIAMensagemHrn(hrn), aplicados:r.aplicados, reavaliados:r.reavaliados, atualizados:r.atualizados,
+           hrn:hrn, relatorioHtml:(opts.simular ? "" : baseIARelatorioHtml(r, hrn)) };
 }
 
 /* =========================================================================
@@ -27975,6 +28620,7 @@ function laudoAbaRevisao(){
             ${r.duv>0? `<span style="font-size:10.5px;font-weight:700;color:#B26A00;margin-left:2px">${r.duv} dúvida${r.duv>1?'s':''}</span>` : ""}
             ${riscoForaDoLaudo(it.risco)? `<span class="laudo-fora-tag">Fora do laudo</span>` : ""}
           </div>
+          ${laudoPendPlanilhaNota(it.risco)}
         </div>
       </button>
     </div>`;
@@ -28745,6 +29391,7 @@ function laudoBlocoCampo(item, campo){
     ${g.duv? `<div style="margin-top:8px;background:#FFF3D6;border:1px solid #E9C46A;border-radius:8px;padding:7px 10px;font-size:12.5px;color:#5C3D00">
         <b style="color:#8A5B00">Dúvida da IA:</b> ${escapeHtml(g.duv)} ${laudoAjudaBtn("duvida_" + campo, rid, "O que fazer com a dúvida", "vertical-align:middle")}
       </div>${laudoAjudaCaixa("duvida_" + campo, rid, "duvida")}`:""}
+    ${laudoOrigemPlanilhaHtml(item, campo, rid)}
     ${campo==="solucao" ? laudoBlocoMedidaHtml(item) : ""}
     ${acoes.length? `<div class="laudo-aplicar-barra">${acoes.join("")}</div>`:""}
     ${campo==="existente" && !editando ? laudoAjudaCaixa("naoExiste", rid) : ""}
@@ -28810,6 +29457,18 @@ function laudoAjudaHtml(tipo){
       <p>Enquanto estiver fora, ele também sai das contas de textos aplicados, a revisar e sem texto, do “A decidir” e do “Próximo pendente”. Aparece à parte como <b>Desativados</b>, com quantos riscos e quantos textos.</p>
       <p>Para voltar, toque em Voltar para o laudo aqui ou nos 3 pontos do cartão. Depois da sincronização, vale nos outros aparelhos também.</p>
       ${ex("Ex.: a foto do risco 333.1.1 se perdeu — tire do laudo, emita o resto e, quando conseguir a foto, volte com ele.")}`,
+    origemPlanilha: `<div class="rep-ajuda-tit">Veio da planilha da IA</div>
+      <p>A sugestão deste campo entrou pela planilha “base para a IA” (aba IA → Importar planilha respondida), na data indicada. Ela continua aguardando sua decisão até você aplicar, editar ou recusar.</p>
+      <p>Se a sugestão for trocada depois (gerada de novo ou importada de outro jeito), esta marca some sozinha.</p>
+      ${ex("Ex.: “Sugestão veio da planilha da IA em 15/12/2026” — é o texto que a IA escreveu na planilha importada nesse dia.")}`,
+    pendPlanilha: `<div class="rep-ajuda-tit">Pendência da planilha</div>
+      <p>O que a IA não conseguiu decidir ao preencher a planilha: dado de campo contraditório, foto que contradiz o campo ou citação de norma que não se confirmou. A importação não para por causa dela.</p>
+      <p>Confira o ponto indicado, ajuste o texto ou o cadastro se precisar e toque em <b>Marcar como resolvida</b>. Importar de novo a mesma linha também troca ou limpa a pendência.</p>
+      ${ex("Ex.: “A foto mostra proteção fixa, mas o campo diz que não há proteção” — confira a foto e corrija a Mitigação existente.")}`,
+    hrnDecidido: `<div class="rep-ajuda-tit">HRN e planilha da IA</div>
+      <p><b>Decidido por você</b> — você mudou a Probabilidade ou o Grau do dano aqui, ou a Frequência ou o Nº de pessoas na tarefa. A partir daí a planilha da IA não altera esses valores, só os lê.</p>
+      <p><b>Origem do HRN</b> — a frase que a IA escreveu na planilha dizendo de onde veio cada valor.</p>
+      ${ex("Ex.: “GPD pela fratura de dedos descrita em campo; PO pela abertura no corredor” — confira se combina com a descrição do risco.")}`,
   };
   return A[tipo] || "";
 }
@@ -28899,6 +29558,7 @@ function laudoBlocoHRN(item){
       </div>
     </div>
     <div class="field-hint" style="margin-top:10px">HRN = PO × FE × GPD × NP. <b>Frequência</b> e <b>Nº de pessoas</b> vêm sempre do que você cadastrou na tarefa — são os mesmos para todos os riscos dela, sem exceção. <b>Probabilidade</b> e <b>Grau do dano</b> são estimados pelo app, mas podem ser trocados aqui; a escolha vale só para este risco.</div>
+    ${laudoHrnNotasHtml(item)}
     <div style="font-size:12px;color:var(--ink-dim);margin-top:8px">${escapeHtml(acaoHRN(h.nivel))}</div>
   </div>`;
 }
@@ -29014,6 +29674,7 @@ function screenSimplesLaudoItem(){
       ${laudoAjudaCaixa("foraDoLaudo", item.risco.id)}
       <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="App.laudoForaDoLaudo('${item.risco.id}', false)">${ic('check')} Voltar para o laudo</button>
     </div>` : ""}
+  ${laudoPendPlanilhaBox(item)}
   ${lm.duvEquip? `<div class="card card-pad" style="background:#FFF3D6;border-color:#E9C46A">
       <div style="font-size:10.5px;font-weight:800;color:#8A5B00;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">Dúvida da IA sobre o equipamento</div>
       <div style="font-size:13px;color:#5C3D00">${escapeHtml(lm.duvEquip)}</div>
@@ -30202,21 +30863,23 @@ function screenSimplesConfigIA(){
     <div class="ia-tit">Textos do laudo pela planilha</div>
     <p class="ia-sub">Exporte o que foi levantado em campo, responda em qualquer IA (ou à mão) e importe de volta. Tudo entra como <b>sugestão aguardando sua decisão</b> na aba Revisão.</p>
     <div class="ia-acoes">
-      <button class="btn btn-primary" onclick="App.exportarBaseIA()">${ic('download')} Exportar base para a IA (.xlsx)</button>
+      <button class="btn btn-primary" onclick="App.exportarBaseIA()">${ic('download')} Exportar base para a IA (.zip com fotos)</button>
       <button class="btn btn-secondary" onclick="App.copiarPromptPlanilhaIA()">${ic('copy')} Copiar as instruções</button>
-      <button class="btn btn-secondary" onclick="document.getElementById('filePlanilhaIA').click()">${ic('upload')} Importar planilha respondida (.xlsx)</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('filePlanilhaIA').click()">${ic('upload')} Importar planilha respondida (.xlsx ou .zip)</button>
     </div>
     <div class="ia-linha-sw">
       <label class="switch"><input type="checkbox" ${cfg.iaReavaliarAplicados?'checked':''} onchange="App.toggleIAReavaliarAplicados()"><span class="switch-track"></span></label>
       <div style="min-width:0"><b>Permitir que a IA reavalie itens já aplicados</b>
         <div class="field-hint" style="margin-top:2px">${cfg.iaReavaliarAplicados ? "Ligado: a resposta nova entra como sugestão ao lado do que já está no laudo — as instruções da planilha já avisam a IA." : "Desligado: campo que você já aplicou, editou ou recusou não é tocado."}</div></div>
     </div>
-    ${statusImp(__ultimoImportePlanilhaIA)}
+    ${statusImp(__ultimoImportePlanilhaIA)}${(__ultimoImportePlanilhaIA && __ultimoImportePlanilhaIA.relatorioHtml) || ""}
     ${como('textos')}
     ${__iaComoAberto.textos ? `<div class="ia-explica">
       <p>Sai uma planilha com o que foi levantado em campo — uma aba por área, uma linha por risco, e os IDs que fazem os textos voltarem para o lugar certo. As colunas <b>laranja</b> são as que a IA preenche; as demais são leitura. Vale a mesma regra de sempre: <b>entra como sugestão aguardando sua decisão</b>, nenhum dado de campo é alterado${cfg.iaReavaliarAplicados ? ", e o interruptor está pedindo resposta nova mesmo onde já há decisão" : ", e campo já resolvido não é tocado"}.</p>
       <p>Campo <b>a revisar</b> (sugestão ainda sem decisão) sempre recebe a resposta nova. Desligado, a planilha e o .json nunca tocam em campo que você já aplicou, editou ou recusou. Ligado, a resposta nova entra como <b>sugestão aguardando decisão</b> ao lado do que já está no laudo — nada muda no laudo até você aplicar a sugestão nova na aba Revisão. Item que você <b>recusou</b> nunca é reavaliado, ligado ou não.${cfg.iaReavaliarAplicados ? ` <b>Ligado agora:</b> as instruções da planilha já avisam a IA para responder mesmo onde a coluna "Já decidido no app" mostrar decisão.` : ""}</p>
       <p>As instruções de preenchimento já vão <b>dentro do arquivo</b>, na primeira aba (<i>COMO PREENCHER</i>) — normalmente basta anexar a planilha. O botão "Copiar as instruções" copia o mesmo texto, para quando a IA não abrir a primeira aba sozinha. Para ver ou mudar esse texto, use a sub-aba Instruções.</p>
+      <p><b>HRN e tarefa pela planilha.</b> A planilha também traz respostas de Nome da tarefa, Frequência, Nº de pessoas, Grau do dano e Probabilidade, com lista de valores (aba LISTAS). Na volta, o app aplica esses valores direto — nome, Frequência e Nº de pessoas só da primeira linha de cada tarefa —, recalcula o HRN e mostra no relatório o que mudou. Valor fora da lista é recusado e listado. HRN que você mudou à mão (“decidido por você”) não é alterado. A Pendência da IA vira uma nota no cartão da Revisão. Antes de importar, o app salva um ponto de restauração.</p>
+      <p>A exportação sai num .zip: a planilha e a pasta <i>fotos</i>, com miniaturas nomeadas pelo ID da linha. A planilha também mostra o texto que já está no app de cada campo (colunas “No app”), com a situação dele.</p>
       <p>Peça para a IA responder <b>por família de equipamento</b>, um bloco de cada vez. Ela pode devolver a planilha várias vezes, parcial: o que já entrou nunca é reimportado. O aviso da importação diz quantas linhas voltaram <b>sem resposta</b> — é assim que se percebe que a IA parou no meio.</p>
     </div>` : ""}
   </div>` : ""}
@@ -33858,6 +34521,7 @@ Devolver agora?`)) return;
        um reenvio de fotos. */
     const listaAlvo = __listaAlvoDoDraft(tipo, parent);
     const semMudanca = listaAlvo && conteudoIgualAoSalvo(listaAlvo, ent);
+    if(!semMudanca) marcarHrnDecididoNaEdicao(tipo, listaAlvo, ent);   // 15/12/2026: FE/NP/GPD/PO mudados a mao
     if(!semMudanca) ent.atualizadoEm = agoraSync();
     if(tipo==="projetoS"){ substituirOuAdicionar(STATE.projetosSimples, ent); }
     else if(tipo==="areaS"){ const proj=STATE.projetosSimples.find(p=>p.id===parent.projetoSId); substituirOuAdicionar(proj.areas, ent); }
@@ -35914,9 +36578,20 @@ Devolver agora?`)) return;
   laudoSetHRN(rid, chave, valor){
     const item = laudoItemPorId(rid); if(!item) return;
     item.risco[chave] = valor || "";
+    /* 15/12/2026: decisao do engenheiro — a planilha da IA nao altera mais.
+       Voltar as duas para a estimativa tira a marca. */
+    item.risco.hrnDecididoEm = valor ? new Date().toISOString() : ((item.risco.po || item.risco.gpd) ? (item.risco.hrnDecididoEm || "") : "");
     item.risco.atualizadoEm = agoraSync();
     marcarAlterado(); render();
     toast(valor? "HRN atualizado" : "Voltou para a estimativa automática");
+  },
+  laudoResolverPendPlanilha(rid){
+    const item = laudoItemPorId(rid); if(!item) return;
+    const l = getLaudoRisco(item.risco);
+    l.pendPlanilha = ""; l.pendPlanilhaEm = "";
+    item.risco.atualizadoEm = agoraSync();
+    marcarAlterado(); render();
+    toast("Pendência marcada como resolvida");
   },
   /* ---- Fotos da linha ---- */
   laudoAbrirGaleria(rid){
@@ -39252,13 +39927,17 @@ let __ultimoImporteTextos = null;
 let __ultimoImportePlanilhaIA = null;
 async function importarPlanilhaIADeVerdade(file){
   try{
+    /* 15/12/2026: a planilha agora tambem grava HRN e nome da tarefa — antes
+       dela, um ponto de restauracao (falha aqui nao impede a importacao). */
+    try{ await salvarPontoDeRestauracao("Antes de importar a planilha da IA"); }catch(e){}
     const r = await importarPlanilhaRespostasIA(file);
     __ultimoImportePlanilhaIA = r;
     if(r.erro){ toast("Planilha não reconhecida", false); }
     else{
       const trouxeAlgo = r.aplicados > 0 || r.reavaliados > 0 || r.atualizados > 0;
-      toast(trouxeAlgo ? "Textos importados — revise na aba Revisão" : "Nada a importar: os campos já têm texto ou decisão");
-      if(trouxeAlgo) await dbSet(STATE);
+      const trouxeHrn = !!(r.hrn && r.hrn.gravou);
+      toast((trouxeAlgo || trouxeHrn) ? "Planilha importada — veja o relatório na aba IA" : "Nada a importar: os campos já têm texto ou decisão");
+      if(trouxeAlgo || trouxeHrn) await dbSet(STATE);
     }
   }catch(e){
     __ultimoImportePlanilhaIA = { erro:true, mensagem:"Não foi possível ler a planilha: " + (e && e.message ? e.message : "erro desconhecido") };
