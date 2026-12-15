@@ -3692,7 +3692,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "15/12/2026 10:57";
+const APP_BUILD = "15/12/2026 11:20";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -24771,7 +24771,7 @@ const BASE_IA_PROMPT = [
 "AS FONTES",
 "A fonte é o que está nesta planilha, escrito por quem esteve na frente do equipamento, e as fotos que vêm junto. Sugestões antigas de IA não são exportadas e não devem ser procuradas; os textos do engenheiro nas colunas \"No app - ...\" são confiáveis.",
 "As colunas \"No app - Escopo / Tarefa / Nome / Descrição do risco / Mitigação / Solução\" são referência OBRIGATÓRIA. Cada uma traz o texto que está hoje no aplicativo, com a situação entre colchetes:",
-"— [Aplicado], [Editado por você] ou [Recusado — vale o seu texto]: o campo já está decidido. A célula de resposta dele fica em branco, mas os outros textos da linha precisam ficar coerentes com ele: mesmo local, componente, parte do corpo, lesão e condição.",
+"— [Aplicado], [Editado por você] ou [Recusado — vale o seu texto]: o campo já está decidido. A célula de resposta dele fica em branco — exceto quando o aviso \"MODO REAVALIAÇÃO ATIVADO\" aparecer nestas instruções: aí responda também esse campo, com o melhor texto possível. Nos dois casos, os outros textos da linha precisam ficar coerentes com ele: mesmo local, componente, parte do corpo, lesão e condição.",
 "— [Seu texto editado (aguardando decisão)]: é texto do engenheiro e é a base daquele campo. Toda informação dele é mantida; você só corrige o português e a coerência com o resto da linha.",
 "COERÊNCIA COM O RISCO DE CAMPO. Todas as respostas da linha descrevem o MESMO risco dos campos \"Risco: local\", \"Risco: componente\", \"Risco: evento\", \"Risco: parte do corpo\" e \"Descrição do risco (campo)\": mesmo local, mesmo componente, mesmo evento, mesma parte do corpo. Nome, Descrição do risco, Grau do dano, Probabilidade, Mitigação e Solução não podem trocar nem contradizer esses campos. Campo incompleto: complete só com o que a linha e as fotos sustentam. Campos que se contradizem: siga CONFLITOS.",
 "",

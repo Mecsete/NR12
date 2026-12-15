@@ -64,6 +64,10 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 15/12/2026 11:20
+
+- Instruções da planilha da IA: com a chave "Permitir que a IA reavalie itens já aplicados" ligada, a IA responde também os campos já decididos no app, com o melhor texto possível (antes a regra nova de deixá-los em branco contradizia esse modo).
+
 ## 15/12/2026 10:57
 
 - Miniaturas das fotos da planilha da IA passam de 420 px / qualidade 0,55 para 800 px / qualidade 0,7: a IA enxerga melhor proteção, abertura e fixação. Cada foto fica cerca de 3 vezes maior.
