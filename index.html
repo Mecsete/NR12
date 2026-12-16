@@ -3722,7 +3722,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "16/12/2026 08:59";
+const APP_BUILD = "16/12/2026 17:12";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -41901,6 +41901,37 @@ table.lp-hrn-h tr:last-child td{font-weight:bold;background:#FFF3D6;font-size:8p
   let __lpPaginas = [];
   let __lpHtml = "";
   let __lpGerando = false;
+  /* VÁRIOS LAUDOS SEPARADOS (16/12/2026): imprime o laudo já montado na tela
+     (#lpDoc) com o nome de arquivo dado, e avisa quando a janela de impressão
+     fecha. Mesmo caminho de lpImprimir, sem mexer nela. */
+  let __lpFila = null;
+  function lpImprimirDoc(doc, titulo, aoFechar){
+    const raiz = document.createElement("div");
+    raiz.id = "lpPrintRoot";
+    raiz.innerHTML = doc.innerHTML;
+    document.body.appendChild(raiz);
+    document.body.classList.add("lp-imprimindo");
+    const tituloAntigo = document.title;
+    document.title = titulo;
+    let feito = false;
+    const limpar = ()=>{
+      if(feito) return; feito = true;
+      try{ raiz.remove(); }catch(e){}
+      document.body.classList.remove("lp-imprimindo");
+      document.title = tituloAntigo;
+      if(aoFechar) aoFechar();
+    };
+    window.addEventListener("afterprint", limpar, { once:true });
+    setTimeout(()=>{ try{ window.print(); }catch(e){ toast("Impressão não suportada neste navegador", false); limpar(); } }, 80);
+    setTimeout(limpar, 180000);
+  }
+  function lpVariosAjudaHtml(){
+    return `<div class="rep-ajuda-tit">Como funciona</div>
+      <p>Marque as áreas. O app monta o laudo de cada uma, uma de cada vez, e abre a janela de impressão. Em cada janela, escolha <b>Salvar como PDF</b> e confirme: o nome do arquivo já vem sugerido ("Laudo NR-12 - Empresa - Área").</p>
+      <p>O navegador salva um arquivo por janela. Com <b>Salvar todos em sequência</b>, o app abre uma janela atrás da outra, com 3 segundos entre elas para dar tempo de tocar em Parar. Se cancelar uma janela, use <b>Salvar de novo</b> naquela área.</p>
+      <p>Cada área sai sozinha, mesmo que esteja unida a outras no laudo aberto. Riscos desmarcados ou fora do laudo continuam fora. Trocas feitas só no laudo aberto (logotipo, rodapé, assinatura, responsável) valem só para aquela área; Rascunho e PLr oculto valem para todas. Na primeira janela, confira as opções de "Ao salvar o PDF"; o navegador costuma repetir nas seguintes.</p>
+      <p><span class="rep-ajuda-ex">Ex.: marque Secador 200, Secador 300 e Secador 400 e toque em Salvar todos em sequência. Saem 3 PDFs na pasta de Downloads: "Laudo NR-12 - Vylor - Secador 200.pdf" e os outros dois.</span></p>`;
+  }
   /* LAUDO SEM PLr (26/10/2026): há empresas que não querem ver nada de PLr no
      laudo. A escolha fica no PROJETO (proj.laudoOcultarPLr) e é lida a cada
      montagem; esta variável só guarda o valor da montagem em curso, para os
@@ -43181,6 +43212,7 @@ function lpMaiorPLrDoEquipamento(itens){
           ${areas.map(a=>`<option value="${a.area.id}" ${STATE.ui.lpAreaId===a.area.id?'selected':''}>${escapeHtml(a.area.nome||"Área")} — ${a.itens.length} risco(s)</option>`).join("")}
         </select>` : `<span class="lcl-status">${escapeHtml(areaAtualEsc.area.nome||"Área")} — ${areaAtualEsc.itens.length} risco(s)</span>`}
         ${podeUnir ? `<button class="btn btn-ghost btn-sm" style="border:1px solid var(--line)" onclick="App.lpAbrirUnir()">${ic('layers')} Unir áreas${nUnidas > 1 ? " (" + nUnidas + ")" : ""}</button>` : ""}
+        ${areas.length > 1 ? `<button class="btn btn-ghost btn-sm" style="border:1px solid var(--line)" onclick="App.lpAbrirVarios()" title="Um PDF por área, cada um com o seu nome de arquivo">${ic('print')} Vários laudos separados</button>` : ""}
       </div>
       ${nUnidas > 1 ? `<div class="lp-logo-linha"><span>Laudo reunido: <b>${escapeHtml(alvoU.areas.map(a=> a.nome||"Área").join(" + "))}</b> — ${alvoU.itens.length} risco(s) no total</span></div>` : ""}`)}
       ${grupo("Prévia", `<div class="lcl-aj-bts"><span class="lp-status lcl-status">${__lpPaginas.length ? __lpPaginas.length + " página(s)" : (__lpGerando ? "Montando…" : "ainda não montado")}</span>
@@ -43882,6 +43914,155 @@ function lpMaiorPLrDoEquipamento(itens){
       __lpConcAreaId = null;
       App.fecharModal();
       if(__lpPaginas.length) App.lpGerar(); else render();
+    },
+    /* ---------- VÁRIOS LAUDOS SEPARADOS (16/12/2026) ----------
+       Um PDF por área, cada um com o seu nome de arquivo. O navegador só salva um
+       PDF por janela de impressão, então o app monta uma fila: para cada área
+       escolhida, monta o laudo dela (sozinha, sem unir outras) e abre a impressão
+       com o nome sugerido. Ao fechar a fila, volta a área que estava aberta. */
+    lpAbrirVarios(){
+      if(__lpGerando || (__lpFila && __lpFila.ocupado)) return;
+      if(!lpEdResolverPendente()) return;
+      __lpFila = null;
+      const areas = areasDoEscopo();
+      if(areas.length < 2){ toast("Só há uma área no escopo", false); return; }
+      const atual = STATE.ui.lpAreaId;
+      const porProj = new Map();
+      areas.forEach(a=>{ if(!porProj.has(a.proj.id)) porProj.set(a.proj.id, { proj:a.proj, areas:[] }); porProj.get(a.proj.id).areas.push(a); });
+      const item = (a)=> `<label class="lote-item"><input type="checkbox" name="lpVarios" value="${a.area.id}" ${a.area.id === atual ? "checked" : ""} onchange="App.lpVariosContar()"><span><b>${escapeHtml(a.area.nome || "Área")}</b><small>${a.itens.length} risco(s) · ${escapeHtml(nomeArquivoLaudo(a.proj, a.area))}.pdf</small></span></label>`;
+      const lista = Array.from(porProj.values()).map(g=> (porProj.size > 1 ? `<div class="lote-setor">${escapeHtml(g.proj.empresa || g.proj.nome || "Projeto")}</div>` : "") + g.areas.map(item).join("")).join("");
+      abrirOverlay(`<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.fecharModal()"><div class="modal-card" style="max-width:520px">
+        <h3 style="display:flex;align-items:center;gap:6px">Vários laudos separados<button type="button" class="info-btn" onclick="var a=document.getElementById('lpVariosAjuda');a.style.display=a.style.display==='none'?'':'none'" title="Como funciona">${ic('info')}</button></h3>
+        <div class="sheet-sub">Um PDF por área marcada, cada um com o seu nome de arquivo.</div>
+        <div id="lpVariosAjuda" class="info-box rep-ajuda" style="display:none">${lpVariosAjudaHtml()}</div>
+        <div class="lote-acoes"><button type="button" class="btn btn-sm" onclick="App.lpVariosTodos(true)">Marcar todos</button><button type="button" class="btn btn-sm" onclick="App.lpVariosTodos(false)">Desmarcar todos</button></div>
+        <div class="lote-lista">${lista}</div>
+        <div class="modal-actions"><button class="btn btn-secondary" onclick="App.fecharModal()">Cancelar</button><button class="btn btn-primary" id="lpVariosGo" onclick="App.lpVariosPreparar()">Preparar</button></div>
+      </div></div>`);
+      App.lpVariosContar();
+    },
+    lpVariosTodos(on){
+      document.querySelectorAll('#overlayRoot input[name="lpVarios"]').forEach(c=>{ c.checked = !!on; });
+      App.lpVariosContar();
+    },
+    lpVariosContar(){
+      const n = document.querySelectorAll('#overlayRoot input[name="lpVarios"]:checked').length;
+      const b = document.getElementById("lpVariosGo");
+      if(!b) return;
+      b.textContent = "Preparar " + n + (n === 1 ? " arquivo" : " arquivos");
+      b.disabled = n === 0;
+    },
+    lpVariosPreparar(){
+      const ids = Array.from(document.querySelectorAll('#overlayRoot input[name="lpVarios"]:checked')).map(c=> c.value);
+      if(!ids.length){ toast("Marque ao menos uma área", false); return; }
+      const areas = areasDoEscopo().filter(a=> ids.indexOf(a.area.id) >= 0);
+      __lpFila = {
+        volta: { areaId: STATE.ui.lpAreaId, extras: Array.isArray(STATE.ui.lpAreasExtra) ? STATE.ui.lpAreasExtra.slice() : [], conc: __lpConcAreaId, montada: __lpPaginas.length > 0 },
+        itens: areas.map(a=> ({ areaId: a.area.id, rotulo: a.area.nome || "Área", arquivo: nomeArquivoLaudo(a.proj, a.area), riscos: a.itens.length, paginas: 0, estado: "espera" })),
+        ocupado: false, seq: false, parar: false, msg: ""
+      };
+      abrirOverlay(`<div class="sheet-overlay center" id="overlayInner"><div class="modal-card" style="max-width:520px">
+        <h3 style="display:flex;align-items:center;gap:6px">Vários laudos separados<button type="button" class="info-btn" onclick="var a=document.getElementById('lpVariosAjuda');a.style.display=a.style.display==='none'?'':'none'" title="Como funciona">${ic('info')}</button></h3>
+        <div id="lpVariosAjuda" class="info-box rep-ajuda" style="display:none">${lpVariosAjudaHtml()}</div>
+        <div class="sheet-sub" id="lpFilaSub"></div>
+        <div class="lote-lista" id="lpFilaCorpo"></div>
+        <div class="modal-actions" style="flex-wrap:wrap"><button class="btn btn-secondary" onclick="App.lpFilaFechar()">Fechar</button><button class="btn btn-secondary" id="lpFilaSeq"></button><button class="btn btn-primary" id="lpFilaProx" onclick="App.lpFilaProximo()"></button></div>
+      </div></div>`);
+      App.lpFilaRedesenhar();
+    },
+    lpFilaRedesenhar(){
+      const f = __lpFila; if(!f) return;
+      const corpo = document.getElementById("lpFilaCorpo"), sub = document.getElementById("lpFilaSub"), prox = document.getElementById("lpFilaProx"), seq = document.getElementById("lpFilaSeq");
+      if(!corpo) return;
+      const ocupado = f.ocupado || f.seq;
+      const rot = { espera:"", montando:"montando…", enviado:"enviado para salvar", erro:"não foi possível montar" };
+      const feitos = f.itens.filter(x=> x.estado === "enviado").length;
+      corpo.innerHTML = f.itens.map((x, i)=> `<div class="lote-item" style="cursor:default;align-items:center"><span style="flex:1"><b>${escapeHtml(x.rotulo)}</b><small>${x.riscos} risco(s)${x.paginas ? " · " + x.paginas + " página(s)" : ""} · ${escapeHtml(x.arquivo)}.pdf${rot[x.estado] ? " · " + rot[x.estado] : ""}</small></span><button type="button" class="btn btn-ghost btn-sm" style="border:1px solid var(--line)" ${ocupado ? "disabled" : ""} onclick="App.lpFilaSalvar(${i})">${x.estado === "enviado" ? "Salvar de novo" : "Salvar"}</button></div>`).join("");
+      if(sub) sub.textContent = f.msg || (feitos + " de " + f.itens.length + " enviados para salvar. Em cada janela de impressão, escolha Salvar como PDF e confirme; o nome do arquivo já vem sugerido. Se cancelar, use Salvar de novo.");
+      const prim = f.itens.findIndex(x=> x.estado !== "enviado");
+      const restam = f.itens.filter(x=> x.estado !== "enviado").length;
+      if(prox){ prox.disabled = ocupado || prim < 0; prox.textContent = prim < 0 ? "Todos enviados" : "Salvar o próximo (" + (prim + 1) + " de " + f.itens.length + ")"; }
+      if(seq){
+        if(f.seq){ seq.textContent = f.parar ? "Parando…" : "Parar"; seq.disabled = !!f.parar; seq.onclick = ()=> App.lpFilaParar(); }
+        else { seq.textContent = restam ? "Salvar todos em sequência (" + restam + ")" : "Salvar todos em sequência"; seq.disabled = f.ocupado || !restam; seq.onclick = ()=> App.lpFilaSequencia(); }
+      }
+    },
+    /* Monta o laudo de UMA área (sozinha) e abre a impressão. Devolve uma promessa
+       que cumpre quando a janela de impressão fecha (a sequência espera por ela). */
+    async lpFilaSalvar(i){
+      const f = __lpFila; if(!f || f.ocupado || __lpGerando) return;
+      const x = f.itens[i]; if(!x) return;
+      f.ocupado = true; x.estado = "montando"; App.lpFilaRedesenhar();
+      let fim = Promise.resolve();
+      try{
+        __lpModoTexto = false; STATE.ui.lpModoOcultar = false; STATE.ui.lpModoPrev = false;
+        STATE.ui.lpAreaId = x.areaId; STATE.ui.lpAreasExtra = []; __lpConcAreaId = null;
+        __lpPaginas = []; __lpHtml = "";
+        await App.lpGerar();
+        const doc = document.getElementById("lpDoc");
+        if(__lpFila !== f || !doc || !__lpPaginas.length || STATE.ui.lpAreaId !== x.areaId) throw new Error("o laudo não foi montado");
+        x.paginas = __lpPaginas.length;
+        let liberar; fim = new Promise(r=>{ liberar = r; });
+        const soltar = ()=>{ if(f.ocupado){ f.ocupado = false; App.lpFilaRedesenhar(); } liberar(); };
+        x.estado = "enviado";
+        lpImprimirDoc(doc, x.arquivo, soltar);
+      }catch(e){
+        x.estado = "erro"; f.ocupado = false;
+        toast("Não foi possível montar o laudo de " + x.rotulo + ": " + (e && e.message ? e.message : e), false);
+      }
+      App.lpFilaRedesenhar();
+      return fim;
+    },
+    lpFilaProximo(){
+      const f = __lpFila; if(!f) return;
+      const i = f.itens.findIndex(x=> x.estado !== "enviado");
+      if(i >= 0) return App.lpFilaSalvar(i);
+    },
+    async lpFilaSequencia(){
+      const f = __lpFila; if(!f || f.seq || f.ocupado || __lpGerando) return;
+      const fila = f.itens.map((x, i)=> i).filter(i=> f.itens[i].estado !== "enviado");
+      if(!fila.length) return;
+      f.seq = true; f.parar = false; f.msg = "";
+      App.lpFilaRedesenhar();
+      let feitos = 0;
+      try{
+        for(let n = 0; n < fila.length; n++){
+          if(__lpFila !== f || f.parar) break;
+          await App.lpFilaSalvar(fila[n]);
+          if(f.itens[fila[n]].estado === "erro") break;
+          feitos++;
+          if(n < fila.length - 1 && !f.parar && __lpFila === f){
+            for(let s = 3; s > 0 && !f.parar && __lpFila === f; s--){
+              f.msg = "Próximo laudo em " + s + " s. Toque em Parar para interromper.";
+              App.lpFilaRedesenhar();
+              await new Promise(r=> setTimeout(r, 1000));
+            }
+            f.msg = "";
+          }
+        }
+      }finally{
+        if(__lpFila === f){ f.seq = false; f.msg = ""; f.parar = false; App.lpFilaRedesenhar(); }
+      }
+      if(__lpFila === f){
+        const falta = f.itens.filter(x=> x.estado !== "enviado").length;
+        toast(falta ? feitos + " enviados. Faltam " + falta + ": use Salvar nos que sobraram." : "Os " + f.itens.length + " laudos foram enviados. Confira na pasta de Downloads: devem ser " + f.itens.length + " PDFs.");
+      }
+    },
+    lpFilaParar(){
+      const f = __lpFila; if(!f || !f.seq) return;
+      f.parar = true; f.msg = "Vai parar depois do laudo atual.";
+      App.lpFilaRedesenhar();
+    },
+    /* Fecha a fila e volta o laudo que estava aberto (a área, as unidas e a conclusão escolhida). */
+    lpFilaFechar(){
+      const f = __lpFila;
+      if(f && (f.ocupado || __lpGerando)){ toast("Espere a janela de impressão do laudo atual fechar", false); return; }
+      __lpFila = null;
+      App.fecharModal();
+      if(!f) return;
+      STATE.ui.lpAreaId = f.volta.areaId; STATE.ui.lpAreasExtra = f.volta.extras; __lpConcAreaId = f.volta.conc;
+      __lpPaginas = []; __lpHtml = "";
+      if(f.volta.montada) App.lpGerar(); else render();
     },
     /* ---------- TROCAS SÓ DESTE LAUDO ---------- */
     lpRefazerLaudo(){

@@ -64,6 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 16/12/2026 17:12
+
+**Vários laudos separados, um PDF por área.**
+
+- Imprimir › Ajustes › Área do laudo: botão "Vários laudos separados". Marque as áreas (como em "Unir áreas") e toque em Preparar.
+- O app monta o laudo de cada área sozinha e abre a janela de impressão com o nome do arquivo já sugerido ("Laudo NR-12 - Empresa - Área"). "Salvar todos em sequência" abre uma janela atrás da outra, com 3 segundos entre elas e botão Parar; "Salvar de novo" refaz uma área.
+- Ao fechar, volta o laudo que estava aberto. Sem .zip: o navegador salva um PDF por janela de impressão.
+
 ## 16/12/2026 08:59
 
 **Aplicar a resposta da revisão do laudo direto no app.**

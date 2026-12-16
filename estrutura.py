@@ -7097,6 +7097,42 @@ chk("bloco na aba IA logo abaixo da planilha, com Como funciona e exemplo",
 _im252 = novo.index("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO")
 chk("codigo novo fora do modulo de impressao removivel", novo.index("function revRespostaLer(") < _im252 and novo.index("  async revAplicarMarcados(){") < _im252)
 
+# ---------------------------------------------------------------------------
+# 253 · Vários laudos separados (16/12/2026): fila de impressão, um PDF por área
+# ---------------------------------------------------------------------------
+print("\n253 · Vários laudos separados (um PDF por área)")
+_ini253 = novo.find("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO"); _fim253 = novo.find("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO")
+_mod253 = novo[_ini253:_fim253]
+_fora253 = novo[:_ini253] + novo[_fim253:]
+chk("tudo da fila vive dentro do modulo de impressao (bloco removivel)",
+    all(x in _mod253 for x in ["function lpImprimirDoc(", "let __lpFila = null;", "lpAbrirVarios(){", "async lpFilaSalvar(i){", "lpFilaFechar(){", "async lpFilaSequencia(){", "function lpVariosAjudaHtml(){"])
+    and not any(x in _fora253 for x in ["lpAbrirVarios", "lpFilaSalvar", "lpImprimirDoc", "__lpFila"]))
+def _trecho253(t, a, b):
+    i = t.find(a); j = t.find(b, i + 1)
+    return t[i:j] if i >= 0 and j > i else None
+_pares253 = [("    async lpGerar(){", "    async lpImprimir(){"), ("    async lpImprimir(){", "    lpEnviarLogo(){"), ("    lpAbrirUnir(){", "    lpAplicarUnir(){"),
+             ("  function laudoAlvo(){", "  function conclusaoEditadaNasUnidas(){"), ("  function nomeArquivoLaudo(", "  function tamanhoLegivel(")]
+chk("lpGerar, lpImprimir, Unir areas, laudoAlvo e nomeArquivoLaudo nao mudaram",
+    all(_trecho253(novo, x, y) is not None and _trecho253(novo, x, y) == _trecho253(orig, x, y) for x, y in _pares253) if "lpAbrirVarios(){" not in orig
+    else all(_trecho253(novo, x, y) is not None for x, y in _pares253))
+_fs253 = novo[novo.index("    async lpFilaSalvar(i){"):novo.index("    lpFilaProximo(){")]
+chk("cada area sai sozinha: limpa as unidas, monta pelo lpGerar e confere que montou a area certa antes de imprimir",
+    'STATE.ui.lpAreasExtra = [];' in _fs253 and "await App.lpGerar();" in _fs253
+    and "STATE.ui.lpAreaId !== x.areaId" in _fs253 and _fs253.index("await App.lpGerar();") < _fs253.index("lpImprimirDoc(doc, x.arquivo, soltar);"))
+chk("sai do modo de selecao, de edicao e do residual antes de montar (mesma protecao do lpImprimir)",
+    "__lpModoTexto = false; STATE.ui.lpModoOcultar = false; STATE.ui.lpModoPrev = false;" in _fs253)
+_ff253 = novo[novo.index("    lpFilaFechar(){"):novo.index("    /* ---------- TROCAS SÓ DESTE LAUDO ---------- */")]
+chk("fechar a fila devolve a area aberta, as unidas e a conclusao escolhida; nao fecha com impressao em andamento",
+    "STATE.ui.lpAreaId = f.volta.areaId; STATE.ui.lpAreasExtra = f.volta.extras; __lpConcAreaId = f.volta.conc;" in _ff253
+    and "f.ocupado || __lpGerando" in _ff253)
+chk("nao zera as trocas so deste laudo (lpOverZerar fora da fila)", "lpOverZerar" not in novo[novo.index("    lpAbrirVarios(){"):novo.index("    /* ---------- TROCAS SÓ DESTE LAUDO ---------- */")])
+chk("nome do arquivo vem de nomeArquivoLaudo e a impressao devolve o titulo da aba",
+    "arquivo: nomeArquivoLaudo(a.proj, a.area)" in novo and "document.title = tituloAntigo;" in novo[novo.index("  function lpImprimirDoc("):novo.index("  function lpVariosAjudaHtml(")])
+chk("botao no painel de Ajustes, so com mais de uma area; ajuda 'i' com exemplo",
+    "App.lpAbrirVarios()" in _corpoMod("telaImprimir") and "areas.length > 1 ?" in _corpoMod("telaImprimir")
+    and "rep-ajuda-ex" in novo[novo.index("  function lpVariosAjudaHtml("):novo.index("  function lpVariosAjudaHtml(") + 3000]
+    and novo.count("${lpVariosAjudaHtml()}") == 2)
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 
