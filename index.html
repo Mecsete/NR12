@@ -450,6 +450,36 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .ia-linha-sw .switch{order:2;flex-shrink:0;}
 .ia-como{background:none;border:none;padding:0;margin-top:12px;color:var(--accent-ink);font-weight:700;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;}
 .ia-como svg{width:15px;height:15px;}
+.rev-topo{background:var(--bg);border-radius:10px;padding:8px 10px;margin:10px 0 8px;font-size:12.5px;}
+.rev-aviso{border-radius:10px;padding:8px 10px;margin:8px 0;font-size:12.5px;}
+.rev-aviso-erro{background:#FDECEA;color:#8a1c12;}
+.rev-aviso-ok{background:#E8F5E9;color:#1b5e20;}
+.rev-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+.rev-chip{border:1.5px solid var(--line-strong);background:var(--surface);border-radius:99px;padding:3px 10px;font-size:12px;cursor:pointer;}
+.rev-chip.on{border-color:var(--accent, #1565c0);background:#E3F2FD;}
+.rev-lista{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px;}
+.rev-grupo{font-weight:700;font-size:12px;color:var(--ink-dim);margin:10px 0 4px;}
+.rev-item{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px;}
+.rev-item input{margin-top:3px;flex-shrink:0;}
+.rev-semcaixa{display:inline-block;width:13px;flex-shrink:0;}
+.rev-cab{line-height:1.35;}
+.rev-tipo{font-size:11px;color:var(--ink-dim);}
+.rev-st{font-size:11px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:4px;background:#ECEFF1;}
+.rev-aplicar .rev-st{background:#E3F2FD;color:#0d47a1;}
+.rev-igual .rev-st{background:#E8F5E9;color:#1b5e20;}
+.rev-conflito .rev-st{background:#FFF3E0;color:#a84300;}
+.rev-erro .rev-st{background:#FDECEA;color:#8a1c12;}
+.rev-feito .rev-st{background:#2e7d32;color:#fff;}
+.rev-feito .rev-motivo{color:#1b5e20;}
+.rev-motivo{font-size:12px;color:#a84300;margin-top:2px;}
+.rev-erro .rev-motivo{color:#8a1c12;}
+.rev-motivo-aviso{color:var(--ink-dim);}
+.rev-hf{margin-top:3px;white-space:pre-wrap;word-break:break-word;}
+.rev-rot{display:inline-block;min-width:42px;font-size:11px;font-weight:700;color:var(--ink-dim);}
+.rev-txt{font-size:12px;margin-top:3px;white-space:pre-wrap;word-break:break-word;}
+.rev-det{margin-top:8px;font-size:12.5px;}
+ins.rev-entra{background:#FFF59D;text-decoration:none;}
+del.rev-sai{color:#c62828;text-decoration:line-through;}
 .ia-explica{font-size:12.5px;color:var(--ink-dim);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:8px;}
 .ia-explica p+p{margin-top:6px;}
 .laudo-acoes{display:flex;gap:8px;flex-wrap:wrap;}
@@ -3692,7 +3722,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "15/12/2026 11:20";
+const APP_BUILD = "16/12/2026 08:59";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -25849,6 +25879,584 @@ function marcarHrnDecididoNaEdicao(tipo, lista, ent){
   }
   if(mudou) ent.hrnDecididoEm = new Date().toISOString();
 }
+/* =========================================================================
+   RESPOSTA DA REVISÃO DO LAUDO (16/12/2026)
+   O relatório HTML de revisão (Roteiro V13/V14) gera, no botão "Copiar minha
+   resposta", um texto com o que o engenheiro aprovou. Antes, um agente no
+   navegador aplicava esse texto cartão a cartão. Agora o app lê o texto,
+   mostra uma prévia item a item e grava só o que for marcado.
+   Três etapas, separadas de propósito:
+     1. revRespostaLer      — só traduz o texto (nada do banco);
+     2. revRespostaPlanejar — resolve TODOS os números E.T.R para os objetos
+                              do projeto aberto e confere cada item (já
+                              estava assim / conflito / erro / aplicar);
+     3. revRespostaAplicar  — grava os marcados, pelas mesmas funções dos
+                              botões da Revisão, e confere relendo o banco.
+   Textos: laudoSet com o mesmo patch do botão correspondente ("Aplicar" de
+   uma opção = {fin, st:"ok"}; "Aplicar meu texto" = {fin, st:"edit", ed}).
+   A revisão de português da IA que o botão "Aplicar" dispara NÃO roda aqui:
+   o texto já foi aprovado palavra por palavra no relatório.
+   HRN e nome da tarefa: os mesmos efeitos do "Salvar" de "Visualizar /
+   editar o risco" e "Editar a tarefa" (marca de HRN decidido, carimbo de
+   sincronização, registro de uso do nome da tarefa).
+   ========================================================================= */
+const REV_CAMPOS_NIVEL = { escopo:"E", tarefa:"T", nome:"R", risco:"R", existente:"R", solucao:"R" };
+const REV_HRN_NIVEL = { gpd:"R", po:"R", fe:"T", np:"T" };
+const REV_TIPOS_BANCO = ["planilha", "ia", "campo", "editado", "aplicado"];
+const REV_TIPOS_PRONTO = ["corrigido", "melhorado", "livre", "portugues", "correcao", "troca", "biblioteca", "propagado"];
+const REV_SECOES = [
+  { nome:"cab_aprov",  t:"GRUPOS APROVADOS", cab:true },
+  { nome:"cab_recus",  t:"GRUPOS RECUSADOS", cab:true },
+  { nome:"cab_excl",   t:"RISCOS EXCLUIDOS DE GRUPOS APROVADOS", cab:true },
+  { nome:"cab_incl",   t:"RISCOS INCLUIDOS DE GRUPOS RECUSADOS", cab:true },
+  { nome:"cab_aplic",  t:"RISCOS A APLICAR", cab:true },
+  { nome:"textos",     t:"TEXTOS" },
+  { nome:"mudancas",   t:"MUDANCAS EM TEXTOS JA APLICADOS" },
+  { nome:"hrn",        t:"CORRECOES DE HRN" },
+  { nome:"hrn",        t:"HRN" },
+  { nome:"nomes",      t:"NOMES DE TAREFA" },
+  { nome:"separacoes", t:"SEPARACOES DE RISCO" },
+  { nome:"biblioteca", t:"MONTADOS PELA BIBLIOTECA" },
+  { nome:"propagacoes",t:"PROPAGACOES" },
+  { nome:"botao",      t:"TEXTOS APROVADOS COM O BOTAO" },
+];
+function revNormTitulo(s){
+  return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase()
+    .replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+}
+/* Compara textos ignorando espaços e a pontuação do fim. */
+function revNormTexto(s){
+  return String(s || "").replace(/\s+/g, " ").trim().replace(/[\s.;:,!]+$/, "");
+}
+/* Valor de lista (HRN, nome da tarefa): sem diferença de caixa, espaços ou acento. */
+function revNormValor(s){
+  let v = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+  if(/^\(?em branco\)?$/i.test(v)) v = "";
+  return v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s*:\s*$/, ":");
+}
+function revNivelDoId(id){
+  const n = String(id).split(".").length;
+  return n === 1 ? "E" : n === 2 ? "T" : n === 3 ? "R" : "";
+}
+/* "E403" / "403" / "T403.1" / "403.1" / "403.1.1" -> { id, nivel, ok } */
+function revIdent(bruto){
+  const m = /^([ET])?(\d+(?:\.\d+){0,2})$/i.exec(String(bruto || "").trim());
+  if(!m) return null;
+  const nivel = revNivelDoId(m[2]);
+  const pre = (m[1] || "").toUpperCase();
+  return { id:m[2], nivel:nivel, ok: !pre || pre === nivel };
+}
+function revListaIds(s){
+  const t = String(s || "").trim();
+  if(!t || /^nenhum/i.test(t)) return [];
+  return (t.match(/\d+(?:\.\d+)*/g) || []);
+}
+/* Posição do primeiro ":" fora de parênteses ("TEXTOS (id:campo = opção):"). */
+function revDoisPontosFora(s){
+  let nivel = 0;
+  for(let i = 0; i < s.length; i++){
+    const c = s[i];
+    if(c === "(") nivel++;
+    else if(c === ")") nivel = Math.max(0, nivel - 1);
+    else if(c === ":" && !nivel) return i;
+  }
+  return -1;
+}
+/* 1. Ler o texto. Não consulta o banco. */
+function revRespostaLer(texto){
+  const res = { recusada:false, motivoRecusa:"", titulo:"", formato:"", cab:{ aprovados:"", recusados:"", excluidos:[], incluidos:[], aplicar:null },
+                itens:[], registro:{ biblioteca:[], propagacoes:[], botao:[] }, naoReconhecidas:[] };
+  const linhas = String(texto || "").replace(/\r\n?/g, "\n").split("\n");
+  let secao = "", ultimo = null, primeira = true;
+  const reTexto = /^([ET]?\d+(?:\.\d+){0,2})\s*:\s*([A-Za-zÀ-ú]+)\s*=\s*(.*)$/i;
+  const reHrn = /^([ET]?\d+(?:\.\d+){0,2})\s*:\s*(gpd|po|fe|np)\s*:(.*)$/i;
+  const reNome = /^([ET]?\d+(?:\.\d+){0,2})\s*:\s*nomeTarefa\s*:(.*)$/i;
+  const reSep = /^([ET]?\d+(?:\.\d+){0,2})\s*:\s*(moverPara|novaTarefa)\s*:(.*)$/i;
+  const naoRec = (n, l, motivo)=>{ res.naoReconhecidas.push({ n:n, linha:l, secao:secao, motivo:motivo || "" }); ultimo = null; };
+  linhas.forEach((cru, i)=>{
+    const n = i + 1;
+    const l = cru.replace(/\s+$/, "");
+    const lt = l.trim();
+    if(!lt){ return; }
+    if(primeira){
+      primeira = false;
+      if(/^MODELO V14\s*[—–-]\s*TESTE/i.test(lt)){ res.recusada = true; res.motivoRecusa = "A resposta veio do MODELO de teste do relatório (\"MODELO V14 — TESTE (NÃO APLICAR)\"). Ela nunca é aplicada."; res.formato = "V14"; return; }
+      let m = /^RESPOSTA DO ENGENHEIRO\s*[—–-]\s*(.*)$/i.exec(lt);
+      if(m){ res.titulo = m[1].trim(); res.formato = "V13"; return; }
+      m = /^RELAT[ÓO]RIO:\s*(.*?)(?:\s*[—–-]\s*Roteiro V1\d)?\s*$/i.exec(lt);
+      if(m){ res.titulo = m[1].trim(); res.formato = /Roteiro V14/i.test(lt) ? "V14" : "V13"; return; }
+    }
+    if(res.recusada) return;
+    /* Cabeçalho "CHAVE: valor" e títulos de seção. */
+    const ci = revDoisPontosFora(lt);
+    if(ci > 0){
+      const chave = revNormTitulo(lt.slice(0, ci));
+      const sec = REV_SECOES.find(s=> chave === s.t);
+      if(sec && sec.cab){
+        const v = lt.slice(ci + 1).trim();
+        if(sec.nome === "cab_aprov") res.cab.aprovados = v;
+        else if(sec.nome === "cab_recus") res.cab.recusados = v;
+        else if(sec.nome === "cab_excl") res.cab.excluidos = revListaIds(v);
+        else if(sec.nome === "cab_incl") res.cab.incluidos = revListaIds(v);
+        else if(sec.nome === "cab_aplic") res.cab.aplicar = revListaIds(v);
+        secao = ""; ultimo = null; return;
+      }
+      if(sec && !lt.slice(ci + 1).trim()){ secao = sec.nome; ultimo = null; return; }
+      /* "SEPARAÇÕES DE RISCO: nenhuma" — título e conteúdo vazio na mesma linha */
+      if(sec && /^nenhum(a)?(\s|$)/i.test(lt.slice(ci + 1).trim())){ secao = sec.nome; ultimo = null; return; }
+      /* Título desconhecido: linha só de maiúsculas terminada em ":" */
+      if(!sec && !lt.slice(ci + 1).trim() && /^[^a-z]+$/.test(lt.normalize("NFD").replace(/[̀-ͯ]/g, ""))){
+        secao = "desconhecida"; naoRec(n, lt, "seção não reconhecida"); return;
+      }
+    }
+    if(/^nenhum(a)?( mudan[çc]a| troca)?$/i.test(lt)){ ultimo = null; return; }
+    if(secao === "textos" || secao === "mudancas"){
+      const m = reTexto.exec(lt);
+      const idn = m ? revIdent(m[1]) : null;
+      if(m && idn){
+        const resto = m[3];
+        const k = resto.indexOf(" : ");
+        let tipo = (k >= 0 ? resto.slice(0, k) : resto.replace(/\s*:\s*$/, "")).trim();
+        let txt = k >= 0 ? resto.slice(k + 3) : "";
+        let prop = null;
+        const mp = /^propagado de\s+([ET]?\d+(?:\.\d+){0,2})\s*:\s*([A-Za-z]+)\s*(?:\(([^)]*)\))?$/i.exec(tipo);
+        if(mp){ prop = { id:mp[1].replace(/^[ET]/i, ""), campo:mp[2], tipo:(mp[3] || "").trim() }; tipo = "propagado"; }
+        const it = { n:n, secao:secao, tipoLinha:"texto", id:idn.id, nivel:idn.nivel, idOk:idn.ok, campo:m[2].toLowerCase(), tipo:tipo.toLowerCase(),
+                     propagadoDe:prop, texto:txt, bruto:lt };
+        res.itens.push(it); ultimo = it; return;
+      }
+      if(ultimo && !reHrn.test(lt)){ ultimo.texto = ultimo.texto ? ultimo.texto + "\n" + lt : lt; return; }
+      naoRec(n, lt, "linha de texto sem identificador"); return;
+    }
+    if(secao === "hrn"){
+      const m = reHrn.exec(lt);
+      const idn = m ? revIdent(m[1]) : null;
+      const k = m ? m[3].indexOf("->") : -1;
+      if(m && idn && k >= 0){
+        let novo = m[3].slice(k + 2).trim(), prop = "";
+        const mp = /\s*\(propagado de\s+([^)]*)\)\s*$/i.exec(novo);
+        if(mp){ prop = mp[1].trim(); novo = novo.slice(0, mp.index).trim(); }
+        res.itens.push({ n:n, secao:"hrn", tipoLinha:"hrn", id:idn.id, nivel:idn.nivel, idOk:idn.ok, campo:m[2].toLowerCase(),
+                         antigo:m[3].slice(0, k).trim(), novo:novo, propagadoDe:prop, bruto:lt });
+        ultimo = null; return;
+      }
+      naoRec(n, lt, "linha de HRN fora do formato"); return;
+    }
+    if(secao === "nomes"){
+      const m = reNome.exec(lt);
+      const idn = m ? revIdent(m[1]) : null;
+      const k = m ? m[2].indexOf("->") : -1;
+      if(m && idn && k >= 0){
+        res.itens.push({ n:n, secao:"nomes", tipoLinha:"nome", id:idn.id, nivel:idn.nivel, idOk:idn.ok, campo:"nomeTarefa",
+                         antigo:m[2].slice(0, k).trim(), novo:m[2].slice(k + 2).trim(), bruto:lt });
+        ultimo = null; return;
+      }
+      naoRec(n, lt, "linha de nome de tarefa fora do formato"); return;
+    }
+    if(secao === "separacoes"){
+      const m = reSep.exec(lt);
+      const idn = m ? revIdent(m[1]) : null;
+      if(m && idn){
+        const partes = m[3].split("|").map(s=> s.trim());
+        res.itens.push({ n:n, secao:"separacoes", tipoLinha:"separacao", id:idn.id, nivel:idn.nivel, idOk:idn.ok, campo:m[2],
+                         destino: /moverPara/i.test(m[2]) ? m[3].trim().replace(/^[ET]/i, "") : "", nova: /novaTarefa/i.test(m[2]) ? { nome:partes[0] || "", descricao:partes[1] || "", fe:partes[2] || "", np:partes[3] || "" } : null, bruto:lt });
+        ultimo = null; return;
+      }
+      naoRec(n, lt, "separação fora do formato"); return;
+    }
+    if(secao === "biblioteca" || secao === "propagacoes" || secao === "botao"){ res.registro[secao].push(lt); ultimo = null; return; }
+    naoRec(n, lt, secao === "desconhecida" ? "seção não reconhecida" : "fora de qualquer seção");
+  });
+  return res;
+}
+/* Índice do projeto pelo MESMO número que o cartão da Revisão mostra. */
+function revIndiceDoProjeto(proj){
+  const num = numeracaoDoProjeto(proj);
+  const idx = { E:{}, T:{}, R:{} };
+  (proj.areas || []).forEach(area=> (area.maquinas || []).forEach(maquina=>{
+    const e = num.maq[maquina.id];
+    if(e) idx.E[e] = { proj:proj, area:area, maquina:maquina, tarefa:null, risco:null };
+    (maquina.tarefas || []).forEach(tarefa=>{
+      const t = num.tar[tarefa.id];
+      if(t) idx.T[t] = { proj:proj, area:area, maquina:maquina, tarefa:tarefa, risco:null };
+      (tarefa.riscos || []).forEach(risco=>{
+        const r = num.risco[risco.id];
+        if(r) idx.R[r] = { proj:proj, area:area, maquina:maquina, tarefa:tarefa, risco:risco };
+      });
+    });
+  }));
+  return idx;
+}
+function revValorTarefa(v, outro){
+  if(v === OUTRO) return "Outro: " + String(outro || "").trim();
+  return String(v || "").trim();
+}
+function revValorHrnAtual(alvo, campo){
+  if(campo === "gpd") return String(alvo.risco.gpd || "").trim();
+  if(campo === "po") return String(alvo.risco.po || "").trim();
+  if(campo === "fe") return revValorTarefa(alvo.tarefa.frequencia, alvo.tarefa.frequenciaOutro);
+  return revValorTarefa(alvo.tarefa.numPessoas, alvo.tarefa.numPessoasOutro);
+}
+function revListaHrn(campo){
+  if(campo === "gpd") return HRN_GPD_TABELA.map(x=> x.classificacao);
+  if(campo === "po") return HRN_PO_TABELA.map(x=> x.classificacao);
+  if(campo === "fe") return FREQUENCIA_TAREFA.slice();
+  return NUM_PESSOAS.slice();
+}
+function revDaLista(v, lista){
+  const n = revNormValor(v);
+  return n ? (lista.find(x=> revNormValor(x) === n) || "") : "";
+}
+function revTextoAplicado(item, campo){
+  const g = laudoGet(item, campo);
+  return laudoCampoAplicado(g.st) ? String(g.fin || "").trim() : "";
+}
+const REV_TIPO_ROTULO = { planilha:"texto da planilha", ia:"sugestão da IA", campo:"seu texto de campo", editado:"seu texto editado", aplicado:"aplicado (manter)",
+  corrigido:"corrigido", melhorado:"melhorado", livre:"escrito por você", portugues:"correção de português", correcao:"correção", troca:"troca",
+  biblioteca:"montado pela biblioteca", propagado:"levado de outro risco" };
+/* 2. Planejar: resolve os números e confere cada item, sem gravar nada. */
+function revRespostaPlanejar(lida, proj){
+  const plano = { titulo:lida.titulo, formato:lida.formato, projeto:proj ? (proj.empresa || "Projeto") : "", projetoId:proj ? proj.id : "",
+                  itens:[], avisos:[], naoReconhecidas:lida.naoReconhecidas, registro:lida.registro, cab:lida.cab, recusada:lida.recusada, motivoRecusa:lida.motivoRecusa };
+  if(lida.recusada || !proj) return plano;
+  const idx = revIndiceDoProjeto(proj);
+  const excl = new Set(lida.cab.excluidos || []);
+  const aplicar = lida.cab.aplicar ? new Set(lida.cab.aplicar) : null;
+  const tituloN = revNormTitulo(lida.titulo);
+  const vistos = new Map();   // id:campo -> item (escopo e tarefa valem para vários riscos: grava uma vez)
+  const naListaAplicar = (it)=>{
+    if(!aplicar) return true;
+    if(it.nivel === "R") return aplicar.has(it.id);
+    return Array.from(aplicar).some(r=> r.indexOf(it.id + ".") === 0);
+  };
+  lida.itens.forEach(li=>{
+    const it = Object.assign({ key:"l" + li.n, status:"aplicar", motivo:"", hoje:"", fica:"", aviso:"" }, li);
+    plano.itens.push(it);
+    const alvo = idx[li.nivel] ? idx[li.nivel][li.id] : null;
+    it.alvo = alvo;
+    if(alvo){
+      it.local = { area:String(alvo.area.nome || "").trim(), maquina:nomeMaquinaS(alvo.maquina) || "",
+                   tarefa: alvo.tarefa ? valOuOutro(alvo.tarefa.tarefa, alvo.tarefa.tarefaOutro) : "",
+                   risco: alvo.risco ? (alvo.risco.nome === OUTRO ? alvo.risco.nomeOutro : alvo.risco.nome) || "" : "" };
+      if(tituloN && it.local.area && tituloN.indexOf(revNormTitulo(it.local.area)) < 0) it.aviso = "a área " + it.local.area + " não aparece no título do relatório";
+    }
+    const erro = (m)=>{ it.status = "erro"; it.motivo = m; };
+    const conflito = (m)=>{ it.status = "conflito"; it.motivo = m; it.conferencia = true; };
+    if(li.tipoLinha === "separacao"){
+      it.status = "manual";
+      it.motivo = alvo ? "o app não tem função de mover risco nem de criar tarefa por aqui — fazer manualmente" : "número " + li.id + " não existe no projeto aberto";
+      return;
+    }
+    if(!li.idOk){ erro("identificador inconsistente (" + li.bruto.split(":")[0] + ")"); return; }
+    const nivelCampo = li.tipoLinha === "texto" ? REV_CAMPOS_NIVEL[li.campo] : li.tipoLinha === "hrn" ? REV_HRN_NIVEL[li.campo] : "T";
+    if(!nivelCampo){ erro("campo desconhecido: " + li.campo); return; }
+    if(nivelCampo !== li.nivel){ erro("o campo " + li.campo + " não combina com o número " + li.id); return; }
+    if(!alvo){ erro("número " + li.id + " não existe no projeto aberto"); return; }
+    if(projetoArquivado(proj.id)){ erro("projeto arquivado neste aparelho (só leitura)"); return; }
+    if(li.nivel === "R" && excl.has(li.id)){ it.status = "ignorado"; it.motivo = "excluído pelo engenheiro"; return; }
+    if(!naListaAplicar(it)){ conflito("fora da lista RISCOS A APLICAR do relatório"); it.conferencia = false; return; }
+    if(li.tipoLinha === "texto"){
+      const item = alvo.risco ? alvo : Object.assign({}, alvo, { risco:alvo.risco });
+      const g = laudoGet(item, li.campo);
+      it.hoje = String(laudoTextoFinal(item, li.campo) || "").trim();
+      it.hojeSt = g.st || "";
+      const aplicado = laudoCampoAplicado(g.st);
+      const tipo = li.tipo;
+      let novo = "", patch = null;
+      if(REV_TIPOS_BANCO.indexOf(tipo) >= 0){
+        let banco = "";
+        if(tipo === "planilha" || tipo === "ia") banco = String(g.sug || "").trim();
+        else if(tipo === "campo") banco = String(laudoTextoOriginal(item, li.campo) || "").trim();
+        else if(tipo === "editado") banco = String(((g.st === "pend" || !g.st) && g.fin) ? g.fin : (g.ed || "")).trim();
+        else if(tipo === "aplicado") banco = aplicado ? String(g.fin || "").trim() : "";
+        if(tipo === "aplicado"){
+          if(aplicado){ it.status = "igual"; it.motivo = "manter o texto aplicado — nada a gravar"; it.fica = it.hoje; return; }
+          conflito("o relatório diz \"aplicado\", mas no app o campo não está aplicado"); return;
+        }
+        if(!banco){ erro("não há " + REV_TIPO_ROTULO[tipo] + " no banco para este campo"); return; }
+        novo = banco;
+        patch = { fin:banco, st:"ok" };
+        it.fica = novo;
+        if(aplicado && revTextoAplicado(item, li.campo) === novo){ it.status = "igual"; it.motivo = "já estava assim"; return; }
+        if(li.texto && revNormTexto(li.texto) !== revNormTexto(banco)){ conflito("o texto do relatório é diferente do " + REV_TIPO_ROTULO[tipo] + " no app"); it.textoRelatorio = li.texto; it.patch = patch; it.item = item; return; }
+      } else if(REV_TIPOS_PRONTO.indexOf(tipo) >= 0){
+        const t = String(li.texto || "").replace(/\s*\[aprovado\]\s*$/i, "").trim();
+        if(!t){ erro("tipo \"" + tipo + "\" sem texto"); return; }
+        novo = t;
+        patch = { fin:t, st:"edit", ed:t };
+        it.fica = novo;
+        if(aplicado && revTextoAplicado(item, li.campo) === novo){ it.status = "igual"; it.motivo = "já estava assim"; return; }
+      } else { erro("tipo desconhecido: \"" + tipo + "\""); return; }
+      it.item = item; it.patch = patch;
+      const ch = li.id + ":" + li.campo;
+      if(vistos.has(ch)){
+        const ant = vistos.get(ch);
+        if(ant.fica === novo){ it.status = "ignorado"; it.motivo = "repetido na resposta (grava uma vez só, na linha " + ant.n + ")"; return; }
+        conflito("o mesmo campo aparece com outro texto na linha " + ant.n); it.conferencia = false; return;
+      }
+      vistos.set(ch, it);
+      if(li.secao === "textos" && aplicado){ conflito("o campo já está aplicado com outro texto (o relatório o tinha como pendente)"); return; }
+      return;
+    }
+    if(li.tipoLinha === "hrn"){
+      const lista = revListaHrn(li.campo);
+      const novo = revDaLista(li.novo, lista);
+      const atual = revValorHrnAtual(alvo, li.campo);
+      it.hoje = atual || "(em branco)";
+      it.fica = novo || li.novo;
+      if(!novo){ erro("valor \"" + li.novo + "\" fora da lista do app"); return; }
+      if(revNormValor(atual) === revNormValor(novo)){ it.status = "igual"; it.motivo = "já estava assim"; return; }
+      if(revNormValor(atual) !== revNormValor(li.antigo)){ conflito("no app está \"" + (atual || "(em branco)") + "\", o relatório esperava \"" + (li.antigo || "(em branco)") + "\""); }
+      it.valor = novo;
+      return;
+    }
+    if(li.tipoLinha === "nome"){
+      const atual = valOuOutro(alvo.tarefa.tarefa, alvo.tarefa.tarefaOutro) || "";
+      it.hoje = atual || "(em branco)";
+      it.fica = li.novo;
+      if(!String(li.novo || "").trim()){ erro("nome novo em branco"); return; }
+      if(revNormValor(atual) === revNormValor(li.novo)){ it.status = "igual"; it.motivo = "já estava assim"; return; }
+      if(revNormValor(atual) !== revNormValor(li.antigo)){ conflito("no app a tarefa se chama \"" + (atual || "(em branco)") + "\", o relatório esperava \"" + li.antigo + "\""); }
+      const daLista = revDaLista(li.novo, TAREFAS);
+      it.valor = daLista ? { tarefa:daLista, outro:"" } : { tarefa:OUTRO, outro:String(li.novo).trim() };
+      return;
+    }
+  });
+  const nConf = plano.itens.filter(x=> x.status === "conflito" && x.conferencia).length;
+  if(nConf > 3) plano.avisos.push("Há " + nConf + " conflitos de conferência: a numeração pode ter mudado desde o relatório (risco excluído ou movido). Confira antes de aplicar.");
+  return plano;
+}
+function revContagem(plano){
+  const c = { aplicar:0, igual:0, conflito:0, erro:0, ignorado:0, manual:0, feito:0 };
+  (plano.itens || []).forEach(x=>{ if(c[x.status] !== undefined) c[x.status]++; });
+  return c;
+}
+function revMarcaveis(plano){ return (plano.itens || []).filter(x=> x.status === "aplicar" || x.status === "conflito"); }
+function revMarcadosIniciais(plano){ return new Set((plano.itens || []).filter(x=> x.status === "aplicar").map(x=> x.key)); }
+/* Mesmos efeitos do "Salvar" do formulário (salvarDraftEntidade), sem o
+   modal: marca de HRN decidido, carimbo de sincronização, uso do nome. */
+function revSalvarEntidade(tipo, ent, mudar){
+  const antes = Object.assign({}, ent);
+  mudar(ent);
+  const igual = JSON.stringify(antes) === JSON.stringify(ent);
+  if(igual) return false;
+  if(tipo === "tarefaS" && ent.tarefa && ent.tarefa !== OUTRO && typeof registrarUsoTarefa === "function") registrarUsoTarefa(ent.tarefa);
+  marcarHrnDecididoNaEdicao(tipo, [antes], ent);
+  ent.atualizadoEm = agoraSync();
+  return true;
+}
+/* 3. Aplicar os marcados. Nada de rede, nada de IA. Grava e confere. */
+function revRespostaAplicar(plano, marcados){
+  const res = { aplicados:[], falhas:[], conferidos:0, naoConferidos:[] };
+  plano.contagemPrevia = revContagem(plano);
+  const alvos = (plano.itens || []).filter(x=> marcados.has(x.key) && (x.status === "aplicar" || x.status === "conflito"));
+  alvos.forEach(x=>{
+    try{
+      if(x.tipoLinha === "texto"){
+        laudoSet(x.item, x.campo, x.patch);
+      } else if(x.tipoLinha === "hrn"){
+        if(x.campo === "gpd" || x.campo === "po") revSalvarEntidade("riscoS", x.alvo.risco, r=>{ r[x.campo] = x.valor; });
+        else if(x.campo === "fe") revSalvarEntidade("tarefaS", x.alvo.tarefa, t=>{ t.frequencia = x.valor; t.frequenciaOutro = ""; });
+        else revSalvarEntidade("tarefaS", x.alvo.tarefa, t=>{ t.numPessoas = x.valor; t.numPessoasOutro = ""; });
+      } else if(x.tipoLinha === "nome"){
+        revSalvarEntidade("tarefaS", x.alvo.tarefa, t=>{ t.tarefa = x.valor.tarefa; t.tarefaOutro = x.valor.outro; });
+      }
+      res.aplicados.push(x);
+    }catch(e){ res.falhas.push({ item:x, erro:String((e && e.message) || e) }); }
+  });
+  if(res.aplicados.length) marcarAlterado();
+  /* Conferência relendo o que ficou gravado. */
+  res.aplicados.forEach(x=>{
+    let ok = false;
+    if(x.tipoLinha === "texto"){
+      const g = laudoGet(x.item, x.campo);
+      ok = g.st === x.patch.st && String(g.fin || "").trim() === x.patch.fin;
+    } else if(x.tipoLinha === "hrn"){
+      ok = revNormValor(revValorHrnAtual(x.alvo, x.campo)) === revNormValor(x.valor);
+    } else if(x.tipoLinha === "nome"){
+      ok = x.alvo.tarefa.tarefa === x.valor.tarefa && String(x.alvo.tarefa.tarefaOutro || "") === x.valor.outro;
+    }
+    if(ok){ res.conferidos++; x.eraConflito = x.status === "conflito"; x.status = "feito"; x.motivo = "gravado e conferido agora"; }
+    else res.naoConferidos.push(x);
+  });
+  return res;
+}
+function revProgressoTexto(proj){
+  if(!proj) return "";
+  return laudoStatusTextoResumo(laudoStatusSoma((proj.areas || []).map(laudoStatusTextosArea)));
+}
+function revRotuloItem(x){
+  if(x.tipoLinha === "texto") return x.id + ":" + x.campo + " = " + x.tipo + (x.propagadoDe ? " de " + x.propagadoDe.id + ":" + x.propagadoDe.campo : "");
+  if(x.tipoLinha === "hrn") return x.id + ":" + x.campo;
+  if(x.tipoLinha === "nome") return x.id + ":nomeTarefa";
+  return x.id + ":" + x.campo;
+}
+function revRelatorioTexto(s){
+  const p = s.plano, r = s.resultado, c = p.contagemPrevia || revContagem(p);
+  const L = [];
+  L.push("APLICAÇÃO DA RESPOSTA DA REVISÃO — " + (p.titulo || "(sem título)"));
+  L.push("Projeto: " + p.projeto);
+  L.push("Data e hora: " + new Date(s.aplicadoEm || Date.now()).toLocaleString("pt-BR"));
+  L.push("Ponto de restauração: " + (s.ponto ? "Antes da revisão: " + (p.titulo || "(sem título)") : "não foi possível criar"));
+  L.push("Contagem na prévia: a aplicar " + c.aplicar + " · já estava assim " + c.igual + " · conflitos " + c.conflito + " · erros " + c.erro + " · ignorados " + c.ignorado + " · fazer manualmente " + c.manual);
+  if(r) L.push("Aplicados: " + r.aplicados.length + " · conferidos no banco: " + r.conferidos + " · falharam: " + (r.falhas.length + r.naoConferidos.length));
+  if(s.progAntes) L.push("Progresso do laudo: antes " + s.progAntes + " | depois " + s.progDepois);
+  const sec = (tit, lista, fmt)=>{ if(!lista.length) return; L.push(""); L.push(tit + " (" + lista.length + "):"); lista.forEach(x=> L.push("  " + fmt(x))); };
+  const marcados = s.marcados || new Set();
+  sec("Conflitos não aplicados", p.itens.filter(x=> x.status === "conflito"), x=> revRotuloItem(x) + " — " + x.motivo);
+  sec("Conflitos aplicados por escolha sua", p.itens.filter(x=> x.eraConflito), x=> revRotuloItem(x));
+  sec("Erros", p.itens.filter(x=> x.status === "erro"), x=> "linha " + x.n + ": " + revRotuloItem(x) + " — " + x.motivo);
+  sec("Ignorados", p.itens.filter(x=> x.status === "ignorado"), x=> revRotuloItem(x) + " — " + x.motivo);
+  sec("Separações a fazer manualmente", p.itens.filter(x=> x.status === "manual"), x=> x.bruto);
+  sec("Linhas não reconhecidas", p.naoReconhecidas || [], x=> "linha " + x.n + ": " + x.linha);
+  if(r){
+    sec("Falharam ao gravar", r.falhas, x=> revRotuloItem(x.item) + " — " + x.erro);
+    sec("Gravados mas não conferidos", r.naoConferidos, x=> revRotuloItem(x));
+  }
+  return L.join("\n");
+}
+/* Diferença por palavra, para a prévia: amarelo entra, vermelho riscado sai.
+   Quando quase nada coincide (troca do texto inteiro), mostra o texto de
+   hoje inteiro riscado e o novo inteiro, em vez de palavras intercaladas. */
+function revDiffHtml(antes, depois){
+  const a = String(antes || "").split(/\s+/).filter(Boolean);
+  const b = String(depois || "").split(/\s+/).filter(Boolean);
+  const inteiro = ()=> (a.length ? `<del class="rev-sai">${escapeHtml(a.join(" "))}</del> ` : "") + (b.length ? `<ins class="rev-entra">${escapeHtml(b.join(" "))}</ins>` : "");
+  if(!a.length || !b.length || a.length * b.length > 250000) return inteiro();
+  const n = a.length, m = b.length;
+  const L = Array.from({ length:n + 1 }, ()=> new Uint16Array(m + 1));
+  for(let i = n - 1; i >= 0; i--) for(let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  if(L[0][0] < 0.4 * Math.max(n, m)) return inteiro();
+  const partes = [];
+  const poe = (tipo, w)=>{ const u = partes[partes.length - 1]; if(u && u.tipo === tipo) u.w.push(w); else partes.push({ tipo, w:[w] }); };
+  let i = 0, j = 0;
+  while(i < n && j < m){
+    if(a[i] === b[j]){ poe("=", a[i]); i++; j++; }
+    else if(L[i + 1][j] >= L[i][j + 1]){ poe("-", a[i]); i++; }
+    else { poe("+", b[j]); j++; }
+  }
+  while(i < n){ poe("-", a[i]); i++; }
+  while(j < m){ poe("+", b[j]); j++; }
+  return partes.map(p=>{
+    const t = escapeHtml(p.w.join(" "));
+    return p.tipo === "=" ? t : p.tipo === "-" ? `<del class="rev-sai">${t}</del>` : `<ins class="rev-entra">${t}</ins>`;
+  }).join(" ");
+}
+/* Detecção de outra aba do app aberta (BroadcastChannel): cada aba responde
+   a um "ping" com um "pong". O canal não recebe as próprias mensagens, então
+   a aba que pergunta não conta a si mesma. Só usada para AVISAR antes de
+   gravar a resposta da revisão — duas abas abertas já desfizeram aplicações. */
+let __revCanalAbas = null, __revPongs = 0;
+function revCanalAbas(){
+  if(__revCanalAbas || typeof BroadcastChannel !== "function") return __revCanalAbas;
+  try{
+    __revCanalAbas = new BroadcastChannel("apr-campo-abas");
+    __revCanalAbas.onmessage = (ev)=>{
+      if(!ev) return;
+      if(ev.data === "ping"){ try{ __revCanalAbas.postMessage("pong"); }catch(e){} }
+      else if(ev.data === "pong") __revPongs++;
+    };
+  }catch(e){ __revCanalAbas = null; }
+  return __revCanalAbas;
+}
+function revOutrasAbasAbertas(esperaMs){
+  const c = revCanalAbas();
+  if(!c) return Promise.resolve(0);
+  __revPongs = 0;
+  try{ c.postMessage("ping"); }catch(e){ return Promise.resolve(0); }
+  return new Promise(resolve=> setTimeout(()=> resolve(__revPongs), esperaMs || 400));
+}
+if(typeof window !== "undefined") revCanalAbas();
+/* ---------- tela: bloco "Aplicar resposta da revisão" (aba IA › Textos) ---------- */
+let __revResp = { texto:"", lida:null, plano:null, marcados:new Set(), filtro:"todos", projetoId:"", resultado:null, ponto:false, progAntes:"", progDepois:"", aplicadoEm:0, aplicando:false };
+const REV_STATUS_ROT = { aplicar:"A aplicar", igual:"Já estava assim", conflito:"Conflito", erro:"Erro", ignorado:"Ignorado", manual:"Fazer manualmente", feito:"Aplicado agora" };
+const REV_CAMPO_ROT = { escopo:"Escopo do equipamento", tarefa:"Descrição da tarefa", nome:"Nome do risco", risco:"Descrição do risco", existente:"Mitigação existente", solucao:"Solução",
+  gpd:"Grau do dano (GPD)", po:"Probabilidade (PO)", fe:"Frequência (FE)", np:"Nº de pessoas (NP)", nomeTarefa:"Nome da tarefa", moverPara:"Mover risco", novaTarefa:"Nova tarefa" };
+function revProjetosCandidatos(){
+  const esc = laudoProjetosDoEscopo().filter(p=> !projetoArquivado(p.id));
+  return esc.length ? esc : STATE.projetosSimples.filter(p=> !projetoArquivado(p.id));
+}
+/* Projeto sugerido: o que tem mais nomes de área citados no título. */
+function revProjetoSugerido(titulo, lista){
+  const t = revNormTitulo(titulo);
+  let melhor = lista[0] || null, pts = -1;
+  lista.forEach(p=>{
+    const n = (p.areas || []).filter(a=> a.nome && t.indexOf(revNormTitulo(a.nome)) >= 0).length;
+    if(n > pts){ pts = n; melhor = p; }
+  });
+  return melhor;
+}
+function revRespostaHtml(){
+  const s = __revResp;
+  const p = s.plano;
+  let corpo = "";
+  if(s.lida && s.lida.recusada){
+    corpo = `<div class="rev-aviso rev-aviso-erro"><b>Resposta recusada.</b> ${escapeHtml(s.lida.motivoRecusa)}</div>`;
+  } else if(p){
+    const c = revContagem(p);
+    const projs = revProjetosCandidatos();
+    const selProj = projs.length > 1 ? `<select onchange="App.revTrocarProjeto(this.value)" style="max-width:100%">${projs.map(x=> `<option value="${escapeHtml(x.id)}"${x.id===p.projetoId?' selected':''}>${escapeHtml(x.empresa||'Projeto')}</option>`).join("")}</select>` : `<b>${escapeHtml(p.projeto)}</b>`;
+    const chip = (k, rot, n)=> `<button class="rev-chip${s.filtro===k?' on':''}" onclick="App.revFiltrar('${k}')">${rot} <b>${n}</b></button>`;
+    const marcaveis = revMarcaveis(p);
+    const nMarc = marcaveis.filter(x=> s.marcados.has(x.key)).length;
+    const visiveis = p.itens.filter(x=> s.filtro === "todos" || x.status === s.filtro);
+    /* agrupa por área › equipamento › tarefa › risco */
+    let ultimoGrupo = "", lista = "";
+    visiveis.slice().sort((a, b)=> revOrdem(a) - revOrdem(b) || a.n - b.n).forEach(x=>{
+      const g = x.local ? [x.local.area, x.local.maquina, x.local.tarefa, x.local.risco].filter(Boolean).join(" › ") : "Número não encontrado no projeto";
+      const gid = (x.alvo ? (x.alvo.risco ? x.alvo.risco.id : x.alvo.tarefa ? x.alvo.tarefa.id : x.alvo.maquina.id) : "sem") + g;
+      if(gid !== ultimoGrupo){ lista += `<div class="rev-grupo">${escapeHtml(g)}</div>`; ultimoGrupo = gid; }
+      const pode = x.status === "aplicar" || x.status === "conflito";
+      const caixa = pode ? `<input type="checkbox" ${s.marcados.has(x.key)?'checked':''} onchange="App.revMarcar('${x.key}', this.checked)">` : `<span class="rev-semcaixa"></span>`;
+      const tipo = x.tipoLinha === "texto" ? (REV_TIPO_ROTULO[x.tipo] || x.tipo) + (x.propagadoDe ? " de " + x.propagadoDe.id : "") : x.tipoLinha === "hrn" ? "HRN" + (x.propagadoDe ? " (levado de " + x.propagadoDe + ")" : "") : x.tipoLinha === "nome" ? "nome da tarefa" : "separação";
+      const muda = (x.status === "aplicar" || x.status === "conflito" || x.status === "feito") && x.tipoLinha !== "separacao";
+      const hojeFica = x.tipoLinha === "separacao" ? `<div class="rev-txt">${escapeHtml(x.bruto)}</div>`
+        : muda ? `<div class="rev-hf"><span class="rev-rot">Hoje</span> ${escapeHtml(x.hoje || "(vazio)")}</div><div class="rev-hf"><span class="rev-rot">Fica</span> ${x.tipoLinha === "texto" ? revDiffHtml(x.hoje, x.fica) : `<ins class="rev-entra">${escapeHtml(x.fica)}</ins>`}</div>`
+        : x.fica ? `<div class="rev-hf"><span class="rev-rot">${x.status === "igual" ? "Está" : "Fica"}</span> ${escapeHtml(x.fica)}</div>` : "";
+      const relat = x.textoRelatorio ? `<div class="rev-hf"><span class="rev-rot">No relatório</span> ${revDiffHtml(x.fica, x.textoRelatorio)}</div>` : "";
+      lista += `<div class="rev-item rev-${x.status}">${caixa}<div style="min-width:0;flex:1">
+        <div class="rev-cab"><b>${escapeHtml(x.id)}</b> · ${escapeHtml(REV_CAMPO_ROT[x.campo] || x.campo)} · <span class="rev-tipo">${escapeHtml(tipo)}</span> <span class="rev-st">${REV_STATUS_ROT[x.status]}</span></div>
+        ${x.motivo ? `<div class="rev-motivo">${escapeHtml(x.motivo)}</div>` : ""}${x.aviso ? `<div class="rev-motivo rev-motivo-aviso">Atenção: ${escapeHtml(x.aviso)}</div>` : ""}
+        ${hojeFica}${relat}</div></div>`;
+    });
+    const naoRec = (p.naoReconhecidas || []).length ? `<details class="rev-det"><summary>${p.naoReconhecidas.length} linha(s) não reconhecida(s) — não bloqueiam o resto</summary>${p.naoReconhecidas.map(x=> `<div class="rev-txt">linha ${x.n}: ${escapeHtml(x.linha)}${x.motivo ? " <i>(" + escapeHtml(x.motivo) + ")</i>" : ""}</div>`).join("")}</details>` : "";
+    const reg = p.registro || {};
+    const nReg = (reg.biblioteca || []).length + (reg.propagacoes || []).length + (reg.botao || []).length;
+    const registro = (nReg || p.cab.aprovados || p.cab.recusados) ? `<details class="rev-det"><summary>Registro do relatório (só leitura)</summary>
+      ${p.cab.aprovados ? `<div class="rev-txt"><b>Grupos aprovados:</b> ${escapeHtml(p.cab.aprovados)}</div>` : ""}
+      ${p.cab.recusados ? `<div class="rev-txt"><b>Grupos recusados:</b> ${escapeHtml(p.cab.recusados)}</div>` : ""}
+      ${(p.cab.excluidos || []).length ? `<div class="rev-txt"><b>Riscos excluídos:</b> ${escapeHtml(p.cab.excluidos.join(", "))}</div>` : ""}
+      ${p.cab.aplicar ? `<div class="rev-txt"><b>Riscos a aplicar:</b> ${escapeHtml(p.cab.aplicar.join(", "))}</div>` : ""}
+      ${[["biblioteca","Montados pela biblioteca (não mudam as medidas marcadas no risco)"],["propagacoes","Propagações"],["botao","Textos aprovados com o botão"]].map(([k, t])=> (reg[k] || []).length ? `<div class="rev-txt"><b>${t}:</b><br>${reg[k].map(escapeHtml).join("<br>")}</div>` : "").join("")}
+    </details>` : "";
+    const res = s.resultado ? `<div class="rev-aviso ${s.resultado.falhas.length || s.resultado.naoConferidos.length ? 'rev-aviso-erro' : 'rev-aviso-ok'}">
+        <b>${s.resultado.aplicados.length} item(ns) gravado(s), ${s.resultado.conferidos} conferido(s) relendo o banco${s.resultado.falhas.length + s.resultado.naoConferidos.length ? ", " + (s.resultado.falhas.length + s.resultado.naoConferidos.length) + " com falha" : ""}.</b>
+        ${s.ponto ? "Ponto de restauração salvo antes: <i>Antes da revisão: " + escapeHtml(p.titulo || "(sem título)") + "</i>." : "Não foi possível salvar o ponto de restauração."}
+        <div style="margin-top:4px">Antes: ${escapeHtml(s.progAntes)}<br>Depois: ${escapeHtml(s.progDepois)}</div>
+        <div class="ia-acoes" style="margin-top:8px"><button class="btn btn-secondary" onclick="App.revCopiarRelatorio()">${ic('copy')} Copiar relatório da aplicação</button></div></div>` : "";
+    corpo = `
+      <div class="rev-topo">
+        <div><b>${escapeHtml(p.titulo || "(resposta sem título)")}</b>${p.formato ? ` <span class="rev-tipo">formato ${p.formato}</span>` : ""}</div>
+        <div style="margin-top:4px">Projeto aberto: ${selProj}</div>
+      </div>
+      ${(p.avisos || []).map(a=> `<div class="rev-aviso rev-aviso-erro">${escapeHtml(a)}</div>`).join("")}
+      ${res}
+      <div class="rev-chips">${chip("todos", "Todos", p.itens.length)}${chip("aplicar", "A aplicar", c.aplicar)}${chip("igual", "Já estava assim", c.igual)}${chip("conflito", "Conflitos", c.conflito)}${chip("erro", "Erros", c.erro)}${chip("ignorado", "Ignorados", c.ignorado)}${c.manual ? chip("manual", "Fazer manualmente", c.manual) : ""}${c.feito ? chip("feito", "Aplicados agora", c.feito) : ""}</div>
+      ${marcaveis.length ? `<div class="ia-acoes" style="margin:8px 0">
+        <button class="btn btn-secondary" onclick="App.revMarcarTodos(true)">Marcar todos</button>
+        <button class="btn btn-secondary" onclick="App.revMarcarTodos(false)">Desmarcar todos</button>
+        <button class="btn btn-primary" ${nMarc && !s.aplicando ? '' : 'disabled'} onclick="App.revAplicarMarcados()">${ic('check')} Aplicar marcados (${nMarc})</button>
+      </div>` : ""}
+      <div class="rev-lista">${lista || `<div class="field-hint">Nenhum item nesta situação.</div>`}</div>
+      ${naoRec}${registro}`;
+  }
+  return corpo;
+}
+function revOrdem(x){
+  if(!x.alvo) return 1e12;
+  const num = String(x.id).split(".").map(Number);
+  return ((num[0] || 0) * 1e6) + ((num[1] || 0) * 1e3) + (num[2] || 0);
+}
 /* ---------- a volta: HRN, nome da tarefa e pendencia ---------- */
 function baseIAValorLista(v, lista){
   const n = baseIANormalizarCabecalho(v);
@@ -30882,7 +31490,27 @@ function screenSimplesConfigIA(){
       <p>A exportação sai num .zip: a planilha e a pasta <i>fotos</i>, com miniaturas nomeadas pelo ID da linha. A planilha também mostra o texto que já está no app de cada campo (colunas “No app”), com a situação dele.</p>
       <p>Peça para a IA responder <b>por família de equipamento</b>, um bloco de cada vez. Ela pode devolver a planilha várias vezes, parcial: o que já entrou nunca é reimportado. O aviso da importação diz quantas linhas voltaram <b>sem resposta</b> — é assim que se percebe que a IA parou no meio.</p>
     </div>` : ""}
-  </div>` : ""}
+  </div>
+  <div class="card card-pad">
+    <div class="ia-tit">Aplicar resposta da revisão</div>
+    <p class="ia-sub">Cole aqui o texto do botão <i>Copiar minha resposta</i> do relatório de revisão (Roteiro V13/V14). O app mostra uma prévia item a item e só grava o que você marcar.</p>
+    <div class="field" style="margin-bottom:8px"><textarea style="min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px" placeholder="RESPOSTA DO ENGENHEIRO — ..." oninput="App.revOnTexto(this.value)">${escapeHtml(__revResp.texto)}</textarea></div>
+    <div class="ia-acoes">
+      <button class="btn btn-primary" onclick="App.revLer()">${ic('check')} Ler resposta</button>
+      <button class="btn btn-secondary" onclick="App.revAbrirTxt()">${ic('upload')} Abrir arquivo .txt</button>
+    </div>
+    ${revRespostaHtml()}
+    ${como('revisao')}
+    ${__iaComoAberto.revisao ? `<div class="ia-explica">
+      <p><b>O que acontece ao tocar em "Ler resposta".</b> Nada é gravado. O app traduz cada linha, acha o item pelo mesmo número que o cartão da Revisão mostra (ex.: <i>403.1.1</i>, <i>T403.1</i>, <i>E403</i>) e confere com o que está no app agora. Cada item cai numa situação:</p>
+      <p><b>A aplicar</b> — vem marcado. <b>Já estava assim</b> — o app já tem esse valor; não grava de novo (aplicar a mesma resposta duas vezes não muda nada). <b>Conflito</b> — a conferência falhou: o texto do relatório não é o mesmo do app, o HRN ou o nome da tarefa no app não é o "antigo" que o relatório esperava, ou o campo já foi aplicado com outro texto. Vem desmarcado, com o motivo; só grava se você marcar. <b>Erro</b> — número que não existe no projeto, tipo desconhecido, valor de HRN fora da lista ou texto faltando; nunca grava. <b>Ignorado</b> — risco que você excluiu dos grupos aprovados, ou linha repetida. <b>Fazer manualmente</b> — separação de risco (mover risco ou criar tarefa): o app não faz isso por aqui.</p>
+      <p><b>Como grava.</b> Opção que já existe no app (<i>planilha</i>, <i>ia</i>, <i>campo</i>, <i>editado</i>) fica como o botão <i>Aplicar</i> daquela opção. Texto pronto (<i>corrigido</i>, <i>melhorado</i>, <i>livre</i>, <i>portugues</i>, <i>troca</i>, <i>biblioteca</i>, <i>propagado de…</i>) fica como <i>Aplicar meu texto</i> (Editado por você), exatamente como veio. HRN e nome da tarefa ficam como no <i>Salvar</i> de "Visualizar / editar o risco" e "Editar a tarefa"; o HRN é recalculado pelo app e passa a contar como decidido por você. A revisão de português da IA <b>não</b> roda aqui: o texto já foi aprovado palavra por palavra.</p>
+      <p><b>Antes de gravar</b> o app confere de novo todos os números, avisa se o app estiver aberto em outra aba e salva o ponto de restauração <i>Antes da revisão: &lt;título&gt;</i>. Depois relê o banco item a item, mostra o progresso do laudo antes e depois e oferece <i>Copiar relatório da aplicação</i>.</p>
+      <p>Ex.: a linha <i>410.1.1:solucao = corrigido : Eliminar a abertura…</i> grava esse texto na Solução do risco 410.1.1 como "Editado por você". A linha <i>T72.2:fe : Outro: De safra em safra -&gt; Diário</i> só grava se a Frequência da tarefa 72.2 ainda for "De safra em safra"; se já for Diário, aparece como "Já estava assim".</p>
+      <p>Não muda as medidas marcadas no risco (a seção <i>Montados pela biblioteca</i> é só registro). Resposta do modelo de teste ("MODELO V14 — TESTE") é recusada inteira.</p>
+    </div>` : ""}
+  </div>
+  ` : ""}
   ${aba==="plaqueta" ? `
   <div class="card card-pad">
     <div class="ia-tit">Dados de plaqueta</div>
@@ -33776,6 +34404,85 @@ Devolver agora?`)) return;
   },
   toggleIAClassicoHibernado(){ const c=getIAConfig(); c.classicoHibernado=!c.classicoHibernado; marcarIAAlterada(); render(); },
   iaSetSubAba(k){ __iaSubAba = k; render(); },
+  /* ---------- Aplicar resposta da revisão (16/12/2026) ---------- */
+  revOnTexto(v){ __revResp.texto = v; },
+  revAbrirTxt(){
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = ".txt,text/plain";
+    inp.onchange = async ()=>{
+      const f = inp.files && inp.files[0]; if(!f) return;
+      try{ __revResp.texto = await f.text(); App.revLer(); }
+      catch(e){ toast("Não foi possível ler o arquivo", false); }
+    };
+    inp.click();
+  },
+  revLer(projetoId){
+    const s = __revResp;
+    s.resultado = null; s.ponto = false; s.progAntes = ""; s.progDepois = "";
+    s.lida = revRespostaLer(s.texto);
+    if(s.lida.recusada){ s.plano = null; render(); toast("Resposta recusada: veio do modelo de teste", false); return; }
+    const cands = revProjetosCandidatos();
+    const proj = (projetoId && cands.find(p=> p.id === projetoId)) || revProjetoSugerido(s.lida.titulo, cands);
+    if(!proj){ s.plano = null; render(); toast("Nenhum projeto aberto neste aparelho", false); return; }
+    s.plano = revRespostaPlanejar(s.lida, proj);
+    s.marcados = revMarcadosIniciais(s.plano);
+    s.filtro = "todos";
+    render();
+    if(!s.plano.itens.length) toast("Nenhuma linha de texto, HRN ou tarefa encontrada na resposta", false);
+  },
+  revTrocarProjeto(id){ App.revLer(id); },
+  revFiltrar(k){ __revResp.filtro = k; render(); },
+  revMarcar(key, on){ if(on) __revResp.marcados.add(key); else __revResp.marcados.delete(key); render(); },
+  revMarcarTodos(on){
+    const p = __revResp.plano; if(!p) return;
+    revMarcaveis(p).filter(x=> __revResp.filtro === "todos" || x.status === __revResp.filtro).forEach(x=>{ if(on) __revResp.marcados.add(x.key); else __revResp.marcados.delete(x.key); });
+    render();
+  },
+  async revAplicarMarcados(){
+    const s = __revResp, p = s.plano;
+    if(!p || s.aplicando) return;
+    const marc = revMarcaveis(p).filter(x=> s.marcados.has(x.key));
+    if(!marc.length){ toast("Nenhum item marcado", false); return; }
+    const proj = STATE.projetosSimples.find(x=> x.id === p.projetoId);
+    if(!proj){ toast("O projeto da prévia não está mais aberto — leia a resposta de novo", false); return; }
+    const nConf = marc.filter(x=> x.status === "conflito").length;
+    const outras = await revOutrasAbasAbertas(400);
+    let msg = `Gravar ${marc.length} item(ns) no projeto "${p.projeto}"?`;
+    if(nConf) msg += `\n\n${nConf} deles são CONFLITOS que você marcou de propósito.`;
+    if(outras) msg += `\n\nATENÇÃO: o app está aberto em outra aba ou janela deste navegador. Duas abas abertas já desfizeram aplicações — feche as outras antes de continuar.`;
+    msg += `\n\nAntes de gravar, o app salva o ponto de restauração "Antes da revisão: ${p.titulo || "(sem título)"}".`;
+    if(!confirm(msg)) return;
+    s.aplicando = true; render();
+    try{
+      /* Os números são resolvidos de novo AGORA: se algo mudou desde a
+         leitura (outra edição, sincronização), a prévia é refeita em vez
+         de gravar no item errado. */
+      const replan = revRespostaPlanejar(s.lida, proj);
+      const mudou = replan.itens.some((x, i)=>{ const a = p.itens[i]; return !a || a.status !== x.status || (x.alvo && a.alvo && (x.alvo.risco || x.alvo.tarefa || x.alvo.maquina) !== (a.alvo.risco || a.alvo.tarefa || a.alvo.maquina)) || a.hoje !== x.hoje; });
+      if(mudou){
+        s.plano = replan; s.marcados = revMarcadosIniciais(replan);
+        toast("O projeto mudou desde a leitura — a prévia foi refeita, confira e aplique de novo", false);
+        return;
+      }
+      s.progAntes = revProgressoTexto(proj);
+      s.ponto = await salvarPontoDeRestauracao("Antes da revisão: " + (p.titulo || "(sem título)"));
+      s.resultado = revRespostaAplicar(p, s.marcados);
+      s.marcados = new Set();   // o que foi gravado vira "Aplicado agora", sem caixa: nao da para gravar duas vezes sem ler de novo
+      s.aplicadoEm = Date.now();
+      await dbSet(STATE);
+      s.progDepois = revProgressoTexto(proj);
+      const r = s.resultado;
+      toast(`${r.aplicados.length} item(ns) gravado(s), ${r.conferidos} conferido(s)` + (r.falhas.length + r.naoConferidos.length ? ` — ${r.falhas.length + r.naoConferidos.length} com falha` : ""), !(r.falhas.length + r.naoConferidos.length));
+    }catch(e){
+      toast("Falha ao gravar: " + ((e && e.message) || e), false);
+    }finally{ s.aplicando = false; render(); }
+  },
+  async revCopiarRelatorio(){
+    const s = __revResp; if(!s.plano) return;
+    const txt = revRelatorioTexto(s);
+    try{ await navigator.clipboard.writeText(txt); toast("Relatório copiado"); }
+    catch(e){ prompt("Copie o relatório:", txt); }
+  },
   iaToggleComoFunciona(k){ __iaComoAberto[k] = !__iaComoAberto[k]; render(); },
   toggleIAReavaliarAplicados(){ const c=getIAConfig(); c.iaReavaliarAplicados=!c.iaReavaliarAplicados; marcarIAAlterada(); render(); },
   toggleIAAlternarProvedor(){ const c=getIAConfig(); c.alternarProvedorAutomatico=!c.alternarProvedorAutomatico; marcarIAAlterada(); render(); },

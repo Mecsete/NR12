@@ -64,6 +64,15 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 16/12/2026 08:59
+
+**Aplicar a resposta da revisão do laudo direto no app.**
+
+- Aba IA › Textos do laudo: bloco novo "Aplicar resposta da revisão", abaixo da planilha. Cole o texto do botão "Copiar minha resposta" do relatório (Roteiro V13 ou V14) ou abra o .txt e toque em "Ler resposta".
+- Nada é gravado na leitura. A prévia mostra cada item com a situação (a aplicar, já estava assim, conflito, erro, ignorado, fazer manualmente), o "Hoje" e o "Fica" com o que entra e o que sai destacados, filtro por situação e caixa de marcar. Conflitos vêm desmarcados; erros não podem ser aplicados.
+- Ao aplicar: confirma, avisa se o app estiver aberto em outra aba, resolve os números de novo, salva o ponto de restauração "Antes da revisão: <título>", grava pelas mesmas gravações dos botões da Revisão (sem a revisão de português da IA), confere relendo o banco e mostra o progresso do laudo antes e depois, com "Copiar relatório da aplicação".
+- Separação de risco (mover risco ou criar tarefa) fica listada para fazer à mão. Resposta do modelo de teste é recusada.
+
 ## 15/12/2026 11:20
 
 - Instruções da planilha da IA: com a chave "Permitir que a IA reavalie itens já aplicados" ligada, a IA responde também os campos já decididos no app, com o melhor texto possível (antes a regra nova de deixá-los em branco contradizia esse modo).

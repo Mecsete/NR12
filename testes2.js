@@ -12538,6 +12538,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function getNormasIA(){ return []; }
         function fmtTamanhoTexto(){ return ""; }
         function conferirNormasHtml(){ return ""; }
+        var __revResp = { texto:"" }; function revRespostaHtml(){ return ""; }   // 16/12/2026: bloco da resposta da revisao
       `, cx);
       vm.runInContext(constante("IA_SUBABAS"), cx);
       vm.runInContext("let __iaSubAba = 'textos'; let __iaComoAberto = { textos:false, plaqueta:false };", cx);
@@ -17370,6 +17371,219 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(funcao("importarPlanilhaRespostasIA").indexOf("zip.file(/\\.xlsx$/i)[0]") > 0);
       ok(funcao("baseIAMiniatura").indexOf("Math.min(800, w0)") > 0 && funcao("baseIAMiniatura").indexOf('toDataURL("image/jpeg", 0.7)') > 0);
       ok(HTML.indexOf('salvarPontoDeRestauracao("Antes de importar a planilha da IA")') > 0);
+    });
+    STATE.projetosSimples = salvo;
+  }
+
+  /* 16/12/2026: aplicar a resposta da revisao do laudo direto no app */
+  {
+    console.log("\n[t248] resposta da revisao: leitor, conferencia, aplicacao e idempotencia");
+    const garante = (nome, codigo)=>{ if(vm.runInContext("typeof " + nome, ctx) === "undefined") vm.runInContext(codigo(), ctx); };
+    garante("TAREFAS", ()=> "var TAREFAS = " + /const TAREFAS = (\[[\s\S]*?\])\.sort/.exec(HTML)[1] + ";");
+    garante("FREQUENCIA_TAREFA", ()=> constante("FREQUENCIA_TAREFA"));
+    garante("NUM_PESSOAS", ()=> constante("NUM_PESSOAS"));
+    garante("projetoArquivado", ()=> "var __projArquivados = new Set(); function projetoArquivado(id){ return __projArquivados.has(String(id)); }");
+    garante("registrarUsoTarefa", ()=> "function registrarUsoTarefa(){}");
+    garante("laudoStatusTextosArea", ()=> funcao("laudoStatusTextosArea"));
+    garante("laudoStatusSoma", ()=> funcao("laudoStatusSoma"));
+    garante("laudoStatusTextoResumo", ()=> funcao("laudoStatusTextoResumo"));
+    const salvo = STATE.projetosSimples;
+    const novo = ()=>{ const p = mkProjeto(); STATE.projetosSimples = [p]; return p; };
+    const plano = (txt, p)=> C.revRespostaPlanejar(C.revRespostaLer(txt), p);
+    const item = (pl, id, campo)=> pl.itens.find(x=> x.id === id && x.campo === campo);
+
+    t("leitor V13: titulo, cabecalho, E/T opcionais, [aprovado] retirado, HRN com Outro/(em branco)/duplo espaco, nomes de tarefa", ()=>{
+      const L = C.revRespostaLer([
+        "RESPOSTA DO ENGENHEIRO — Despalha 300 — Revisão do laudo",
+        "",
+        "GRUPOS APROVADOS: g1a (Texto da planilha); g2a (Citação)",
+        "GRUPOS RECUSADOS: nenhum",
+        "RISCOS EXCLUÍDOS de grupos aprovados: 306.1.2, 309.1.2",
+        "RISCOS INCLUÍDOS de grupos recusados: nenhum",
+        "",
+        "TEXTOS (id:campo = opção):",
+        "E403:escopo = planilha",
+        "T403.1:tarefa = planilha",
+        "306.2.1:nome = melhorado : Impacto da ferramenta em outro trabalhador [aprovado]",
+        "MUDANÇAS EM TEXTOS JÁ APLICADOS:",
+        "69.1.3:solucao = portugues : Texto corrigido.",
+        "CORREÇÕES DE HRN:",
+        "69.1.1:gpd : Corte -> Corte / Laceração",
+        "T74.1:fe : Outro: Limpeza de safra em safra  -> Diário",
+        "T306.2:np : Outro:  -> 2",
+        "71.2.2:gpd : (em branco) -> Fratura osso menor",
+        "NOMES DE TAREFA:",
+        "T410.1:nomeTarefa : Operação normal (todos os modos) -> Circulação de pessoas",
+        "SEPARAÇÕES DE RISCO: nenhuma",
+      ].join("\r\n"));
+      eq(L.titulo, "Despalha 300 — Revisão do laudo"); eq(L.formato, "V13"); eq(L.recusada, false);
+      eq(L.cab.excluidos.join(","), "306.1.2,309.1.2"); eq(L.cab.aplicar, null);
+      eq(L.naoReconhecidas.length, 0, JSON.stringify(L.naoReconhecidas));
+      const e = L.itens[0]; eq(e.id, "403"); eq(e.nivel, "E"); eq(e.campo, "escopo"); eq(e.tipo, "planilha"); eq(e.texto, "");
+      eq(L.itens[1].id, "403.1"); eq(L.itens[1].nivel, "T");
+      eq(L.itens[2].texto, "Impacto da ferramenta em outro trabalhador [aprovado]");
+      eq(L.itens[3].secao, "mudancas");
+      const h = L.itens.filter(x=> x.tipoLinha === "hrn");
+      eq(h.map(x=> x.antigo).join("|"), "Corte|Outro: Limpeza de safra em safra|Outro:|(em branco)");
+      eq(h[1].novo, "Diário"); eq(h[1].id, "74.1");
+      const n = L.itens.find(x=> x.tipoLinha === "nome"); eq(n.antigo, "Operação normal (todos os modos)"); eq(n.novo, "Circulação de pessoas");
+    });
+    t("leitor V14: RISCOS A APLICAR, texto em varias linhas, propagado com dois-pontos, HRN vazio e propagado, separacoes, registro", ()=>{
+      const L = C.revRespostaLer([
+        "RELATÓRIO: Secador 200 e Mezanino 3º piso — Roteiro V14",
+        "GRUPOS APROVADOS: Texto da planilha [119.1.1, 122.1.1] | Foto compartilhada [116.1.1, 120.1.1]",
+        "RISCOS EXCLUÍDOS DE GRUPOS APROVADOS: 120.1.1",
+        "RISCOS A APLICAR (3): 119.1.1, 122.1.1, 116.1.1",
+        "TEXTOS (riscos a aplicar):",
+        "122:escopo = planilha : Ventilador de recirculação da fornalha 202, no Secador 200.",
+        "122.1:tarefa = livre : Na limpeza da fornalha, o operador desliga a recirculação.",
+        "Depois faz o bloqueio e o trabalho segue com o equipamento parado.",
+        "119.1.1:nome = propagado de 118.1.1:nome (planilha) : Queimadura da mão no topo da fornalha",
+        "MONTADOS PELA BIBLIOTECA (medidas marcadas):",
+        "122.1.1:existente : medidas prot_fixa(parcial: com abertura) | componente: o eixo",
+        "HRN:",
+        "122.1.1:gpd :  -> Fratura osso menor",
+        "119.1.1:po : Possível -> Improvável (propagado de 118.1.1)",
+        "NOMES DE TAREFA:",
+        "nenhuma troca",
+        "SEPARAÇÕES DE RISCO:",
+        "81.1.2:moverPara : 81.2",
+        "52.2.2:novaTarefa : Manutenção | O colaborador faz a manutenção. | Esporádico | 1",
+        "PROPAGAÇÕES (origem -> marcados | desmarcados):",
+        "118.1.1:nome -> 119.1.1:nome | desmarcados: nenhum",
+        "TEXTOS APROVADOS COM O BOTÃO:",
+        "116.1.1:risco (116.1.1:risco)",
+        "SEÇÃO INVENTADA:",
+        "qualquer coisa",
+      ].join("\n"));
+      eq(L.formato, "V14"); eq(L.titulo, "Secador 200 e Mezanino 3º piso");
+      eq(L.cab.aplicar.join(","), "119.1.1,122.1.1,116.1.1");
+      const tar = L.itens.find(x=> x.campo === "tarefa");
+      eq(tar.texto, "Na limpeza da fornalha, o operador desliga a recirculação.\nDepois faz o bloqueio e o trabalho segue com o equipamento parado.");
+      const pr = L.itens.find(x=> x.tipo === "propagado"); eq(pr.propagadoDe.id, "118.1.1"); eq(pr.propagadoDe.campo, "nome"); eq(pr.texto, "Queimadura da mão no topo da fornalha");
+      const g = L.itens.find(x=> x.campo === "gpd"); eq(g.antigo, ""); eq(g.novo, "Fratura osso menor");
+      eq(L.itens.find(x=> x.campo === "po").propagadoDe, "118.1.1");
+      eq(L.itens.filter(x=> x.tipoLinha === "separacao").length, 2);
+      eq(L.registro.biblioteca.length, 1); eq(L.registro.propagacoes.length, 1); eq(L.registro.botao.length, 1);
+      eq(L.naoReconhecidas.length, 2, "so a secao inventada e a linha dela");
+    });
+    t("MODELO V14 — TESTE na primeira linha: resposta recusada inteira", ()=>{
+      const L = C.revRespostaLer("MODELO V14 — TESTE (NÃO APLICAR): Secador — Roteiro V14\nTEXTOS (riscos a aplicar):\n1:escopo = livre : X");
+      eq(L.recusada, true); eq(L.itens.length, 0);
+      eq(plano("MODELO V14 — TESTE (NÃO APLICAR): Secador — Roteiro V14\nTEXTOS:\n1:escopo = livre : X", novo()).itens.length, 0);
+    });
+    t("conferencia: planilha sem texto busca no banco; com texto diferente = conflito; tipo desconhecido, sem texto, numero inexistente, HRN fora da lista = erro", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0];
+      m.laudoIA = { escopoSug:"Despalhador de milho da linha 300.", escopoSt:"pend" };
+      m.tarefas[0].riscos[0].laudoIA = { nomeSug:"Agarramento no eixo", nomeSt:"pend" };
+      const pl = plano([
+        "RESPOSTA DO ENGENHEIRO — Zebra - area Z",
+        "TEXTOS (id:campo = opção):",
+        "E1:escopo = planilha",
+        "1.1.1:nome = planilha : Agarramento no EIXO",
+        "1.1.2:nome = inventado : X",
+        "1.1.2:risco = corrigido",
+        "9.1.1:nome = livre : Y",
+        "1.1.2:solucao = ia",
+        "CORREÇÕES DE HRN:",
+        "1.1.1:gpd : (em branco) -> Fratura enorme",
+      ].join("\n"), p);
+      eq(item(pl, "1", "escopo").status, "aplicar"); eq(item(pl, "1", "escopo").fica, "Despalhador de milho da linha 300.");
+      eq(item(pl, "1.1.1", "nome").status, "conflito");
+      const e = pl.itens.filter(x=> x.status === "erro").map(x=> x.n).join(",");
+      eq(e, "5,6,7,8,10", JSON.stringify(pl.itens.map(x=> [x.n, x.status, x.motivo])));
+      ok(/tipo desconhecido/.test(pl.itens.find(x=> x.n === 5).motivo));
+      ok(/não existe/.test(pl.itens.find(x=> x.n === 7).motivo));
+      ok(/fora da lista/.test(pl.itens.find(x=> x.n === 10).motivo));
+      eq(C.revContagem(pl).aplicar, 1);
+      ok(C.revMarcadosIniciais(pl).has(item(pl, "1", "escopo").key)); ok(!C.revMarcadosIniciais(pl).has(item(pl, "1.1.1", "nome").key));
+    });
+    t("comparacao ignora espacos e pontuacao final; texto aplicado em TEXTOS = conflito; em MUDANCAS troca; excluidos ignorados; fora de RISCOS A APLICAR = conflito", ()=>{
+      const p = novo(); const r1 = p.areas[0].maquinas[0].tarefas[0].riscos[0], r2 = p.areas[0].maquinas[0].tarefas[0].riscos[1];
+      r1.laudoIA = { nomeSug:"Agarramento no eixo", nomeSt:"pend", riscoFin:"Antigo aplicado.", riscoSt:"ok" };
+      r2.laudoIA = { solucaoFin:"Solucao velha", solucaoSt:"ok" };
+      const pl = plano([
+        "RELATÓRIO: Zebra - area Z — Roteiro V14",
+        "RISCOS EXCLUÍDOS DE GRUPOS APROVADOS: 1.1.2",
+        "RISCOS A APLICAR (1): 1.1.1",
+        "TEXTOS (riscos a aplicar):",
+        "1.1.1:nome = planilha :   Agarramento  no eixo.",
+        "1.1.1:risco = livre : Texto novo.",
+        "1.2.1:nome = livre : Fora da lista",
+        "1.1.2:nome = livre : Excluido",
+        "MUDANÇAS EM TEXTOS JÁ APLICADOS:",
+        "1.1.1:solucao = troca : Nova solucao.",
+      ].join("\n"), p);
+      eq(item(pl, "1.1.1", "nome").status, "aplicar");
+      eq(item(pl, "1.1.1", "risco").status, "conflito"); ok(/já está aplicado/.test(item(pl, "1.1.1", "risco").motivo));
+      eq(item(pl, "1.2.1", "nome").status, "conflito"); ok(/RISCOS A APLICAR/.test(item(pl, "1.2.1", "nome").motivo));
+      eq(item(pl, "1.1.2", "nome").status, "ignorado"); eq(item(pl, "1.1.2", "nome").motivo, "excluído pelo engenheiro");
+      eq(item(pl, "1.1.1", "solucao").status, "aplicar");
+    });
+    t("O PONTO: aplica pelas mesmas gravacoes dos botoes, confere relendo, e a segunda vez fica tudo 'ja estava assim'", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], t1 = m.tarefas[0], r1 = t1.riscos[0];
+      m.laudoIA = { escopoSug:"Despalhador.", escopoSt:"pend" };
+      t1.frequencia = OUTRO; t1.frequenciaOutro = "De safra em safra";
+      const txt = [
+        "RESPOSTA DO ENGENHEIRO — Zebra - area Z",
+        "TEXTOS (id:campo = opção):",
+        "E1:escopo = planilha",
+        "1.1.1:nome = melhorado : Agarramento da mão no eixo [aprovado]",
+        "CORREÇÕES DE HRN:",
+        "1.1.1:po : (em branco) -> Possível",
+        "T1.1:fe : Outro: De safra em safra -> Diário",
+        "NOMES DE TAREFA:",
+        "T1.1:nomeTarefa : Limpeza e higienizacao -> Partida da máquina",
+      ].join("\n");
+      const pl = plano(txt, p);
+      eq(C.revContagem(pl).aplicar, 5, JSON.stringify(pl.itens.map(x=> [x.n, x.status, x.motivo])));
+      const antesRiscoEm = r1.atualizadoEm;
+      const res = C.revRespostaAplicar(pl, C.revMarcadosIniciais(pl));
+      eq(res.aplicados.length, 5); eq(res.conferidos, 5); eq(res.falhas.length + res.naoConferidos.length, 0);
+      eq(C.revContagem(pl).feito, 5, "o que foi gravado vira Aplicado agora"); eq(C.revContagem(pl).aplicar, 0); eq(C.revMarcaveis(pl).length, 0, "sem caixa: nao grava duas vezes");
+      ok(/a aplicar 5 /.test(C.revRelatorioTexto({ plano:pl, resultado:res, ponto:true })), "o relatorio conta a previa, nao o depois");
+      eq(m.laudoIA.escopoFin, "Despalhador."); eq(m.laudoIA.escopoSt, "ok");
+      eq(r1.laudoIA.nomeFin, "Agarramento da mão no eixo"); eq(r1.laudoIA.nomeSt, "edit"); eq(r1.laudoIA.nomeEd, "Agarramento da mão no eixo");
+      eq(r1.po, "Possível"); ok(r1.hrnDecididoEm, "HRN do risco marcado como decidido"); ok(r1.atualizadoEm && r1.atualizadoEm !== antesRiscoEm);
+      eq(t1.frequencia, "Diário"); eq(t1.frequenciaOutro, ""); ok(t1.hrnDecididoEm);
+      eq(t1.tarefa, "Partida da máquina"); eq(t1.tarefaOutro, "", "nome da lista: sem Outro");
+      const pl2 = plano(txt, p);
+      eq(C.revContagem(pl2).igual, 5, JSON.stringify(pl2.itens.map(x=> [x.n, x.status, x.motivo])));
+      eq(C.revContagem(pl2).aplicar + C.revContagem(pl2).conflito, 0);
+    });
+    t("HRN com antigo diferente do banco = conflito desmarcado mostrando os dois; nome livre vira Outro; separacao = fazer manualmente", ()=>{
+      const p = novo(); const t1 = p.areas[0].maquinas[0].tarefas[0];
+      const pl = plano([
+        "RESPOSTA DO ENGENHEIRO — Zebra - area Z",
+        "CORREÇÕES DE HRN:",
+        "T1.1:np : 3 -> 4",
+        "NOMES DE TAREFA:",
+        "T1.1:nomeTarefa : Limpeza e higienizacao -> Desembuchar rolos",
+        "SEPARAÇÕES DE RISCO:",
+        "1.1.2:moverPara : 1.2",
+      ].join("\n"), p);
+      const np = item(pl, "1.1", "np"); eq(np.status, "conflito"); ok(/"2"/.test(np.motivo) && /"3"/.test(np.motivo), np.motivo);
+      const nm = item(pl, "1.1", "nomeTarefa"); eq(nm.status, "aplicar"); eq(nm.valor.tarefa, OUTRO); eq(nm.valor.outro, "Desembuchar rolos");
+      eq(pl.itens.find(x=> x.tipoLinha === "separacao").status, "manual");
+      const r = C.revRespostaAplicar(pl, C.revMarcadosIniciais(pl));
+      eq(t1.numPessoas, "2", "conflito desmarcado nao grava"); eq(t1.tarefa, OUTRO); eq(t1.tarefaOutro, "Desembuchar rolos"); eq(r.aplicados.length, 1);
+    });
+    t("mais de 3 conflitos de conferencia: aviso de numeracao; relatorio em texto traz contagens, conflitos, erros e separacoes", ()=>{
+      const p = novo();
+      const pl = plano([
+        "RESPOSTA DO ENGENHEIRO — Zebra - area Z",
+        "CORREÇÕES DE HRN:",
+        "1.1.1:gpd : Corte -> Fatalidade", "1.1.2:gpd : Corte -> Fatalidade", "1.2.1:gpd : Corte -> Fatalidade", "1.1.1:po : Certo -> Possível",
+        "9.9.9:gpd : (em branco) -> Fatalidade",
+        "SEPARAÇÕES DE RISCO:", "1.1.2:moverPara : 1.2",
+      ].join("\n"), p);
+      eq(C.revContagem(pl).conflito, 4); ok(/numeração pode ter mudado/.test(pl.avisos.join(" ")));
+      const rel = C.revRelatorioTexto({ plano:pl, resultado:null, marcados:new Set(), ponto:true, progAntes:"", progDepois:"" });
+      ok(/conflitos 4/.test(rel) && /erros 1/.test(rel) && /Separações a fazer manualmente \(1\)/.test(rel) && /Antes da revisão: Zebra - area Z/.test(rel), rel);
+    });
+    t("diferenca por palavra marca o que entra e o que sai", ()=>{
+      const h = C.revDiffHtml("Risco de confusões nos dedos", "Risco de contusões nos dedos");
+      ok(h.indexOf('<del class="rev-sai">confusões</del>') >= 0 && h.indexOf('<ins class="rev-entra">contusões</ins>') >= 0, h);
     });
     STATE.projetosSimples = salvo;
   }
