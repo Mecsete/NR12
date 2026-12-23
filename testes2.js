@@ -29,6 +29,21 @@ function funcao(nome){
   }
   throw new Error("nao fechou: " + nome);
 }
+/* VERSÃO DO ARQUIVO NA NUVEM (23/12/2026): as funções de sincronização passaram
+   a chamar estas. Carrega as que faltam no contexto, sem trocar o que o teste
+   já definiu à mão. */
+const FUNCOES_VERSAO = ["__fotoEstaAqui","ehFotoRefPersist","onedriveModDoItem","onedriveCorpoDoItem","onedriveTextoEstavel",
+  "onedriveConteudoComparavel","onedriveHashDoItem","fotoCalcularId","fotoIdParaTroca","onedriveIdDasFotos","onedriveFotosJaEnviadas",
+  "onedriveRaizPrimeiro","__fundirFilhosDeNos","onedriveFundirDuplicatas","onedriveDuplicatasParaIgnorar","__arquivosNoNo","onedriveVersaoDesde","onedriveSituacaoDoArquivo","onedriveCaminhoDoRegistro","onedriveGravarAssinatura","onedriveFecharConferencia","onedriveSepararEdicoesRecentes",
+  "copiaIrmaJaConferida","onedriveMapaPastasReais","onedrivePastaReal","onedriveEsperandoReceber","syncConferenciaHtml",
+  "enderecoLogicoDaPasta","extrairSufixoDoNome","idBateComSufixo","separarFotosDoItem","__ehFotoEmbutida","__ehFotoOuRef","ehFotoDataUrlPersist"];
+function comVersaoDoArquivo(ctx){
+  const padrao = { FOTO_REF_PREFIXO:'"idbfoto:"', __fotosNoBanco:"null", __fotoIdCache:"new Map()", __conferirFila:"[]", __esperandoEdicao:"new Map()",
+    __enviarJa:"false", __envioSemEspera:"false", __reenviosAgendados:"0", CAMPO_FOTOS_LISTA:'"fotosOutras"',
+    ENVIO_ESPERA_EDICAO_MS:"60000", ENVIO_ESPERA_MAXIMA_MS:"300000", registrarEventoSync:"function(){}" };
+  for(const k in padrao) vm.runInContext(`if(typeof ${k} === "undefined") globalThis.${k} = ${padrao[k]};`, ctx);
+  FUNCOES_VERSAO.forEach(n=>{ if(vm.runInContext(`typeof ${n}`, ctx) === "undefined") vm.runInContext(funcao(n), ctx); });
+}
 function constante(nome){
   const re = new RegExp("\\nconst " + nome + "\\s*=");
   const m = re.exec(HTML);
@@ -191,6 +206,7 @@ vm.runInContext(constante("CAMPOS_FILHOS_SYNC"), ctx);
    nunca deixar um null vindo de fora apagar foto boa daqui (ver ENSAIO 28
    em banco.js) — sem esta constante no contexto, ela quebra por referencia. */
 vm.runInContext(constante("CAMPOS_FOTO_UNICA"), ctx);
+comVersaoDoArquivo(ctx);
 [ "__ehFotoEmbutida", "__carregarUltimoCarimbo", "registrarCarimboVisto", "agoraSync",
   "aplicarAtualizacaoRemota", "__listasIrmasDe", "__moverItemEntrePais",
   "marcarSubarvoreAreaAlterada", "marcarSubarvoreMaquinaAlterada", "marcarSubarvoreTarefaAlterada",
@@ -4982,6 +4998,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       "__itemExisteAlgumLugar","riscoOrfaoConhecido","marcarRiscoOrfaoConhecido",
       "onedriveEnvioAutomaticoDeveEsperar",
     ].forEach(n=> vm.runInContext(funcao(n), ctxS));
+    comVersaoDoArquivo(ctxS);
     /* Réplica exata do filtro de pendentes de onedriveSincronizarModulo — é
        ele que decide o que sobe. Se a réplica sair do lugar, o teste perde o
        sentido; por isso o teste seguinte confere que o original não mudou. */
@@ -5131,6 +5148,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     vm.createContext(ctxP);
     ["fmtBytes","progressoTempo","syncTempoEstimado","syncUltimaFalha","syncPainelHtml","syncFecharMedicaoVelocidade"]
       .forEach(n=> vm.runInContext(funcao(n), ctxP));
+    comVersaoDoArquivo(ctxP);
     vm.runInContext("var __syncBytesRodada = 0;", ctxP);
     const painel = ()=> vm.runInContext("syncPainelHtml()", ctxP);
     const semTags = h => h.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
@@ -6916,6 +6934,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     vm.runInContext('var CAMPO_FOTOS_LISTA = "fotosOutras"; var FOTO_REF_PREFIXO = "idbfoto:";', ctx);
     ["__ehFotoEmbutida","completarFotosDeItem","separarFotosDoItem",
      "__ehFotoOuRef","ehFotoRefPersist","ehFotoDataUrlPersist"].forEach(n=> vm.runInContext(funcao(n), ctx));
+    comVersaoDoArquivo(ctx);
     const F1 = "data:image/jpeg;base64,AAAA", F2 = "data:image/jpeg;base64,BBBB", F3 = "data:image/jpeg;base64,CCCC";
     const completar = (local, pacote)=>{ ctx.__l = local; ctx.__p = pacote;
       const r = vm.runInContext("completarFotosDeItem(__l, __p)", ctx); return { mudou:r, local:ctx.__l }; };
@@ -7514,6 +7533,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
      "__fundirFilhosDeNos","onedriveFundirDuplicatas",
      "__itemExisteAlgumLugar","riscoOrfaoConhecido","marcarRiscoOrfaoConhecido","onedriveClassificarNovosSimples"]
       .forEach(n=> vm.runInContext(funcao(n), ctx));
+    comVersaoDoArquivo(ctx);
 
     function arv(tarefas){ return [ { id:"p00001", empresa:"Corteva", areas:[ { id:"a00001", nome:"Area", maquinas:[
       { id:"m00001", nome:"Maquina", tarefas } ] } ] } ]; }
@@ -7802,6 +7822,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ["envioContinuoLigado","envioContinuoSoltarTela","envioContinuoTique","ehComputadorDeMesa","envioDesktopTemEdicaoPendente"]
       .forEach(n=> vm.runInContext(funcao(n), ctxE));
     vm.runInContext("var __envioContinuoSegurandoTela=false, __envioContinuoAtivo=false, __envioContinuoTimer=null;", ctxE);
+    comVersaoDoArquivo(ctxE);
     const tique = ()=> vm.runInContext("envioContinuoTique()", ctxE);
     const ler = (expr)=> vm.runInContext(expr, ctxE);
 
@@ -7932,6 +7953,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       `, ctxP);
       ["persistir","flushSalvamentoPendente","flushTudoAntesDeSair","envioDesktopTemEdicaoPendente"]
         .forEach(n=> vm.runInContext(funcao(n), ctxP));
+      comVersaoDoArquivo(ctxP);
       await vm.runInContext("persistir()", ctxP);
       const r1 = vm.runInContext("({g:gravacoes, s:subidas})", ctxP);
       t("computador: cada edicao GRAVA no aparelho na hora, sem disparar varredura da nuvem", ()=>{
@@ -9214,6 +9236,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     vm.runInContext(funcao("onedriveMotivoSegurado"), c);
     vm.runInContext(funcao("onedriveIdsDuplicadosNaLista"), c);
     vm.runInContext(funcao("onedriveEstimarPendentesUpload"), c);
+    comVersaoDoArquivo(c);
 
     const montar = (marcados) => {
       c.__itens = [
@@ -10712,7 +10735,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("a varredura da nuvem nao abre a pasta do projeto arquivado", ()=>{
       ok(funcao("onedriveListarArvore").indexOf("n.pasta && !(pularNo && pularNo(n))") > 0,
          "sem o filtro, a subarvore inteira continua sendo listada — e e a listagem que gasta rede");
-      eq((HTML.match(/onedriveListarArvore\(`\$\{ONEDRIVE_PASTA_APP\}\/\$\{SUBPASTA_BACKUP\}\/Simplificado`, 4, undefined, pularPastaDeProjetoArquivado\)/g)||[]).length, 2,
+      eq((HTML.match(/onedriveListarArvore\(`\$\{ONEDRIVE_PASTA_APP\}\/\$\{SUBPASTA_BACKUP\}\/Simplificado`, 4, undefined, onedrivePularNaVarredura\)/g)||[]).length, 2,
          "os DOIS caminhos de sincronizacao (baixar e contar) precisam do filtro");
     });
     /* Recuperacao precisa enxergar TUDO — inclusive o que esta arquivado. Se um
@@ -13721,7 +13744,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
 
     t("o envio de cada item roda dentro de try/catch e registra a falha em vez de morrer", ()=>{
       const f = funcao("onedriveSincronizarModulo");
-      const iEnvio = f.indexOf("await executarComConcorrencia(pendentes, 3, async (item) => {");
+      const iEnvio = f.indexOf("await executarComConcorrencia(pendentesDaVez, 3, async (item) => {");
       ok(iEnvio >= 0, "faltou o laco de envio dos itens pendentes");
       const trecho = f.slice(iEnvio);
       ok(/async \(item\) => \{\s*\/\*[\s\S]*?\*\/\s*try\{/.test(trecho), "o corpo do trabalhador precisa abrir com try");
@@ -15945,6 +15968,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
      "__itemExisteAlgumLugar","riscoOrfaoConhecido","marcarRiscoOrfaoConhecido","onedriveClassificarNovosSimples",
      "copiaIrmaJaConferida","marcarCopiaIrmaConferida","onedriveMesclarCopiaIrma"]
       .forEach(n=> vm.runInContext(funcao(n), ctx));
+    comVersaoDoArquivo(ctx);
 
     const P = "APR-Campo/Backup/Simplificado/";
     const segs = (proj)=> [proj, "Area (a00001)", "Maquina (m00001)", "Limpeza (t00001)"];
@@ -16024,7 +16048,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
     t("travas no codigo entregue", ()=>{
       ok(HTML.indexOf("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados);") > 0);
-      ok(HTML.indexOf('"oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);') > 0, "memoria entrou no backup");
+      ok(HTML.indexOf('"oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas","oneDrivePastasAposentadas","oneDriveReceberPrimeiro","oneDriveVersaoDesde"]);') > 0, "memoria entrou no backup");
     });
   }
 
@@ -16351,6 +16375,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       + ' var __reg = []; function imgReg(s){ __reg.push(s); return __reg.length - 1; } function ic(n){ return "<i>" + n + "</i>"; } function escapeHtml(s){ return String(s); }', X);
     ["__ehFotoEmbutida","fotoCalcularId","fotoIdParaTroca","aplicarFotosTrocadas","completarFotosDeItem",
      "fotoTrocaSelIdx","fotoTrocaAjudaAberta","fotoTrocaAindaNaMaquina","fotoTrocaRegistrar","laudoTrocarFotoMaquinaNosRiscos","fotoTrocaAjudaHtml"].forEach(n=> vm.runInContext(funcao(n), X));
+    comVersaoDoArquivo(X);
     const ini232 = HTML.indexOf("\nfunction outrasFotosHtml(");
     vm.runInContext(HTML.slice(ini232, HTML.indexOf("\nfunction checklistFotoHtml(", ini232)), X);
     const F1 = "data:image/jpeg;base64,AAAA111", F2 = "data:image/jpeg;base64,BBBB222", F3 = "data:image/jpeg;base64,CCCC333";
@@ -17586,6 +17611,64 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(h.indexOf('<del class="rev-sai">confusões</del>') >= 0 && h.indexOf('<ins class="rev-entra">contusões</ins>') >= 0, h);
     });
     STATE.projetosSimples = salvo;
+  }
+
+  console.log("\n— Sincronização pela versão do arquivo (23/12/2026) —");
+  {
+    const cx = vm.createContext({ console, Date, Math, JSON, Map, Set, Blob, String, Object, Array });
+    vm.runInContext('var STATE = {}; var ONEDRIVE_PASTA_APP = "APR-Campo", SUBPASTA_BACKUP = "Backup"; var __assin = {}; function onedriveAssinaturaDe(k){ return __assin[k] || null; } function onedriveAnotarTamanho(k, c, t){ if(__assin[k]) __assin[k][c] = t; }', cx);
+    vm.runInContext(constante("CAMPOS_FOTO_UNICA"), cx);
+    comVersaoDoArquivo(cx);
+    vm.runInContext(constante("CAMPO_FILHOS_POR_TIPO"), cx);
+    ["onedriveSepararEdicoesRecentes","itemTemFotosEmbutidas","onedrivePrecisaBaixarFotos"].forEach(n=> vm.runInContext(funcao(n), cx));
+    const v = e=> vm.runInContext(e, cx);
+    t("resumo do conteudo: ignora a data e a ordem dos campos, e muda quando o texto muda", ()=>{
+      const h = o=>{ cx.__o = o; return v('onedriveHashDoItem("risco", __o)'); };
+      const a = h({ id:"r1", nome:"Corte", descricao:"x", atualizadoEm:1 });
+      eq(h({ descricao:"x", atualizadoEm:999, nome:"Corte", id:"r1" }), a, "so a data e a ordem mudaram");
+      eq(h({ id:"r1", nome:"Corte", descricao:"y", atualizadoEm:1 }) === a, false, "texto mudou");
+    });
+    t("situacao do arquivo: sem registro confere; mesma data e tamanho e igual; data ou tamanho diferente mudou", ()=>{
+      v('__assin = { "risco:a": { mod:100, tamanho:50 }, "risco:b": { tamanho:50 } }');
+      eq(v('onedriveSituacaoDoArquivo("risco:x", { mod:1, tamanho:1 })'), "conferir");
+      eq(v('onedriveSituacaoDoArquivo("risco:b", { mod:1, tamanho:50 })'), "conferir");
+      eq(v('onedriveSituacaoDoArquivo("risco:a", { mod:100, tamanho:50 })'), "igual");
+      eq(v('onedriveSituacaoDoArquivo("risco:a", { mod:101, tamanho:50 })'), "mudou", "mesmo tamanho, versao nova: o defeito antigo");
+      eq(v('onedriveSituacaoDoArquivo("risco:a", { mod:100, tamanho:51 })'), "mudou");
+    });
+    t("id das fotos: igual para as mesmas fotos, diferente quando troca, vazio quando a foto nao pode ser identificada", ()=>{
+      const f = (o)=>{ cx.__o = o; return v("onedriveIdDasFotos(__o)"); };
+      const a = f({ id:"r", foto:"data:image/jpeg;base64," + "A".repeat(200) });
+      eq(!!a, true); eq(f({ id:"r", nome:"outro nome", foto:"data:image/jpeg;base64," + "A".repeat(200) }), a);
+      eq(f({ id:"r", foto:"data:image/jpeg;base64," + "B".repeat(200) }) === a, false);
+    });
+    t("espera de edicao: item recem-editado aguarda; com 1 minuto vai; sem espera vai tudo", ()=>{
+      v("__esperandoEdicao = new Map(); __envioSemEspera = false;");
+      eq(v('onedriveSepararEdicoesRecentes([{ id:"a", atualizadoEm: Date.now() }, { id:"b", atualizadoEm: Date.now() - 61000 }]).map(x=>x.id).join()'), "b");
+      eq(v("__esperandoEdicao.size"), 1, "o que ficou esperando esta anotado");
+      v("__envioSemEspera = true;");
+      eq(v('onedriveSepararEdicoesRecentes([{ id:"a", atualizadoEm: Date.now() }]).length'), 1);
+      v("__envioSemEspera = false;");
+    });
+    t("pacote de fotos de OUTRA pasta nao manda trocar a foto daqui; da mesma pasta, tamanho novo manda", ()=>{
+      v('__assin = { "risco:a": { mod:1, tamanho:5, tamanhoFotos:900, pasta:["Velha (c1)","Area (a1)"], arquivo:"risco_a.json" } }; var __it = { id:"a", foto:"idbfoto:1" };');
+      const base = "APR-Campo/Backup/Simplificado/";
+      eq(v(`onedrivePrecisaBaixarFotos(__it, "risco:a", 300, "${base}Nova (c1)/Area (a1)/fotos_risco_a.json")`), false, "outra pasta");
+      eq(v("__it.__fotosAtualizar"), undefined, "nem marca a foto para ser trocada");
+      eq(v('__assin["risco:a"].tamanhoFotos'), 900, "nem perde o tamanho conhecido");
+      eq(v(`onedrivePrecisaBaixarFotos(__it, "risco:a", 300, "${base}Velha (c1)/Area (a1)/fotos_risco_a.json")`), true, "mesma pasta: o outro aparelho trocou");
+      v('__it = { id:"a", foto:"idbfoto:1", __fotosAtualizar:true, __fotosOmitidas:true };');
+      eq(v(`onedrivePrecisaBaixarFotos(__it, "risco:a", 300, "${base}Nova (c1)/Area (a1)/fotos_risco_a.json")`), true, "o texto recebido e mais novo: a foto vem junto");
+    });
+    t("a pasta atual do projeto ganha da antiga, e a antiga so completa o que falta", ()=>{
+      cx.__n = [ { nome:"Area certa (abc123)", pasta:true, caminho:"p/Velha/Area certa (abc123)", filhos:[{ nome:"_area.json", caminho:"p/Velha/Area certa (abc123)/_area.json", tamanho:9 }, { nome:"so_antiga.json", caminho:"p/Velha/Area certa (abc123)/so_antiga.json", tamanho:1 }] },
+                 { nome:"Area renomeada (abc123)", pasta:true, caminho:"p/Nova/Area renomeada (abc123)", filhos:[{ nome:"_area.json", caminho:"p/Nova/Area renomeada (abc123)/_area.json", tamanho:7 }] } ];
+      const r = v('onedriveRaizPrimeiro(__n, "p/Nova", function(){ return "Area certa (abc123)"; })');
+      eq(r.length, 1); eq(r[0].caminho, "p/Nova/Area renomeada (abc123)");
+      eq(r[0].filhos.find(f=>f.nome === "_area.json").caminho, "p/Nova/Area renomeada (abc123)/_area.json");
+      eq(r[0].filhos.some(f=>f.nome === "so_antiga.json"), true, "o que so existe na antiga continua visivel");
+      eq(v('onedriveRaizPrimeiro(__n.slice(1), "p/Nova", null) === __n'), false); eq(v('(function(){ var u = __n.slice(1); return onedriveRaizPrimeiro(u, "p/Nova", null) === u; })()'), true, "sem repeticao nada muda");
+    });
   }
 
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");

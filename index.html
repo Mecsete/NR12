@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "23/12/2026 16:43";
+const APP_BUILD = "23/12/2026 18:17";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -3883,7 +3883,10 @@ async function onedriveObterToken(forcarRenovacao){
    "falhou" mudo que não permite diagnóstico nenhum em campo. */
 let __ultimoMotivoFalhaEnvio = "";
 const LIMITE_ENVIO_DIRETO_BYTES = 3.8 * 1024 * 1024; // a Microsoft aceita PUT direto até 4 MB; folga de segurança
-async function onedriveEnviarBlob(subpasta, blob, filename){
+/* `meta` (opcional): recebe em meta.mod a versão (data de gravação) do arquivo
+   recém-gravado, tal como a nuvem respondeu. Vai por parâmetro, e não por
+   variável global, porque três envios correm ao mesmo tempo. */
+async function onedriveEnviarBlob(subpasta, blob, filename, meta){
   __ultimoMotivoFalhaEnvio = "";
   if(!navigator.onLine){ __ultimoMotivoFalhaEnvio = "sem conexão"; return false; }
   let token = await onedriveObterToken();
@@ -3944,6 +3947,7 @@ async function onedriveEnviarBlob(subpasta, blob, filename){
         `https://graph.microsoft.com/v1.0/me/drive/root:/${caminho}:/content?@microsoft.graph.conflictBehavior=replace`,
         { method:"PUT", headers:{ "Authorization":`Bearer ${tok}`, "Content-Type":"application/json" }, body: blob }
       ));
+      if(meta && resp) await onedriveLerModDaResposta(meta, resp);
       return !!resp;
     }
     // Arquivo grande (pacote de fotos volumoso, backup completo): sessão de
@@ -3980,6 +3984,7 @@ async function onedriveEnviarBlob(subpasta, blob, filename){
       respFinal = resp;
       inicio = fim;
     }
+    if(meta && respFinal) await onedriveLerModDaResposta(meta, respFinal);
     return !!respFinal;
   }catch(e){ __ultimoMotivoFalhaEnvio = __ultimoMotivoFalhaEnvio || "erro inesperado"; return false; }
 }
@@ -4919,6 +4924,16 @@ function separarFotosDoItem(dados){
 /* Encaixa as fotos de um pacote "fotos_" num item local que estava esperando.
    Só preenche campos vazios — nunca sobrescreve foto que já existe (o item
    local pode já estar completo por outro caminho). */
+/* FOTO QUE ESTÁ AQUI, carregada ou só citada (23/12/2026). Desde a carga sob
+   demanda, o item aberto guarda só a citação no lugar da foto. Quem contava
+   só "data:image" via "aqui não há foto" e deixava um vazio que chegasse da
+   nuvem apagar a citação: a foto tinha de ser baixada de novo a cada texto
+   recebido. Citação cujos bytes comprovadamente não estão no banco não conta. */
+function __fotoEstaAqui(v){
+  if(__ehFotoEmbutida(v)) return true;
+  if(!ehFotoRefPersist(v)) return false;
+  return !__fotosNoBanco || __fotosNoBanco.has(v.slice(FOTO_REF_PREFIXO.length));
+}
 function completarFotosDeItem(local, pacoteFotos){
   // __fotosAtualizar = o pacote na nuvem MUDOU (o outro aparelho trocou ou
   // acrescentou fotos). Nesse caso as fotos daqui são substituídas pelas de
@@ -4946,7 +4961,7 @@ function completarFotosDeItem(local, pacoteFotos){
        vazios conta zero fotos reais, então qualquer foto que chegue entra. */
     if(k===CAMPO_FOTOS_LISTA && Array.isArray(v)){
       const chegaram = v.filter(__ehFotoEmbutida);
-      const aqui = Array.isArray(local[k]) ? local[k].filter(__ehFotoEmbutida) : [];
+      const aqui = Array.isArray(local[k]) ? local[k].filter(__fotoEstaAqui) : [];
       if(chegaram.length > aqui.length){ local[k] = chegaram; mudou = true; }
     }
   }
@@ -5270,6 +5285,30 @@ async function resolverArquivosAntigosDaNuvem(onProgresso){
   if(res.resolvidos > 0) marcarAlterado();
   return res;
 }
+/* ESPERA A EDIÇÃO ASSENTAR (23/12/2026). Cada campo salvo de um risco virava um
+   envio do item inteiro — dez ajustes seguidos, dez envios. No automático, o
+   item só sobe depois de 1 minuto sem ser mexido, e vai a versão final. Quem
+   edita sem parar não segura para sempre: depois de 5 minutos vai como está. Ao
+   sair do app, vai na hora (ver flushTudoAntesDeSair). Carimbo mais de 1 minuto
+   no futuro (relógio do aparelho adiantado) não espera. */
+const ENVIO_ESPERA_EDICAO_MS = 60 * 1000;
+const ENVIO_ESPERA_MAXIMA_MS = 5 * 60 * 1000;
+const __esperandoEdicao = new Map();   // id → quando começou a esperar
+let __enviarJa = false;                // pedido de envio imediato (saída do app)
+let __envioSemEspera = false;          // a rodada em curso atende esse pedido
+function onedriveSepararEdicoesRecentes(pendentes){
+  const agora = Date.now();
+  if(__envioSemEspera){ __esperandoEdicao.clear(); return pendentes; }
+  const ids = new Set(pendentes.map(it=>it.id));
+  Array.from(__esperandoEdicao.keys()).forEach(id=>{ if(!ids.has(id)) __esperandoEdicao.delete(id); });
+  return pendentes.filter(it=>{
+    const idade = agora - (it.atualizadoEm||0);
+    const desde = __esperandoEdicao.get(it.id);
+    if(Math.abs(idade) >= ENVIO_ESPERA_EDICAO_MS || (desde && agora - desde >= ENVIO_ESPERA_MAXIMA_MS)){ __esperandoEdicao.delete(it.id); return true; }
+    if(!desde) __esperandoEdicao.set(it.id, agora);
+    return false;
+  });
+}
 async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinaturasRef, onProgresso){
   const itensAtuais = listarItens();
   const assinaturas = onedriveCarregarAssinaturas(mapaAssinaturasRef);
@@ -5436,10 +5475,15 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
     if(registro.fotosPendentes && podeSubirFotos) return true; // texto já subiu; agora dá pra completar com as fotos
     return false;
   });
+  const ehSimplificado = raizModulo==="Simplificado";
+  /* Item que a pessoa ainda está editando espera a edição assentar (ver
+     onedriveSepararEdicoesRecentes); a sincronização manual envia tudo. */
+  const pendentesDaVez = (ehSimplificado && !onProgresso) ? onedriveSepararEdicoesRecentes(pendentes) : pendentes;
+  const pastasReais = ehSimplificado ? onedriveMapaPastasReais(assinaturas) : null;
   // No máximo 3 envios ao mesmo tempo (era 5): itens com fotos geram textos de
   // vários MB na memória durante o envio, e muitos simultâneos derrubavam o app
   // em celulares com menos memória.
-  await executarComConcorrencia(pendentes, 3, async (item) => {
+  await executarComConcorrencia(pendentesDaVez, 3, async (item) => {
    /* UM ITEM QUE ESTOURA NÃO PODE DERRUBAR A FILA DOS OUTROS (05/10/2026).
       Relatado em campo (inspeção da Equatorial): o celular dizia "sincronização
       concluída", o outro aparelho recebia o texto de tudo e nenhuma foto.
@@ -5464,11 +5508,16 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
        aqui: o esqueleto de ids muda e o caminho novo vale. */
     if(registroAnterior && onedriveMesmoEnderecoLogico(registroAnterior.pasta, item.pasta))
       item.pasta = registroAnterior.pasta;
+    else if(ehSimplificado) item.pasta = onedrivePastaReal(item.pasta, pastasReais); // ver PASTA DE ENVIO ÚNICA
     const subpasta = [SUBPASTA_BACKUP, raizModulo, ...item.pasta].join("/");
     /* CARGA SOB DEMANDA: as fotos deste item podem estar só como referência
        (o app não lê mais foto nenhuma ao abrir). Carrega ANTES de separar —
        é o único momento em que os bytes são realmente necessários, e são só
        os deste item, não os do aparelho inteiro. */
+    /* Só o texto mudou: as fotos são as mesmas que este aparelho já enviou —
+       nem carrega os bytes delas, nem reenvia o pacote. */
+    const fotosJaForam = ehSimplificado && onedriveFotosJaEnviadas(registroAnterior, item);
+    if(!fotosJaForam)
     await garantirFotosDe(item.dados);
     /* Soltas no fim deste item, aconteça o que acontecer: uma sincronização
        grande passa por centenas de itens, e segurar as fotos de todos eles
@@ -5480,11 +5529,35 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
     // para completar as fotos de um texto já enviado, não repete o texto).
     let textoPrecisaSubir = !registroAnterior || registroAnterior.atualizadoEm !== item.atualizadoEm;
     // Mesmo conteúdo já enviado, só o carimbo mudou: acerta a marca e não gasta dados.
-    if(textoPrecisaSubir && onedriveConteudoJaEnviado(item, registroAnterior)) textoPrecisaSubir = false;
-    // TRAVA DE DADOS MÓVEIS: arquivo idêntico já na nuvem (mesmo caminho, mesmo
-    // tamanho) não sobe de novo — só a marca local é corrigida.
-    const jaEstaLa = raizModulo==="Simplificado" && textoPrecisaSubir && onedriveJaExisteNaNuvem(item);
-    if(jaEstaLa) textoPrecisaSubir = false;
+    /* Foto trocada: o texto vai junto, com a data nova — é pela data do texto
+       que o outro aparelho sabe que a foto de lá é a mais recente. */
+    if(textoPrecisaSubir && (fotosJaForam || !tinhaFotos) && onedriveConteudoJaEnviado(item, registroAnterior)) textoPrecisaSubir = false;
+    /* CONFERE A NUVEM ANTES DE GRAVAR (ver VERSÃO DO ARQUIVO NA NUVEM). Vale
+       também quando só faltam as fotos: pacote antigo não pode ir por cima do
+       de quem editou depois. */
+    let jaEstaLa = false, conferencia = null;
+    /* Tirados AGORA, antes de qualquer espera: se a pessoa editar o item durante
+       o envio, o resumo é o do que subiu, e a edição nova continua pendente. */
+    const hashDaqui = ehSimplificado ? onedriveHashDoItem(item.tipo, item.dados) : undefined;
+    const fotosDaqui = (ehSimplificado && tinhaFotos) ? onedriveIdDasFotos(item.dados) : "";
+    if(ehSimplificado && (textoPrecisaSubir || (tinhaFotos && registroAnterior && registroAnterior.fotosPendentes && !contemRefDeFoto(soFotos)))){
+      conferencia = await onedriveConferirAntesDeGravar(item, tinhaFotos ? semFotos : item.dados);
+      if(conferencia.situacao==="recebeu"){ __soltarFotosDoItem(); return; }
+      if(conferencia.situacao==="falhou"){
+        registrarFalhaLocalSync(item.arquivo, item.tipo, "não foi possível conferir a versão da nuvem", rotuloCaminhoSync(item.pasta), !!onProgresso);
+        __soltarFotosDoItem();
+        return;
+      }
+      if(conferencia.situacao==="encolhe"){
+        registrarEventoSync("up", item.arquivo, item.tipo, 0, false,
+          "não enviado: o arquivo na nuvem é bem maior — pode ter fotos que faltam aqui",
+          rotuloCaminhoSync(item.pasta));
+        __soltarFotosDoItem();
+        return;
+      }
+      if(conferencia.situacao==="igual" && (conferencia.mesmaData || fotosJaForam || !tinhaFotos)){ jaEstaLa = textoPrecisaSubir; textoPrecisaSubir = false; }
+      else textoPrecisaSubir = true;
+    }
     let okTexto = true;
     /* Tamanho do arquivo tal como ele ficou na nuvem. Guardado na assinatura,
        vira a referência de comparação: quando o outro aparelho editar o item,
@@ -5492,7 +5565,8 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
        descobre, sem baixar nada, que existe novidade para receber. */
     let tamTexto = registroAnterior && registroAnterior.tamanho;
     let tamFotos = registroAnterior && registroAnterior.tamanhoFotos;
-    if(jaEstaLa) tamTexto = new Blob([JSON.stringify(tinhaFotos ? semFotos : item.dados, null, 0)]).size;
+    if(jaEstaLa) tamTexto = conferencia.tamanho;
+    const metaTexto = { mod: jaEstaLa ? undefined : (registroAnterior && registroAnterior.mod) };
     if(textoPrecisaSubir){
       /* O TEXTO também passa pela trava: se o item tinha foto e a separação
          não a reconheceu, ela estaria aqui dentro como string. */
@@ -5508,12 +5582,22 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
           rotuloCaminhoSync(item.pasta));
         return;
       }
-      okTexto = await onedriveEnviarBlob(subpasta, blobTexto, item.arquivo);
+      metaTexto.mod = undefined;
+      okTexto = await onedriveEnviarBlob(subpasta, blobTexto, item.arquivo, metaTexto);
       registrarEventoSync("up", item.arquivo, item.tipo, blobTexto.size, okTexto, __ultimoMotivoFalhaEnvio, rotuloCaminhoSync(item.pasta));
       if(onProgresso) onProgresso(blobTexto.size, item.tipo);
     }
     let fotosSubiram = false;
-    if(okTexto && tinhaFotos && podeSubirFotos && raizModulo==="Simplificado" && onedriveFotosJaExistemNaNuvem(item, soFotos)){
+    /* Sem o id das fotos enviadas (assinatura antiga), vale o tamanho do pacote
+       que este aparelho mandou para este mesmo endereço. Com o id, só ele vale. */
+    const idFotosAnterior = registroAnterior && registroAnterior.fotosId;
+    const mesmoPacote = !fotosJaForam && ehSimplificado && tinhaFotos && registroAnterior && !registroAnterior.fotosPendentes
+      && !idFotosAnterior && !registroAnterior.fotosOutroEndereco && typeof tamFotos === "number" && Array.isArray(registroAnterior.pasta)
+      && registroAnterior.pasta.join("/") === item.pasta.join("/")
+      && new Blob([JSON.stringify(soFotos, null, 0)]).size === tamFotos;
+    if(fotosJaForam || mesmoPacote){
+      fotosSubiram = true;
+    } else if(okTexto && tinhaFotos && podeSubirFotos && raizModulo==="Simplificado" && !idFotosAnterior && onedriveFotosJaExistemNaNuvem(item, soFotos)){
       fotosSubiram = true; // pacote de fotos idêntico já está na nuvem — nada a enviar
       tamFotos = new Blob([JSON.stringify(soFotos, null, 0)]).size;
     } else if(okTexto && tinhaFotos && podeSubirFotos){
@@ -5548,7 +5632,9 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
         // fotosPendentes=true faz o item reaparecer na fila assim que o Wi-Fi
         // chegar — o texto está protegido, as fotos ainda não.
         fotosPendentes: tinhaFotos && !fotosSubiram,
-        tamanho: tamTexto, tamanhoFotos: tamFotos
+        tamanho: tamTexto, tamanhoFotos: tamFotos,
+        mod: metaTexto.mod, hash: hashDaqui,
+        fotosId: fotosSubiram ? (fotosDaqui || undefined) : undefined
       };
       assinaturas.set(item.id, registroNovo);
       // Grava também no diário de envio AGORA — não espera o lote inteiro
@@ -5620,6 +5706,8 @@ async function sincronizarIncrementalOneDrive(onProgresso){
   if(!onProgresso && !podeSincronizarAutomaticoAgora()) return; // economia de dados: adia até o Wi-Fi
   if(!onProgresso && onedriveEnvioAutomaticoDeveEsperar()) return; // mapa vazio e recebimento ainda não varreu — não envia às cegas
   __uploadAutoRodando = true;
+  __envioSemEspera = __enviarJa || !!onProgresso;   // ver ESPERA A EDIÇÃO ASSENTAR
+  __enviarJa = false;
   try{
     /* ANTES dos módulos, de propósito: as exclusões vindas de outros aparelhos
        precisam já ter saído da árvore quando o envio for decidir o que mandar.
@@ -5660,7 +5748,10 @@ async function sincronizarIncrementalOneDrive(onProgresso){
        manual logo depois dizia "concluída" sem nenhum sinal do que parou. */
     try{ registrarFalhaLocalSync("(rodada de envio)", "erro", (e && e.message) ? String(e.message) : "erro inesperado", "", !!onProgresso); }catch(_){}
   }
-  finally{ __uploadAutoRodando = false; }
+  finally{
+    __uploadAutoRodando = false; __envioSemEspera = false;
+    if(__enviarJa) setTimeout(()=>{ sincronizarIncrementalOneDrive(); }, 0);   // pediram envio imediato durante esta rodada
+  }
 }
 
 /* =========================================================================
@@ -5746,7 +5837,7 @@ async function onedriveListarFilhos(caminhoPasta){
   const token = await onedriveObterToken();
   if(!token) return [];
   const resultado = [];
-  let url = `https://graph.microsoft.com/v1.0/me/drive/root:/${caminhoPasta.split("/").map(encodeURIComponent).join("/")}:/children?$select=name,size,file,folder&$top=200`;
+  let url = `https://graph.microsoft.com/v1.0/me/drive/root:/${caminhoPasta.split("/").map(encodeURIComponent).join("/")}:/children?$select=name,size,file,folder,lastModifiedDateTime&$top=200`;
   // Projetos grandes (muitas áreas/máquinas) precisam de bastante requisições
   // seguidas pra Microsoft — o suficiente pra esbarrar no limite de pedidos por
   // segundo dela (HTTP 429). Antes, isso era tratado exatamente igual a "essa
@@ -5771,7 +5862,7 @@ async function onedriveListarFilhos(caminhoPasta){
     if(resp.status===404) break; // pasta realmente não existe ainda — vazio de verdade
     if(!resp.ok) throw new Error(`onedriveListarFilhos: HTTP ${resp.status}`);
     const dados = await resp.json();
-    (dados.value||[]).forEach(item=>{ resultado.push({ nome: item.name, tamanho: item.size||0, pasta: !!item.folder }); });
+    (dados.value||[]).forEach(item=>{ resultado.push({ nome: item.name, tamanho: item.size||0, pasta: !!item.folder, mod: onedriveModDoItem(item) }); });
     url = dados["@odata.nextLink"] || null;
   }
   return resultado;
@@ -5796,6 +5887,267 @@ async function onedriveBaixarTexto(caminhoArquivo){
     if(!resp.ok) return null;
     return await resp.text();
   }catch(e){ return null; }
+}
+/* =========================================================================
+   VERSÃO DO ARQUIVO NA NUVEM (23/12/2026)
+
+   Até aqui o app sabia do arquivo da nuvem só o TAMANHO. Daí vinham dois
+   defeitos medidos no projeto real:
+   · edição que não muda o tamanho (trocar NP 2 por 3, FE, PO) parecia "nada
+     mudou": não subia deste aparelho nem era percebida pelo outro;
+   · o envio gravava sem olhar o que estava lá: um aparelho parado há dias
+     regravava por cima do trabalho mais novo (42 itens ficaram só no PC).
+
+   Agora cada assinatura guarda também `mod`, a data de gravação do arquivo que
+   este aparelho CONFERIU por último, e antes de gravar um texto o app lê o que
+   está lá e compara a data da EDIÇÃO (atualizadoEm, dentro do arquivo):
+   · a nuvem tem versão mais nova → não grava; aplica aqui a de lá;
+   · é o mesmo conteúdo → só acerta a marca, não gasta envio;
+   · a de lá é mais antiga, ou não existe → grava.
+   Assinatura antiga, sem `mod`, não é "pendência": entra numa conferência à
+   parte (onedriveConferirVersoes), uma única leitura por arquivo. */
+function onedriveModDoItem(item){
+  const t = Date.parse((item && item.lastModifiedDateTime) || "");
+  return isFinite(t) ? Math.floor(t/1000) : 0;   // segundos: cada resposta da Microsoft traz uma precisão
+}
+async function onedriveLerModDaResposta(meta, resp){
+  try{ const m = onedriveModDoItem(await resp.json()); if(m) meta.mod = m; }catch(e){ /* sem a versão, o arquivo é conferido na próxima varredura */ }
+}
+/* Igual a onedriveBaixarTexto, mas separa "não existe" de "não consegui ler":
+   para decidir se pode gravar por cima, os dois não podem ser confundidos. */
+async function onedriveLerTextoComSituacao(caminhoArquivo){
+  const token = await onedriveObterToken();
+  if(!token) return { ok:false, naoExiste:false, texto:null };
+  try{
+    const url = `https://graph.microsoft.com/v1.0/me/drive/root:/${caminhoArquivo.split("/").map(encodeURIComponent).join("/")}:/content`;
+    let resp, tentativas = 0;
+    while(true){
+      resp = await fetch(url, { headers: { "Authorization": `Bearer ${token}` } });
+      marcarProgressoSync();
+      if(resp.status===429 && tentativas<4){
+        const esperaSeg = Number(resp.headers.get("Retry-After")) || (1+tentativas);
+        await new Promise(r=>setTimeout(r, esperaSeg*1000));
+        tentativas++;
+        continue;
+      }
+      break;
+    }
+    if(resp.status===404) return { ok:false, naoExiste:true, texto:null };
+    if(!resp.ok) return { ok:false, naoExiste:false, texto:null };
+    return { ok:true, naoExiste:false, texto: await resp.text() };
+  }catch(e){ return { ok:false, naoExiste:false, texto:null }; }
+}
+/* Texto do item como ele vai para a nuvem: só os campos próprios, sem filhos e
+   sem as fotos. */
+function onedriveCorpoDoItem(tipo, obj){
+  const campoFilhos = CAMPO_FILHOS_POR_TIPO[tipo];
+  const proprios = {};
+  for(const k in (obj||{})){ if(k !== campoFilhos) proprios[k] = obj[k]; }
+  const { semFotos } = separarFotosDoItem(proprios);
+  return semFotos;
+}
+/* Escrita sempre na mesma ordem de campos: dois aparelhos montam o mesmo item
+   em ordens diferentes, e isso não é diferença de conteúdo. */
+function onedriveTextoEstavel(v){
+  if(Array.isArray(v)) return "[" + v.map(onedriveTextoEstavel).join(",") + "]";
+  if(v && typeof v === "object")
+    return "{" + Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+onedriveTextoEstavel(v[k])).join(",") + "}";
+  return JSON.stringify(v === undefined ? null : v);
+}
+function onedriveConteudoComparavel(corpo){
+  const c = { ...(corpo||{}) };
+  delete c.atualizadoEm;   // a data da edição é comparada à parte
+  delete c.__fotosAtualizar; delete c.__fotosPerdidas; delete c.__fotoNuvemVerificadaEm; // marcas deste aparelho
+  return onedriveTextoEstavel(c);
+}
+function onedriveHashDoItem(tipo, dados){
+  const t = onedriveConteudoComparavel(onedriveCorpoDoItem(tipo, dados));
+  let h1 = 5381, h2 = 52711;
+  for(let i=0;i<t.length;i++){ const ch = t.charCodeAt(i); h1 = ((h1*33) ^ ch) >>> 0; h2 = ((h2*31) + ch) >>> 0; }
+  return t.length.toString(36) + "-" + h1.toString(36) + h2.toString(36);
+}
+/* Quais fotos este item tem agora, sem carregar nenhuma: o id da foto sai do
+   conteúdo dela. "" = não dá para afirmar (e aí o pacote é enviado). */
+function onedriveIdDasFotos(dados){
+  const { soFotos } = separarFotosDoItem(dados || {});
+  const partes = [];
+  for(const k of Object.keys(soFotos).sort()){
+    if(k === "id") continue;
+    const ids = (Array.isArray(soFotos[k]) ? soFotos[k] : [soFotos[k]]).map(fotoIdParaTroca);
+    if(ids.some(x=>!x)) return "";
+    partes.push(k + ":" + ids.join(","));
+  }
+  return partes.join("|");
+}
+/* O pacote de fotos que está na nuvem é o destas mesmas fotos, neste mesmo
+   endereço, enviado por este aparelho? */
+function onedriveFotosJaEnviadas(registro, item){
+  if(!registro || registro.fotosPendentes || !registro.fotosId || registro.arquivo !== item.arquivo) return false;
+  if(!Array.isArray(registro.pasta) || registro.pasta.join("/") !== item.pasta.join("/")) return false;
+  return registro.fotosId === onedriveIdDasFotos(item.dados);
+}
+/* "igual" = é o arquivo que este aparelho já conferiu; "mudou" = gravaram
+   outro depois; "conferir" = ainda não sabe (assinatura antiga ou nenhuma). */
+/* Desde quando (em segundos) este aparelho confere versões. */
+function onedriveVersaoDesde(){
+  if(!STATE.oneDriveVersaoDesde) STATE.oneDriveVersaoDesde = Math.floor(Date.now()/1000);
+  return STATE.oneDriveVersaoDesde;
+}
+function onedriveSituacaoDoArquivo(chave, arq){
+  const reg = onedriveAssinaturaDe(chave);
+  if(!reg || !reg.mod) return "conferir";
+  if(reg.mod !== arq.mod) return "mudou";
+  return (typeof reg.tamanho === "number" && reg.tamanho !== arq.tamanho) ? "mudou" : "igual";
+}
+function onedriveCaminhoDoRegistro(reg){
+  if(!reg || !Array.isArray(reg.pasta) || !reg.arquivo) return "";
+  return (`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado/` + reg.pasta.join("/") + "/" + reg.arquivo).toLowerCase();
+}
+/* Ids dos pais de um item, para montar o descritor de mesclagem. */
+function onedrivePaisDoItem(tipo, id){
+  for(const p of (STATE.projetosSimples||[])){
+    if(tipo==="projeto"){ if(p.id===id) return {}; continue; }
+    for(const a of (p.areas||[])){
+      if(tipo==="area"){ if(a.id===id) return { projId:p.id }; continue; }
+      for(const m of (a.maquinas||[])){
+        if(tipo==="maquina"){ if(m.id===id) return { projId:p.id, areaId:a.id }; continue; }
+        for(const t of (m.tarefas||[])){
+          if(tipo==="tarefa"){ if(t.id===id) return { projId:p.id, areaId:a.id, maquinaId:m.id }; continue; }
+          if((t.riscos||[]).some(r=>r.id===id)) return { projId:p.id, areaId:a.id, maquinaId:m.id, tarefaId:t.id };
+        }
+      }
+    }
+  }
+  return null;
+}
+/* A CONFERÊNCIA ANTES DE GRAVAR. Devolve { situacao, tamanho }:
+   "gravar" · "igual" · "recebeu" (a nuvem era mais nova e foi aplicada aqui) ·
+   "encolhe" (formato antigo, com foto dentro: não grava) · "falhou". */
+async function onedriveConferirAntesDeGravar(item, corpo){
+  const caminho = `${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado/${item.pasta.join("/")}/${item.arquivo}`;
+  const r = await onedriveLerTextoComSituacao(caminho);
+  if(r.naoExiste) return { situacao:"gravar" };
+  if(!r.ok) return { situacao:"falhou" };
+  const tamanho = new Blob([r.texto]).size;
+  let remoto = null;
+  try{ remoto = JSON.parse(r.texto); }catch(e){ remoto = null; }
+  const legivel = !!(remoto && item.dados && remoto.id === item.dados.id);
+  const deLa = legivel ? (remoto.atualizadoEm || remoto.criadoEm || 0) : 0;
+  const daqui = item.atualizadoEm || 0;
+  if(legivel && deLa > daqui){
+    const pais = onedrivePaisDoItem(item.tipo, item.dados.id);
+    if(!pais) return { situacao:"falhou" };
+    const d = { tipo:item.tipo, ...pais, atualizacao:true, chaveAssinatura:item.id, caminho, nome:item.arquivo, tamanho };
+    if(onedriveMesclarItemNovo(d, remoto)){
+      registrarEventoSync("down", item.arquivo, item.tipo, tamanho, true, undefined, rotuloCaminhoSync(item.pasta));
+      journalGravarItem(d, remoto);
+    }
+    return { situacao:"recebeu", tamanho };
+  }
+  const bytesDaqui = new Blob([JSON.stringify(corpo, null, 0)]).size;
+  if(bytesDaqui * ENVIO_ENCOLHIMENTO_SUSPEITO < tamanho && (tamanho - bytesDaqui) > ENVIO_ENCOLHIMENTO_MINIMO_BYTES)
+    return { situacao:"encolhe", tamanho };
+  if(legivel && (deLa === daqui || onedriveConteudoComparavel(remoto) === onedriveConteudoComparavel(corpo)))
+    return { situacao:"igual", tamanho, mesmaData: deLa === daqui };
+  return { situacao:"gravar", tamanho };
+}
+/* Fecha a conferência de um arquivo lido cuja versão é MAIS ANTIGA que a daqui
+   (a mais nova e a igual já assinaram em onedriveMesclarItemNovo). Se o
+   conteúdo é o mesmo, assina. Se não é, alguém regravou por cima do trabalho
+   deste aparelho: o item volta para a fila de envio. */
+let __reenviosAgendados = 0;
+function onedriveGravarAssinatura(chave, registro){
+  const ref = __assinaturasOneDriveSimples;
+  onedriveCarregarAssinaturas(ref).set(chave, registro);
+  if(!STATE[ref.chaveEstado] || typeof STATE[ref.chaveEstado] !== "object") STATE[ref.chaveEstado] = {};
+  STATE[ref.chaveEstado][chave] = registro;
+}
+function onedriveFecharConferencia(descritor, dados){
+  if(!dados || !dados.id) return;
+  const local = onedriveItemLocalNoLugarDoDescritor(descritor, dados.id);
+  if(!local) return;
+  const deLa = dados.atualizadoEm || dados.criadoEm || 0, daqui = local.atualizadoEm || local.criadoEm || 0;
+  if(deLa >= daqui) return;
+  const prefixo = `${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado/`;
+  if(descritor.caminho.slice(0, prefixo.length).toLowerCase() !== prefixo.toLowerCase()) return;
+  const pasta = descritor.caminho.slice(prefixo.length).split("/");
+  const arquivo = pasta.pop();
+  if(arquivo.toLowerCase() !== (descritor.tipo === "risco" ? "risco_" + dados.id + ".json" : "_" + descritor.tipo + ".json").toLowerCase()) return; // cópia de conflito não é o arquivo do item
+  const mapa = onedriveCarregarAssinaturas(__assinaturasOneDriveSimples);
+  const chave = descritor.tipo + ":" + dados.id;
+  const anterior = mapa.get(chave);
+  const mesmo = onedriveConteudoComparavel(dados) === onedriveConteudoComparavel(onedriveCorpoDoItem(descritor.tipo, local));
+  const registro = { ...(anterior||{}), atualizadoEm: mesmo ? daqui : 0, pasta, arquivo,
+                     fotosPendentes: !!(anterior && anterior.fotosPendentes), tamanho: descritor.tamanho, mod: descritor.mod };
+  delete registro.hash;
+  if(anterior && Array.isArray(anterior.pasta) && anterior.pasta.join("/") !== pasta.join("/")){ registro.fotosOutroEndereco = registro.fotosSemBase = true; delete registro.fotosId; }
+  onedriveGravarAssinatura(chave, registro);
+  if(!mesmo && anterior && anterior.atualizadoEm === daqui){
+    __reenviosAgendados++;
+    registrarEventoSync("up", arquivo, descritor.tipo, 0, true, "a nuvem tinha versão mais antiga — reenvio agendado", rotuloCaminhoSync(pasta), true);
+  }
+}
+/* CONFERÊNCIA DE VERSÕES: os arquivos cuja versão este aparelho ainda não
+   conferiu. A varredura monta a lista; cada rodada automática lê até 250 (só
+   os suspeitos, fora do Wi-Fi) e a sincronização manual lê todos. É leitura de
+   texto (poucos KB cada), uma vez por arquivo — não é "item para receber". */
+const CONFERIR_POR_RODADA = 250;
+const CONFERIR_POR_RODADA_SEM_WIFI = 60;
+let __conferirFila = [];
+function onedriveAindaPrecisaConferir(d){
+  if(d.copiaIrma) return !copiaIrmaJaConferida(d.caminho, d.tamanho, d.mod);
+  return onedriveSituacaoDoArquivo(d.chaveAssinatura, d) !== "igual";
+}
+async function onedriveConferirVersoes(onProgresso){
+  __conferirFila = __conferirFila.filter(onedriveAindaPrecisaConferir);
+  if(__conferirFila.length === 0) return 0;
+  const lote = onProgresso ? __conferirFila.slice()
+    : (onedriveEstaEmWifi() ? __conferirFila.slice(0, CONFERIR_POR_RODADA)
+                            : __conferirFila.filter(d=>d.suspeito).slice(0, CONFERIR_POR_RODADA_SEM_WIFI));
+  let mesclados = 0;
+  const lidos = new Set();
+  /* Na sincronização manual o painel mostra esta fase com o total dela. */
+  const painelAntes = (onProgresso && __syncProgresso) ? __syncProgresso : null;
+  if(painelAntes) __syncProgresso = { fase:'conferindo', itemAtual:0, totalItens:lote.length, bytesFeitos:0, bytesTotal:lote.reduce((s,d)=>s+(d.tamanho||0),0) };
+  await executarComConcorrencia(lote, 8, async (d) => {
+    const texto = await onedriveBaixarTexto(d.caminho);
+    if(texto){
+      lidos.add(d);
+      try{
+        const dados = JSON.parse(texto);
+        if(onedriveMesclarItemNovo(d, dados)){
+          mesclados++;
+          registrarEventoSync("down", d.nome, d.tipo, d.tamanho||0, true, undefined, rotuloCaminhoNuvem(d.caminho));
+          journalGravarItem(d, dados);
+        }
+      }catch(e){ marcarArquivoCorrompido(d, texto); }
+    }
+    marcarProgressoSync();
+    if(onProgresso) onProgresso(d.tamanho||0, "conferir");
+  });
+  if(painelAntes) __syncProgresso = painelAntes;
+  __conferirFila = __conferirFila.filter(d=>!lidos.has(d));
+  return mesclados;
+}
+/* PASTA DE ENVIO ÚNICA. Item novo não cria outra pasta para um projeto, área,
+   máquina ou tarefa que já tem a sua na nuvem com o nome antigo: entra na pasta
+   onde o pai já mora (a da assinatura do pai). Só cai no nome atual o que ainda
+   não existe lá. */
+function onedriveMapaPastasReais(assinaturas){
+  const m = new Map();
+  assinaturas.forEach((reg, id)=>{
+    if(!reg || !Array.isArray(reg.pasta) || !reg.pasta.length || String(id).startsWith("risco:")) return;
+    m.set(enderecoLogicoDaPasta(reg.pasta), reg.pasta);
+  });
+  return m;
+}
+function onedrivePastaReal(pasta, mapa){
+  if(!Array.isArray(pasta) || !mapa) return pasta;
+  for(let n=pasta.length; n>0; n--){
+    const real = mapa.get(enderecoLogicoDaPasta(pasta.slice(0, n)));
+    if(real) return real.concat(pasta.slice(n));
+  }
+  return pasta;
 }
 function extrairSufixoDoNome(nome){
   const m = /\(([a-z0-9]{6})\)$/i.exec(nome||"");
@@ -5924,7 +6276,7 @@ async function onedriveListarFilhosEmLote(caminhos, onLote){
     const requests = lote.map((caminho, i) => ({
       id: String(i),
       method: "GET",
-      url: `/me/drive/root:/${caminho.split("/").map(encodeURIComponent).join("/")}:/children?$select=name,size,file,folder&$top=200`
+      url: `/me/drive/root:/${caminho.split("/").map(encodeURIComponent).join("/")}:/children?$select=name,size,file,folder,lastModifiedDateTime&$top=200`
     }));
     let resp, tentativas = 0;
     while(true){
@@ -5964,7 +6316,7 @@ async function onedriveListarFilhosEmLote(caminhos, onLote){
         precisamBuscaIndividual.push(caminho);
         return;
       }
-      const itens = (corpo.value||[]).map(item=>({ nome: item.name, tamanho: item.size||0, pasta: !!item.folder }));
+      const itens = (corpo.value||[]).map(item=>({ nome: item.name, tamanho: item.size||0, pasta: !!item.folder, mod: onedriveModDoItem(item) }));
       resultado.set(caminho, itens);
     });
     if(onLote) onLote(Math.min(inicio + ONEDRIVE_BATCH_TAMANHO, caminhos.length), caminhos.length);
@@ -5991,8 +6343,8 @@ async function onedriveListarArvore(caminhoPasta, profundidadeRestante, onPasta,
   const construirNos = (caminhoBase, itens) => itens.map(f => {
     const caminhoFilho = `${caminhoBase}/${f.nome}`;
     return f.pasta
-      ? { nome: f.nome, pasta: true, caminho: caminhoFilho, filhos: [] }
-      : { nome: f.nome, pasta: false, caminho: caminhoFilho, tamanho: f.tamanho };
+      ? { nome: f.nome, pasta: true, caminho: caminhoFilho, tamanho: f.tamanho, filhos: [] }
+      : { nome: f.nome, pasta: false, caminho: caminhoFilho, tamanho: f.tamanho, mod: f.mod };
   });
   __arvoreNuvemIncompleta = false; // cada varredura começa limpa; qualquer falha no caminho levanta a marca
   __pastasNuvemFalhadas = new Set();
@@ -6096,10 +6448,38 @@ function __fundirFilhosDeNos(principais, extras){
        quem já estava, mas a cópia da irmã vai anotada junto (irmas) para ser
        conferida uma vez. Ver CÓPIA IRMÃ MAIS NOVA. Pacote de fotos fica fora. */
     else if(!atual.pasta && !f.pasta && f.caminho && /\.json$/i.test(String(f.nome)) && !/^fotos_/i.test(String(f.nome))
-            && (f.tamanho||0) !== (atual.tamanho||0))
-      saida[posicao.get(k)] = { ...atual, irmas: (atual.irmas||[]).concat([{ caminho:f.caminho, tamanho:f.tamanho||0 }]) };
+            && ((f.tamanho||0) !== (atual.tamanho||0) || f.mod))
+      saida[posicao.get(k)] = { ...atual, irmas: (atual.irmas||[]).concat([{ caminho:f.caminho, tamanho:f.tamanho||0, ...(f.mod ? { mod:f.mod } : {}) }]) };
   }
   return saida;
+}
+/* A PASTA ATUAL DO PROJETO VEM PRIMEIRO, EM TODOS OS NÍVEIS (23/12/2026). Uma
+   área renomeada podia ter, na pasta antiga do projeto, a subpasta com o nome
+   que combina com o daqui: ela ganhava a escolha, e o aparelho voltava a gravar
+   na pasta antiga. Havendo a mesma subpasta (mesmo código) nas duas, vale a da
+   pasta atual, e a antiga só completa o que faltar nela. */
+function onedriveRaizPrimeiro(nodes, raiz, nomeEsperadoDoId){
+  const inicio = String(raiz||"").toLowerCase() + "/";
+  const daRaiz = no=> String(no.caminho||"").toLowerCase().startsWith(inicio);
+  const grupos = new Map();
+  for(const no of (nodes||[])){
+    const sufixo = no && no.pasta ? extrairSufixoDoNome(no.nome) : null;
+    if(!sufixo) continue;
+    if(!grupos.has(sufixo)) grupos.set(sufixo, []);
+    grupos.get(sufixo).push(no);
+  }
+  const fora = new Set(), troca = new Map();
+  grupos.forEach(grupo=>{
+    const aqui = grupo.filter(daRaiz), antigas = grupo.filter(no=>!daRaiz(no));
+    if(!aqui.length || !antigas.length) return;
+    const principal = onedriveFundirDuplicatas(aqui, nomeEsperadoDoId)[0];
+    let filhos = principal.filhos || [];
+    for(const antiga of antigas) filhos = __fundirFilhosDeNos(filhos, antiga.filhos);
+    troca.set(aqui[0], { ...principal, filhos });
+    grupo.forEach(no=>{ if(no !== aqui[0]) fora.add(no); });
+  });
+  if(troca.size === 0) return nodes;
+  return nodes.filter(no=>!fora.has(no)).map(no=> troca.get(no) || no);
 }
 function onedriveFundirDuplicatas(nodes, nomeEsperadoDoId){
   const ignoradas = onedriveDuplicatasParaIgnorar(nodes, nomeEsperadoDoId);
@@ -6128,12 +6508,124 @@ function onedriveFundirDuplicatas(nodes, nomeEsperadoDoId){
   }
   return saida;
 }
+/* =========================================================================
+   PASTA ANTIGA QUE DEIXA DE SER LIDA (23/12/2026)
+
+   Cada renomeação antiga do projeto deixou na nuvem uma pasta inteira com o
+   nome de antes. No projeto real, metade de cada varredura era gasta relendo
+   essas pastas. Depois de PROVADO que nada falta, este aparelho para de lê-las.
+   NADA é apagado: a pasta continua guardada na nuvem, inteira.
+
+   A prova, numa varredura completa e sem falha:
+   · todo item do projeto tem o texto na pasta atual, conferido, e é nela que
+     este aparelho grava — item que só existe na antiga segura a pasta inteira
+     (não é copiado sozinho: poderia ser um item já excluído voltando);
+   · nenhum pacote de fotos existe só na pasta antiga;
+   · a varredura não tem nada a propor vindo da pasta antiga (nem item novo,
+     nem cópia mais nova).
+   Falhou qualquer uma, a pasta continua sendo lida como sempre.
+
+   E não é para sempre: se o tamanho dela mudar (um aparelho com versão antiga
+   do app ainda gravando lá), ela volta a ser lida; e a cada 7 dias é relida uma
+   vez de qualquer jeito. O aviso rápido de mudanças continua valendo para ela.
+   A busca de fotos perdidas lê todas as pastas, inclusive estas. */
+const APOSENTADA_RELER_MS = 7 * 24 * 60 * 60 * 1000;
+function onedrivePularNaVarredura(no){
+  if(pularPastaDeProjetoArquivado(no)) return true;
+  const m = STATE.oneDrivePastasAposentadas;
+  if(!no || !no.pasta || !m || typeof m !== "object") return false;
+  const nome = String(no.nome).toLowerCase(), reg = m[nome];
+  if(!reg) return false;
+  if((no.tamanho||0) !== (reg.tamanho||0) || Date.now() - (reg.em||0) > APOSENTADA_RELER_MS){ delete m[nome]; return false; }
+  return true;
+}
+/* Nenhum item pode depender de uma pasta que não é lida: se alguma assinatura
+   aponta para ela, a pasta volta a ser lida. */
+function onedriveRevisarAposentadas(){
+  const m = STATE.oneDrivePastasAposentadas;
+  if(!m || typeof m !== "object" || Object.keys(m).length === 0) return;
+  onedriveCarregarAssinaturas(__assinaturasOneDriveSimples).forEach(reg=>{
+    const nome = reg && Array.isArray(reg.pasta) ? String(reg.pasta[0]).toLowerCase() : "";
+    if(nome && m[nome]) delete m[nome];
+  });
+}
+function onedriveArquivosPorEndereco(noProjeto){
+  const m = new Set();
+  const anda = (no, base)=>{ for(const f of (no.filhos||[])){
+    if(f.pasta) anda(f, base + (extrairSufixoDoNome(f.nome) || ("=" + f.nome)) + "/");
+    else m.add((base + f.nome).toLowerCase());
+  } };
+  anda(noProjeto, "");
+  return m;
+}
+function onedriveAposentarPastasAntigas(arvore, propostas){
+  if(__arvoreNuvemIncompleta || __conferirFila.length > 0 || !Array.isArray(arvore)) return 0;
+  const mapa = onedriveCarregarAssinaturas(__assinaturasOneDriveSimples);
+  let n = 0, itens = null;
+  for(const proj of projetosAtivosDoAparelho()){
+    const pastas = arvore.filter(no=> no && no.pasta && idBateComSufixo(proj.id, extrairSufixoDoNome(no.nome)));
+    if(pastas.length < 2) continue;
+    const nomeAtual = segmentoPastaComId(proj.empresa || proj.nome || "Projeto", proj.id);
+    const atual = pastas.find(no=> no.nome === nomeAtual);
+    if(!atual) continue;
+    if(!itens) itens = listarItensSincronizaveisSimples();
+    const doProjeto = itens.filter(it=> it.pasta[0] === nomeAtual);
+    const naAtual = onedriveArquivosPorEndereco(atual);
+    const endereco = (it, prefixoArq)=>{ const e = enderecoLogicoDaPasta(it.pasta.slice(1)); return ((e ? e + "/" : "") + prefixoArq + it.arquivo).toLowerCase(); };
+    const tudoNaAtual = doProjeto.length > 0 && doProjeto.every(it=>{
+      const reg = mapa.get(it.id);
+      return !!(reg && reg.mod && Array.isArray(reg.pasta) && reg.pasta[0] === atual.nome && naAtual.has(endereco(it, "")));
+    });
+    if(!tudoNaAtual) continue;
+    for(const antiga of pastas){
+      if(antiga === atual || onedrivePularNaVarredura(antiga)) continue;
+      const prefixo = String(antiga.caminho).toLowerCase() + "/";
+      if((propostas||[]).some(d=> String((d && d.caminho) || "").toLowerCase().startsWith(prefixo))) continue;
+      const naAntiga = onedriveArquivosPorEndereco(antiga);
+      if(doProjeto.some(it=>{ const k = endereco(it, "fotos_"); return naAntiga.has(k) && !naAtual.has(k); })) continue;
+      if(!STATE.oneDrivePastasAposentadas || typeof STATE.oneDrivePastasAposentadas !== "object") STATE.oneDrivePastasAposentadas = {};
+      STATE.oneDrivePastasAposentadas[String(antiga.nome).toLowerCase()] = { nome: antiga.nome, em: Date.now(), tamanho: antiga.tamanho||0 };
+      registrarEventoSync("down", antiga.nome, "pasta antiga", 0, true, "deixou de ser lida — continua guardada na nuvem", "", true);
+      n++;
+    }
+  }
+  return n;
+}
+/* PROJETO REATIVADO: PRIMEIRO RECEBE, DEPOIS ENVIA (23/12/2026). Enquanto
+   estava arquivado aqui, ele pode ter sido editado em outro aparelho. O envio
+   dele espera uma varredura completa terminar; aparece como "segurado", com o
+   motivo, e não como fila parada. */
+function onedriveEsperandoReceber(item){
+  const m = STATE.oneDriveReceberPrimeiro;
+  if(!m || typeof m !== "object" || !item || !Array.isArray(item.pasta)) return false;
+  const sufixo = extrairSufixoDoNome(item.pasta[0]);
+  return Object.keys(m).some(id=> idBateComSufixo(id, sufixo));
+}
 function onedriveClassificarNovosSimples(arvoreProjetos){
   const pequenos = [], grandes = [];
+  /* conferir: arquivos cuja versão ainda não foi conferida (não são pendência).
+     abaixo: o que existe dentro de projeto, área, máquina ou tarefa que este
+     aparelho ainda não tem — conta desde já, para o total não crescer a cada
+     camada recebida. */
+  const conferir = [], abaixo = { textos:0, fotos:0, bytes:0 };
+  const contarAbaixo = (no) => {
+    for(const f of (no.filhos||[])){
+      if(!f.pasta) continue;
+      const anda = (n)=>{ for(const x of (n.filhos||[])){
+        if(x.pasta){ anda(x); continue; }
+        if(!/\.json$/i.test(String(x.nome))) continue;
+        if(String(x.nome).startsWith("fotos_")) abaixo.fotos++; else abaixo.textos++;
+        abaixo.bytes += (x.tamanho||0);
+      } };
+      anda(f);
+    }
+    for(const f of (no.filhos||[])) if(!f.pasta && /^risco_.*\.json$/i.test(String(f.nome))){ abaixo.textos++; abaixo.bytes += (f.tamanho||0); }
+  };
   const registrar = (tamanho, reg) => {
     if(arquivoEstaEmQuarentena(reg.caminho, tamanho)) return; // corrompido conhecido — fora da contagem até o dono reenviar (tamanho novo = sai da quarentena sozinho)
     if(!reg.atualizacao && arquivoJaExistente(reg.caminho, tamanho)) return; // já baixado antes e o conteúdo já existe aqui — não conta nem baixa de novo
     (tamanho<=ONEDRIVE_LIMITE_AUTO_BYTES ? pequenos : grandes).push(reg);
+    return true;
   };
   // Se um item local está esperando fotos (__fotosOmitidas) e o pacote
   // "fotos_..." já existe na nuvem, registra para download — o pacote é
@@ -6143,7 +6635,7 @@ function onedriveClassificarNovosSimples(arvoreProjetos){
     const arq = nodePai.filhos.find(f=>!f.pasta && f.nome==="fotos_"+nomeArquivoBase);
     if(!arq) return;
     const chave = alvoTipo + ":" + itemLocal.id;
-    if(!onedrivePrecisaBaixarFotos(itemLocal, chave, arq.tamanho)) return;
+    if(!onedrivePrecisaBaixarFotos(itemLocal, chave, arq.tamanho, arq.caminho)) return;
     registrar(arq.tamanho, { tipo:"fotos", alvoTipo, itemId:itemLocal.id, ...ids, chaveAssinatura:chave, caminho:arq.caminho, nome:arq.nome, tamanho:arq.tamanho });
   };
   /* Cópia do mesmo arquivo numa pasta irmã (projeto renomeado), com texto
@@ -6153,9 +6645,33 @@ function onedriveClassificarNovosSimples(arvoreProjetos){
     if(!itemLocal || !arq || !Array.isArray(arq.irmas)) return;
     const chave = tipo + ":" + itemLocal.id;
     for(const c of arq.irmas){
-      if(!c || !c.caminho || copiaIrmaJaConferida(c.caminho, c.tamanho)) continue;
-      registrar(c.tamanho, { tipo, ...ids, atualizacao:true, copiaIrma:true, chaveAssinatura:chave, caminho:c.caminho, nome:arq.nome, tamanho:c.tamanho });
+      if(!c || !c.caminho || copiaIrmaJaConferida(c.caminho, c.tamanho, c.mod)) continue;
+      /* Cópia do MESMO tamanho nunca foi olhada até aqui. A que já estava lá
+         continua sem ser: no projeto real, duas delas, de agosto, trocariam
+         entre si os nomes de duas áreas que estão certas há meses. Só interessa
+         a que for gravada daqui em diante. */
+      if(c.mod && c.tamanho === arq.tamanho && c.mod <= onedriveVersaoDesde()) continue;
+      const irma = { tipo, ...ids, atualizacao:true, copiaIrma:true, chaveAssinatura:chave, caminho:c.caminho, nome:arq.nome, tamanho:c.tamanho };
+      if(c.mod){ if(!arquivoEstaEmQuarentena(c.caminho, c.tamanho)) conferir.push({ ...irma, mod:c.mod }); }
+      else registrar(c.tamanho, irma);
     }
+  };
+  /* COM A VERSÃO DO ARQUIVO EM MÃOS (mod), quem decide é ela: igual → nada;
+     gravaram outro depois → recebe; versão ainda não conferida → conferência.
+     Devolve true quando decidiu; false = listagem sem versão, vale a regra
+     antiga, pelo tamanho. */
+  const decidirPelaVersao = (arq, tipo, itemLocal, ids) => {
+    if(!arq.mod) return false;
+    const chave = tipo + ":" + itemLocal.id;
+    const situacao = onedriveSituacaoDoArquivo(chave, arq);
+    if(situacao === "igual") return true;
+    const d = { tipo, ...ids, atualizacao:true, chaveAssinatura:chave, caminho:arq.caminho, nome:arq.nome, tamanho:arq.tamanho, mod:arq.mod };
+    const tamanhoAqui = tamanhoTextoLocalDoItem(tipo, itemLocal);
+    const reg = onedriveAssinaturaDe(chave);
+    if(situacao === "mudou" || (reg && typeof reg.tamanho === "number" && reg.tamanho !== arq.tamanho && tamanhoAqui !== arq.tamanho)) registrar(arq.tamanho, d);
+    else if(!arquivoEstaEmQuarentena(arq.caminho, arq.tamanho))
+      conferir.push({ ...d, suspeito: tamanhoAqui !== arq.tamanho || arq.mod*1000 < ((itemLocal.atualizadoEm||0) - 60000) });
+    return true;
   };
   // Arquivo de TEXTO de um item que já existe aqui: se o tamanho na nuvem
   // mudou, o outro aparelho editou o item — baixa e aplica.
@@ -6164,6 +6680,7 @@ function onedriveClassificarNovosSimples(arvoreProjetos){
     const arq = nodePai.filhos.find(f=>!f.pasta && f.nome===nomeArquivo);
     if(!arq) return;
     registrarCopiasIrmas(arq, tipo, itemLocal, ids);
+    if(decidirPelaVersao(arq, tipo, itemLocal, ids)) return;
     const chave = tipo + ":" + itemLocal.id;
     if(!onedriveArquivoMudouNaNuvem(chave, "tamanho", arq.tamanho, true)) return;
     /* Este arquivo, exatamente deste tamanho, já foi baixado antes e o conteúdo
@@ -6201,50 +6718,53 @@ function onedriveClassificarNovosSimples(arvoreProjetos){
       // projeto já existir localmente (mesmo padrão progressivo dos demais
       // níveis: cada camada nova aparece uma sincronização de cada vez).
       const arq = nodeProj.filhos.find(f=>!f.pasta && f.nome==="_projeto.json");
-      if(arq) registrar(arq.tamanho, { tipo:"projeto", caminho:arq.caminho, tamanho:arq.tamanho });
+      if(arq && registrar(arq.tamanho, { tipo:"projeto", caminho:arq.caminho, tamanho:arq.tamanho, mod:arq.mod })) contarAbaixo(nodeProj);
       continue;
     }
     registrarTextoSeMudou(nodeProj, "_projeto.json", "projeto", projLocal, {});
     registrarFotosSeEsperando(nodeProj, "_projeto.json", projLocal, "projeto", {});
-    const areasFundidas = onedriveFundirDuplicatas(nodeProj.filhos, (sufixo)=>{
+    const nomeEmAreasfundidas = (sufixo)=>{
       const a = (projLocal.areas||[]).find(x=>idBateComSufixo(x.id, sufixo));
       return a ? segmentoPastaComId(a.nome || "Área", a.id) : null;
-    });
+    };
+    const areasFundidas = onedriveFundirDuplicatas(onedriveRaizPrimeiro(nodeProj.filhos, nodeProj.caminho, nomeEmAreasfundidas), nomeEmAreasfundidas);
     for(const nodeArea of areasFundidas){
       if(!nodeArea.pasta) continue;
       const areaLocal = projLocal.areas.find(a=>idBateComSufixo(a.id, extrairSufixoDoNome(nodeArea.nome)));
       if(!areaLocal){
         const arq = nodeArea.filhos.find(f=>!f.pasta && f.nome==="_area.json");
-        if(arq) registrar(arq.tamanho, { tipo:"area", projId:projLocal.id, caminho:arq.caminho, tamanho:arq.tamanho });
+        if(arq && registrar(arq.tamanho, { tipo:"area", projId:projLocal.id, caminho:arq.caminho, tamanho:arq.tamanho, mod:arq.mod })) contarAbaixo(nodeArea);
         continue; // sem a área local, não dá pra descer pra máquina (não se sabe onde encaixar)
       }
       registrarTextoSeMudou(nodeArea, "_area.json", "area", areaLocal, { projId:projLocal.id });
       registrarFotosSeEsperando(nodeArea, "_area.json", areaLocal, "area", { projId:projLocal.id });
-      const maquinasFundidas = onedriveFundirDuplicatas(nodeArea.filhos, (sufixo)=>{
+      const nomeEmMaquinasfundidas = (sufixo)=>{
         const m = (areaLocal.maquinas||[]).find(x=>idBateComSufixo(x.id, sufixo));
         return m ? segmentoPastaComId(nomeMaquinaS(m) || "Máquina", m.id) : null;
-      });
+      };
+      const maquinasFundidas = onedriveFundirDuplicatas(onedriveRaizPrimeiro(nodeArea.filhos, nodeProj.caminho, nomeEmMaquinasfundidas), nomeEmMaquinasfundidas);
       for(const nodeMaq of maquinasFundidas){
         if(!nodeMaq.pasta) continue;
         const maqLocal = areaLocal.maquinas.find(m=>idBateComSufixo(m.id, extrairSufixoDoNome(nodeMaq.nome)));
         if(!maqLocal){
           const arq = nodeMaq.filhos.find(f=>!f.pasta && f.nome==="_maquina.json");
-          if(arq) registrar(arq.tamanho, { tipo:"maquina", projId:projLocal.id, areaId:areaLocal.id, caminho:arq.caminho, tamanho:arq.tamanho });
+          if(arq && registrar(arq.tamanho, { tipo:"maquina", projId:projLocal.id, areaId:areaLocal.id, caminho:arq.caminho, tamanho:arq.tamanho, mod:arq.mod })) contarAbaixo(nodeMaq);
           continue;
         }
         registrarTextoSeMudou(nodeMaq, "_maquina.json", "maquina", maqLocal, { projId:projLocal.id, areaId:areaLocal.id });
         registrarFotosSeEsperando(nodeMaq, "_maquina.json", maqLocal, "maquina", { projId:projLocal.id, areaId:areaLocal.id });
-        const tarefasFundidas = onedriveFundirDuplicatas(nodeMaq.filhos, (sufixo)=>{
+        const nomeEmTarefasfundidas = (sufixo)=>{
           const t = (maqLocal.tarefas||[]).find(x=>idBateComSufixo(x.id, sufixo));
           if(!t) return null;
           return segmentoPastaComId(valOuOutro(t.tarefa, t.tarefaOutro) || "Tarefa", t.id);
-        });
+        };
+        const tarefasFundidas = onedriveFundirDuplicatas(onedriveRaizPrimeiro(nodeMaq.filhos, nodeProj.caminho, nomeEmTarefasfundidas), nomeEmTarefasfundidas);
         for(const nodeTar of tarefasFundidas){
           if(!nodeTar.pasta) continue;
           const tarLocal = maqLocal.tarefas.find(t=>idBateComSufixo(t.id, extrairSufixoDoNome(nodeTar.nome)));
           if(!tarLocal){
             const arq = nodeTar.filhos.find(f=>!f.pasta && f.nome==="_tarefa.json");
-            if(arq) registrar(arq.tamanho, { tipo:"tarefa", projId:projLocal.id, areaId:areaLocal.id, maquinaId:maqLocal.id, caminho:arq.caminho, tamanho:arq.tamanho });
+            if(arq && registrar(arq.tamanho, { tipo:"tarefa", projId:projLocal.id, areaId:areaLocal.id, maquinaId:maqLocal.id, caminho:arq.caminho, tamanho:arq.tamanho, mod:arq.mod })) contarAbaixo(nodeTar);
             continue;
           }
           registrarTextoSeMudou(nodeTar, "_tarefa.json", "tarefa", tarLocal, { projId:projLocal.id, areaId:areaLocal.id, maquinaId:maqLocal.id });
@@ -6257,7 +6777,7 @@ function onedriveClassificarNovosSimples(arvoreProjetos){
               const riscoLocal = tarLocal.riscos.find(r=>r.id===mFotos[1]);
               if(riscoLocal){
                 const chaveR = "risco:" + riscoLocal.id;
-                if(onedrivePrecisaBaixarFotos(riscoLocal, chaveR, arq.tamanho)){
+                if(onedrivePrecisaBaixarFotos(riscoLocal, chaveR, arq.tamanho, arq.caminho)){
                   registrar(arq.tamanho, { tipo:"fotos", alvoTipo:"risco", itemId:riscoLocal.id, ...idsRisco, chaveAssinatura:chaveR, caminho:arq.caminho, nome:arq.nome, tamanho:arq.tamanho });
                 }
               }
@@ -6265,13 +6785,23 @@ function onedriveClassificarNovosSimples(arvoreProjetos){
             }
             const m = /^risco_(.+)\.json$/.exec(arq.nome);
             if(!m) continue;
+            /* "risco_x (1).json": cópia que o próprio OneDrive cria num conflito de
+               gravação. Não é o arquivo do risco — vale só se for mais nova. */
+            const idSemCopia = m[1].replace(/ \(\d+\)$/, "");
+            const riscoDaCopia = (arq.mod && idSemCopia !== m[1]) ? tarLocal.riscos.find(r=>r.id===idSemCopia) : null;
+            if(riscoDaCopia){
+              registrarCopiasIrmas({ nome:arq.nome, irmas:[{ caminho:arq.caminho, tamanho:arq.tamanho, mod:arq.mod }] }, "risco", riscoDaCopia, idsRisco);
+              continue;
+            }
             const riscoExistente = tarLocal.riscos.find(r=>r.id===m[1]);
             if(!riscoExistente){
               // Já sabemos: é cópia órfã de um risco que existe em outra tarefa,
               // e o arquivo da nuvem não mudou de tamanho desde a última vez que
               // conferimos. Propor de novo não muda nada — só reaqueceria a fila.
               if(riscoOrfaoConhecido(arq.caminho, arq.tamanho)) continue;
-              registrar(arq.tamanho, { tipo:"risco", ...idsRisco, caminho:arq.caminho, tamanho:arq.tamanho });
+              registrar(arq.tamanho, { tipo:"risco", ...idsRisco, caminho:arq.caminho, tamanho:arq.tamanho, mod:arq.mod });
+            }else if(decidirPelaVersao(arq, "risco", riscoExistente, idsRisco)){
+              /* decidido pela versão do arquivo — ver decidirPelaVersao */
             }else if(onedriveArquivoMudouNaNuvem("risco:"+riscoExistente.id, "tamanho", arq.tamanho, true)
                      /* mesmo cuidado do nível acima: o cache de convergência só
                         pode barrar o arquivo quando já existe assinatura, senão
@@ -6286,7 +6816,8 @@ function onedriveClassificarNovosSimples(arvoreProjetos){
       }
     }
   }
-  return { pequenos, grandes };
+  conferir.sort((a,b)=> (b.suspeito?1:0) - (a.suspeito?1:0));   // suspeitos primeiro
+  return { pequenos, grandes, conferir, abaixo };
 }
 /* =========================================================================
    RISCO ÓRFÃO CONHECIDO — a causa real da fila que nunca zerava
@@ -6358,9 +6889,18 @@ function onedriveRegistrarAssinaturaDeDownload(descritor, dados){
     }
     const chave = descritor.tipo + ":" + dados.id;
     const anterior = ref.mapa.get(chave) || {};
-    const registro = { atualizadoEm: dados.atualizadoEm || dados.criadoEm || 0, pasta, arquivo, fotosPendentes:false,
+    /* fotosPendentes é mantido: receber o texto do outro aparelho não quer
+       dizer que a foto tirada NESTE já subiu. */
+    const registro = { atualizadoEm: dados.atualizadoEm || dados.criadoEm || 0, pasta, arquivo, fotosPendentes: !!anterior.fotosPendentes,
                        tamanho: (typeof descritor.tamanho === "number" ? descritor.tamanho : anterior.tamanho),
                        tamanhoFotos: anterior.tamanhoFotos };
+    if(descritor.mod) registro.mod = descritor.mod;
+    /* Passou a acompanhar o arquivo de OUTRA pasta: o pacote de fotos enviado
+       daqui está na anterior — não dá para dizer que nesta também está. */
+    const mudouDePasta = Array.isArray(anterior.pasta) && anterior.pasta.join("/") !== pasta.join("/");
+    if(anterior.fotosSemBase || mudouDePasta) registro.fotosSemBase = true;   // o tamanho conhecido do pacote é o da outra pasta
+    if(anterior.fotosOutroEndereco || mudouDePasta) registro.fotosOutroEndereco = true;
+    else if(anterior.fotosId) registro.fotosId = anterior.fotosId;
     ref.mapa.set(chave, registro);
     if(!STATE[ref.chaveEstado] || typeof STATE[ref.chaveEstado] !== "object") STATE[ref.chaveEstado] = {};
     STATE[ref.chaveEstado][chave] = registro;
@@ -6438,21 +6978,21 @@ function onedriveItemJaConvergido(descritor, dados){
      cache genérico de 4000 entradas, para não ser esquecido e baixado de
      novo a cada sincronização.
    ========================================================================= */
-function copiaIrmaJaConferida(caminho, tamanho){
+function copiaIrmaJaConferida(caminho, tamanho, mod){
   const m = STATE.oneDriveIrmasConferidas;
-  return !!(m && typeof m === "object" && caminho && m[String(caminho).toLowerCase()] === (tamanho||0));
+  return !!(m && typeof m === "object" && caminho && m[String(caminho).toLowerCase()] === (mod ? (tamanho||0)+":"+mod : (tamanho||0)));
 }
-function marcarCopiaIrmaConferida(caminho, tamanho){
+function marcarCopiaIrmaConferida(caminho, tamanho, mod){
   if(!caminho) return;
   if(!STATE.oneDriveIrmasConferidas || typeof STATE.oneDriveIrmasConferidas !== "object") STATE.oneDriveIrmasConferidas = {};
   const m = STATE.oneDriveIrmasConferidas;
-  m[String(caminho).toLowerCase()] = (tamanho||0);
+  m[String(caminho).toLowerCase()] = mod ? (tamanho||0)+":"+mod : (tamanho||0);
   const chaves = Object.keys(m);
   if(chaves.length > 20000) chaves.slice(0, chaves.length - 20000).forEach(k=>{ delete m[k]; });
 }
 function onedriveMesclarCopiaIrma(descritor, dados){
   const aplicou = __onedriveMesclarItemNovoInterno(descritor, dados);
-  marcarCopiaIrmaConferida(descritor.caminho, descritor.tamanho);
+  marcarCopiaIrmaConferida(descritor.caminho, descritor.tamanho, descritor.mod);
   return aplicou;
 }
 function onedriveMesclarItemNovo(descritor, dados){
@@ -6484,8 +7024,15 @@ function onedriveMesclarItemNovo(descritor, dados){
      relance se o outro aparelho mexeu no item, sem precisar baixar de novo. */
   const chaveFotos = descritor.chaveAssinatura || (descritor.alvoTipo && descritor.itemId ? descritor.alvoTipo + ":" + descritor.itemId : null);
   const chaveTexto = descritor.chaveAssinatura || (dados && dados.id ? descritor.tipo + ":" + dados.id : null);
-  if(descritor.tipo === "fotos") onedriveAnotarTamanho(chaveFotos, "tamanhoFotos", descritor.tamanho);
+  if(descritor.tipo === "fotos"){
+    onedriveAnotarTamanho(chaveFotos, "tamanhoFotos", descritor.tamanho);
+    /* O pacote da nuvem passou a ser outro: o id das fotos enviadas daqui não
+       descreve mais o que está lá. */
+    const regFotos = onedriveAssinaturaDe(chaveFotos);
+    if(regFotos && regFotos.fotosId) delete regFotos.fotosId;
+  }
   else onedriveAnotarTamanho(chaveTexto, "tamanho", descritor.tamanho);
+  if(descritor.tipo !== "fotos" && descritor.mod) onedriveFecharConferencia(descritor, dados); // ver VERSÃO DO ARQUIVO NA NUVEM
   return inseriu;
 }
 /* Todas as listas da árvore onde um item deste tipo pode estar — usado para
@@ -7444,8 +7991,13 @@ function onedriveEstaEmWifi(){
 async function sincronizarDownloadOneDriveUmaPassada(onProgresso){
   if(!getOneDriveConta()) return { mesclados:0, erro:false };
   try{
-    const arvore = await onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4, undefined, pularPastaDeProjetoArquivado);
-    const { pequenos, grandes } = onedriveClassificarNovosSimples(arvore);
+    onedriveRevisarAposentadas();
+    const inicioPassada = Date.now();
+    const arvore = await onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4, undefined, onedrivePularNaVarredura);
+    const varreduraInteira = !__arvoreNuvemIncompleta;
+    const { pequenos, grandes, conferir } = onedriveClassificarNovosSimples(arvore);
+    __conferirFila = conferir || [];
+    const propostas = pequenos.concat(grandes, __conferirFila);
     let mesclados = 0;
     await executarComConcorrencia(pequenos, 8, async (item) => {
       const texto = await onedriveBaixarTexto(item.caminho);
@@ -7466,6 +8018,13 @@ async function sincronizarDownloadOneDriveUmaPassada(onProgresso){
       marcarProgressoSync();
       if(onProgresso) onProgresso(item.tamanho||0, item.tipo);
     });
+    mesclados += await onedriveConferirVersoes(onProgresso);
+    if(varreduraInteira){
+      /* Recebeu tudo o que havia: projeto reativado ANTES desta passada volta a enviar. */
+      const esperando = STATE.oneDriveReceberPrimeiro || {};
+      Object.keys(esperando).forEach(id=>{ if(esperando[id] < inicioPassada) delete esperando[id]; });
+      onedriveAposentarPastasAntigas(arvore, propostas);
+    }
     let pendentesRestantes = grandes;
     if(STATE.baixarFotosAutoWifi && onedriveEstaEmWifi()){
       const aindaPendentes = [];
@@ -7614,7 +8173,7 @@ function onedriveDeltaItemParaCaminho(item){
   try{ pastaPai = decodeURIComponent(pastaPai); }catch(e){ /* já estava decodificado */ }
   const prefixo = `${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`;
   if(!(pastaPai+"/").toLowerCase().startsWith((prefixo+"/").toLowerCase()) && pastaPai.toLowerCase()!==prefixo.toLowerCase()) return null;
-  return { caminho: `${pastaPai}/${item.name}`, nome: item.name, tamanho: item.size||0 };
+  return { caminho: `${pastaPai}/${item.name}`, nome: item.name, tamanho: item.size||0, mod: onedriveModDoItem(item) };
 }
 /* Resolve um caminho relativo em um descritor de mesclagem (tipo + ids locais
    dos pais), usando as MESMAS regras de sufixo da varredura completa. Feito
@@ -7628,7 +8187,11 @@ function onedriveDescritorDeCaminho(entrada){
   const seg = rel.split("/");
   let nomeArq = seg[seg.length-1];
   const pastas = seg.slice(0,-1);
-  const base = { caminho: entrada.caminho, nome: entrada.nome, tamanho: entrada.tamanho };
+  /* Projeto arquivado neste aparelho não recebe nada — nem por este caminho
+     rápido, que não sabia disso. Ao reativar, uma varredura completa traz o que
+     mudou (ver reativarProjetoS). */
+  if(projetoArquivadoPeloSufixo(extrairSufixoDoNome(pastas[0]))) return null;
+  const base = { caminho: entrada.caminho, nome: entrada.nome, tamanho: entrada.tamanho, ...(entrada.mod ? { mod: entrada.mod } : {}) };
   // Pacote de fotos? Resolve o alvo pelo nome do arquivo original (sem o
   // prefixo) e devolve um descritor de complementação — que só é processável
   // quando o item de texto já existe localmente E ainda está esperando fotos.
@@ -7638,7 +8201,7 @@ function onedriveDescritorDeCaminho(entrada){
     if(!itemLocal) return { aguardandoPai:true }; // o texto ainda não chegou — o pacote espera
     const chave = alvoTipo + ":" + itemLocal.id;
     // Antes isto caía sempre em "já existe" e a foto nova nunca chegava aqui.
-    if(!onedrivePrecisaBaixarFotos(itemLocal, chave, base.tamanho)) return { jaExiste:true };
+    if(!onedrivePrecisaBaixarFotos(itemLocal, chave, base.tamanho, base.caminho)) return { jaExiste:true };
     return { ...base, tipo:"fotos", alvoTipo, itemId:itemLocal.id, chaveAssinatura:chave, ...ids };
   };
   /* Item de texto que já existe aqui: só é ignorado se o arquivo na nuvem
@@ -7647,6 +8210,17 @@ function onedriveDescritorDeCaminho(entrada){
      e aí o arquivo é baixado e aplicado. */
   const montarAtualizacao = (tipo, alvo, ids) => {
     const chave = tipo + ":" + alvo.id;
+    if(base.mod){
+      /* Cópia numa pasta antiga do projeto: não é o arquivo que este aparelho
+         acompanha. Vale só se for mais nova, sem mexer na assinatura. */
+      const oficial = onedriveCaminhoDoRegistro(onedriveAssinaturaDe(chave));
+      if(oficial && oficial !== base.caminho.toLowerCase()){
+        if(copiaIrmaJaConferida(base.caminho, base.tamanho, base.mod)) return { jaExiste:true };
+        return { ...base, tipo, atualizacao:true, copiaIrma:true, chaveAssinatura:chave, ...ids };
+      }
+      if(onedriveSituacaoDoArquivo(chave, base) === "igual") return { jaExiste:true };   // eco do próprio envio
+      return { ...base, tipo, atualizacao:true, chaveAssinatura:chave, ...ids };
+    }
     if(!onedriveArquivoMudouNaNuvem(chave, "tamanho", base.tamanho, true)) return { jaExiste:true };
     if(onedriveMesmaVersaoPeloTamanho(tipo, alvo, chave, base.tamanho)) return { jaExiste:true };
     return { ...base, tipo, atualizacao:true, chaveAssinatura:chave, ...ids };
@@ -7681,6 +8255,12 @@ function onedriveDescritorDeCaminho(entrada){
   if(!tar) return { aguardandoPai:true };
   const m = /^risco_(.+)\.json$/.exec(nomeArq);
   if(pastas.length===4 && m){
+    /* cópia de conflito do OneDrive ("risco_x (1).json") — ver a classificação */
+    const idSemCopia = m[1].replace(/ \(\d+\)$/, "");
+    if(base.mod && !ehPacoteFotos && idSemCopia !== m[1] && tar.riscos.some(r=>r.id===idSemCopia)){
+      if(copiaIrmaJaConferida(base.caminho, base.tamanho, base.mod)) return { jaExiste:true };
+      return { ...base, tipo:"risco", atualizacao:true, copiaIrma:true, chaveAssinatura:"risco:"+idSemCopia, projId:proj.id, areaId:area.id, maquinaId:maq.id, tarefaId:tar.id };
+    }
     const riscoAlvo = tar.riscos.find(r=>r.id===m[1]);
     if(ehPacoteFotos) return montarFotos("risco", riscoAlvo, { projId:proj.id, areaId:area.id, maquinaId:maq.id, tarefaId:tar.id });
     return riscoAlvo ? montarAtualizacao("risco", riscoAlvo, { projId:proj.id, areaId:area.id, maquinaId:maq.id, tarefaId:tar.id }) : { ...base, tipo:"risco", projId:proj.id, areaId:area.id, maquinaId:maq.id, tarefaId:tar.id };
@@ -7992,7 +8572,8 @@ async function sincronizarDownloadOneDrive(){
     let mesclados = 0;
     let usouVarreduraCompleta = false;
     const link = onedriveDeltaLerLink();
-    const precisaFullScanSeguranca = !STATE.ultimoFullScanSegurancaEm || (Date.now() - STATE.ultimoFullScanSegurancaEm > INTERVALO_FULLSCAN_SEGURANCA_MS);
+    const precisaFullScanSeguranca = !STATE.ultimoFullScanSegurancaEm || (Date.now() - STATE.ultimoFullScanSegurancaEm > INTERVALO_FULLSCAN_SEGURANCA_MS)
+      || Object.keys(STATE.oneDriveReceberPrimeiro || {}).length > 0;   // projeto reativado: recebe por inteiro antes de enviar
 
     if(!link || precisaFullScanSeguranca){
       // Sem marcador ainda (primeira vez / conta trocada / marcador perdido),
@@ -8045,12 +8626,15 @@ async function sincronizarDownloadOneDrive(){
         if(relevantes.length>0){
           if(!Array.isArray(STATE.oneDriveDeltaFila)) STATE.oneDriveDeltaFila = [];
           for(const rel of relevantes){
-            if(!STATE.oneDriveDeltaFila.some(f=>f.caminho===rel.caminho)) STATE.oneDriveDeltaFila.push({ ...rel, ts: Date.now() });
+            const naFila = STATE.oneDriveDeltaFila.find(f=>f.caminho===rel.caminho);
+            if(naFila){ naFila.tamanho = rel.tamanho; naFila.mod = rel.mod; }   // anúncio mais novo do mesmo arquivo
+            else STATE.oneDriveDeltaFila.push({ ...rel, ts: Date.now() });
           }
           await dbSet(STATE); // fila em disco ANTES do marcador avançar
         }
         onedriveDeltaSalvarLink(r.novoLink);
         mesclados = await onedriveDeltaProcessarFila();
+        mesclados += await onedriveConferirVersoes();   // continua, aos poucos, a conferência que a varredura montou
       }
     }
     // A varredura chegou ao fim sem estourar: a partir daqui o envio
@@ -8165,7 +8749,7 @@ async function onedriveBaixarFotosDeItem(itemId){
   }
 }
 async function onedriveBaixarPendentes(onProgresso){
-  const pendentes = STATE.oneDrivePendentes || [];
+  const pendentes = (STATE.oneDrivePendentes || []).filter(p=> !(p && p.projId && projetoArquivado(p.projId)));
   if(pendentes.length===0) return;
   let algumaMudanca = false;
   /* A lista de pendentes encolhia só na memória; o disco só era atualizado no
@@ -8232,6 +8816,7 @@ function onedriveRotuloTipo(tipo, qtd){
    modo econômico fora do Wi-Fi) não apareciam em lugar nenhum antes disto. */
 function onedriveEstimarFotosParaEnviar(){
   let totalBytes = 0, totalItens = 0;
+  const ids = [];
   const contar = (listarItens, mapaRef, ehSimplificado) => {
     const itensAtuais = listarItens();
     const assinaturas = onedriveCarregarAssinaturas(mapaRef); // carrega do STATE se ainda não carregado — evita pendências fantasmas ao abrir o app
@@ -8241,21 +8826,23 @@ function onedriveEstimarFotosParaEnviar(){
       let registro = assinaturas.get(item.id);
       // CONFERE A NUVEM ANTES DE ACUSAR: se o pacote de fotos idêntico já está
       // lá, isto não é pendência nenhuma — só a marca local que se perdeu.
-      if((!registro || registro.atualizadoEm !== item.atualizadoEm || registro.fotosPendentes) && ehSimplificado
+      if((!registro || (registro.fotosPendentes && registro.atualizadoEm === item.atualizadoEm && !registro.fotosId)) && ehSimplificado
          && onedriveJaExisteNaNuvem(item) && onedriveFotosJaExistemNaNuvem(item, soFotos)){
         onedriveCurarAssinatura(item, mapaRef, false);
         registro = assinaturas.get(item.id);
       }
-      const textoMudou = !registro || registro.atualizadoEm !== item.atualizadoEm;
+      /* Texto editado com as MESMAS fotos já enviadas não é foto para enviar. */
+      const textoMudou = !registro || (registro.atualizadoEm !== item.atualizadoEm && !(registro.fotosId && registro.fotosId === onedriveIdDasFotos(item.dados)));
       if(textoMudou || (registro && registro.fotosPendentes)){
         totalBytes += JSON.stringify(soFotos||{}).length; // sem TextEncoder — mesma razão de memória da estimativa de upload
         totalItens++;
+        ids.push(item.id);
       }
     }
   };
   contar(listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, true);
   contar(listarItensSincronizaveisCompleto, __assinaturasOneDriveCompleto, false);
-  return { totalBytes, totalItens };
+  return { totalBytes, totalItens, ids };
 }
 /* Garante que o mapa de assinaturas (o "já enviei isto") esteja carregado do
    STATE — as estimativas rodam ANTES do primeiro envio da sessão e, sem esta
@@ -8335,6 +8922,7 @@ function onedriveAnotarTamanho(chave, campo, tamanho){
   const mapa = onedriveCarregarAssinaturas(__assinaturasOneDriveSimples);
   const reg = mapa.get(chave);
   if(!reg) return;
+  if(campo === "tamanhoFotos") delete reg.fotosSemBase;   // daqui em diante o tamanho é o do pacote desta pasta
   if(reg[campo] === tamanho) return;
   reg[campo] = tamanho;
   mapa.set(chave, reg);
@@ -8410,13 +8998,17 @@ function tamanhoTextoLocalDoItem(tipo, obj){
    vale também para o Módulo Completo — é o que limpa, de uma vez, tudo o que
    já ficou marcado como pendente sem ter mudado de verdade. */
 function onedriveConteudoJaEnviado(item, registro){
-  if(!registro || typeof registro.tamanho !== "number") return false;
+  /* PELO CONTEÚDO, NÃO PELO TAMANHO (23/12/2026): trocar NP 2 por 3 não muda o
+     tamanho do arquivo, e a edição era dada como já enviada. Sem o resumo do
+     conteúdo (assinatura antiga) não há prova: o item segue para o envio, que
+     confere a nuvem antes de gravar. */
+  if(!registro || !registro.hash) return false;
   /* Endereço diferente = o item MUDOU DE LUGAR na nuvem (mover área de
      projeto). O conteúdo é o mesmo, mas precisa subir para o caminho novo —
      senão a mudança nunca chegaria aos outros aparelhos. */
   if(!onedriveMesmoEnderecoLogico(registro.pasta, item.pasta)) return false;
   if(registro.arquivo !== item.arquivo) return false;
-  return tamanhoTextoLocalDoItem(item.tipo, item.dados || {}) === registro.tamanho;
+  return onedriveHashDoItem(item.tipo, item.dados || {}) === registro.hash;
 }
 function onedriveMesmaVersaoPeloTamanho(tipo, itemLocal, chave, tamanhoRemoto){
   /* SEM ASSINATURA, TAMANHO IGUAL NÃO É PROVA.
@@ -8435,15 +9027,24 @@ function onedriveMesmaVersaoPeloTamanho(tipo, itemLocal, chave, tamanhoRemoto){
   onedriveAnotarTamanho(chave, "tamanho", tamanhoRemoto);
   return true;
 }
-function onedrivePrecisaBaixarFotos(itemLocal, chave, tamanhoRemoto){
+/* PACOTE DE OUTRA PASTA NÃO TROCA FOTO DAQUI (23/12/2026). O tamanho conhecido
+   é o do pacote da pasta que este aparelho acompanhava. Comparado com o pacote
+   de OUTRA pasta do mesmo projeto, a diferença não quer dizer que alguém trocou
+   a foto — e a foto daqui era substituída pela de lá, mesmo sendo a mais nova.
+   Só troca se o texto recebido também for mais novo (__fotosAtualizar). */
+function onedrivePrecisaBaixarFotos(itemLocal, chave, tamanhoRemoto, caminhoRemoto){
   const reg = onedriveAssinaturaDe(chave);
   const conhecido = (reg && typeof reg.tamanhoFotos === "number") ? reg.tamanhoFotos : null;
-  const mudou = (conhecido === null) ? !!itemLocal.__fotosAtualizar : (conhecido !== tamanhoRemoto);
+  const daqui = onedriveCaminhoDoRegistro(reg), pastaDe = c=> c.slice(0, c.lastIndexOf("/"));
+  const outraPasta = !!(caminhoRemoto && daqui && pastaDe(daqui) !== pastaDe(String(caminhoRemoto).toLowerCase()));
+  const semBase = conhecido === null || ((outraPasta || reg.fotosSemBase) && conhecido !== tamanhoRemoto);
+  const mudou = semBase ? !!itemLocal.__fotosAtualizar : (conhecido !== tamanhoRemoto);
   if(mudou){ itemLocal.__fotosOmitidas = true; itemLocal.__fotosAtualizar = true; return true; }
   if(itemLocal.__fotosAtualizar && itemTemFotosEmbutidas(itemLocal)){
     delete itemLocal.__fotosAtualizar; delete itemLocal.__fotosOmitidas; // texto mudou, mas as fotos são as mesmas
   }
   if(itemLocal.__fotosOmitidas) return true; // primeira chegada: o texto veio, as fotos ainda não
+  if(outraPasta) return false;
   onedriveAnotarTamanho(chave, "tamanhoFotos", tamanhoRemoto);
   return false;
 }
@@ -8492,14 +9093,14 @@ function aplicarAtualizacaoRemota(local, remoto){
       // Só troca quando o que chegou é foto de verdade. null, "", ou uma
       // referência não resolvida nunca passam por cima do que está aqui.
       if(__ehFotoEmbutida(v)) local[k] = v;
-      else if(!__ehFotoEmbutida(local[k])) local[k] = v; // aqui também não há foto — nada a perder
+      else if(!__fotoEstaAqui(local[k])) local[k] = v; // aqui também não há foto — nada a perder
       continue;
     }
     if(k === CAMPO_FOTOS_LISTA && Array.isArray(v)){
       // Mesma contagem de fotos REAIS usada em completarFotosDeItem: o que
       // chega pode acrescentar ou substituir por fotos reais, nunca reduzir.
       const chegaram = v.filter(__ehFotoEmbutida);
-      const aqui = Array.isArray(local[k]) ? local[k].filter(__ehFotoEmbutida) : [];
+      const aqui = Array.isArray(local[k]) ? local[k].filter(__fotoEstaAqui) : [];
       if(chegaram.length >= aqui.length) local[k] = v;
       continue;
     }
@@ -8567,6 +9168,8 @@ function onedriveNadaNaNuvemParaProteger(item){
 }
 function onedriveMotivoSegurado(item, idsDuplicados){
   if(!item) return null;
+  if(onedriveEsperandoReceber(item))
+    return "o projeto acabou de ser reativado — primeiro este aparelho recebe o que mudou na nuvem, depois envia";
   if(idsDuplicados && idsDuplicados.has(item.id))
     return "o mesmo item existe em dois lugares da árvore — enviar apagaria a outra cópia na nuvem (use \"Juntar duplicatas\")";
   /* Só segura quando há o que proteger. Se a nuvem não tem cópia nenhuma
@@ -8594,6 +9197,7 @@ function onedriveIdsDuplicadosNaLista(itens){
 }
 function onedriveEstimarPendentesUpload(){
   let totalBytes = 0, totalItens = 0;
+  const ids = [];              // para o painel não contar o mesmo item duas vezes (texto e fotos)
   const porTipo = {};          // itens que a nuvem ainda não tem (novos)
   const porTipoAlterado = {};  // itens que já estão lá e foram editados aqui
   /* Agora com o MOTIVO de cada um. Antes o painel exibia um texto fixo — o de
@@ -8616,7 +9220,10 @@ function onedriveEstimarPendentesUpload(){
         assinaturas.set(item.id, registro);
         if(STATE[mapaRef.chaveEstado]) STATE[mapaRef.chaveEstado][item.id] = registro;
       }
-      if((!registro || registro.atualizadoEm !== item.atualizadoEm) && ehSimplificado && onedriveJaExisteNaNuvem(item)){
+      /* Só sem assinatura: com ela e carimbo diferente, há edição daqui, e
+         tamanho igual não prova que já subiu. A marca criada aqui nasce sem
+         versão e é conferida depois (ver CONFERÊNCIA DE VERSÕES). */
+      if(!registro && ehSimplificado && onedriveJaExisteNaNuvem(item)){
         const { soFotos, tinhaFotos } = separarFotosDoItem(item.dados||{});
         onedriveCurarAssinatura(item, mapaRef, tinhaFotos && !onedriveFotosJaExistemNaNuvem(item, soFotos));
         registro = assinaturas.get(item.id);
@@ -8638,6 +9245,7 @@ function onedriveEstimarPendentesUpload(){
         }
         totalBytes += bytes;
         totalItens++;
+        ids.push(item.id);
         // Já existe assinatura = a nuvem já tem este item e o que muda é uma
         // EDIÇÃO feita aqui. Sem assinatura = item novo, que a nuvem não conhece.
         const grupo = registro ? porTipoAlterado : porTipo;
@@ -8649,7 +9257,7 @@ function onedriveEstimarPendentesUpload(){
   };
   contar(listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, true);
   contar(listarItensSincronizaveisCompleto, __assinaturasOneDriveCompleto, false);
-  return { totalBytes, totalItens, porTipo, porTipoAlterado, segurando };
+  return { totalBytes, totalItens, porTipo, porTipoAlterado, segurando, ids };
 }
 /* Mesma checagem leve (só metadados) usada pela sincronização automática de
    download, mas chamada isoladamente para poder mostrar a estimativa ANTES
@@ -8773,10 +9381,10 @@ function sincJuntarDuplicata(grupo){
        do merge manual de duplicatas. */
     for(const k in o.obj){
       const v = o.obj[k];
-      if(__ehFotoEmbutida(v) && !__ehFotoEmbutida(fica.obj[k])) fica.obj[k] = v;
+      if(__fotoEstaAqui(v) && !__fotoEstaAqui(fica.obj[k])) fica.obj[k] = v;
       if(k===CAMPO_FOTOS_LISTA && Array.isArray(v)){
-        const chegaram = v.filter(__ehFotoEmbutida);
-        const aqui = Array.isArray(fica.obj[k]) ? fica.obj[k].filter(__ehFotoEmbutida) : [];
+        const chegaram = v.filter(__fotoEstaAqui);
+        const aqui = Array.isArray(fica.obj[k]) ? fica.obj[k].filter(__fotoEstaAqui) : [];
         if(chegaram.length > aqui.length) fica.obj[k] = chegaram;
       }
     }
@@ -8957,6 +9565,9 @@ function onedriveDiagnosticoTexto(){
   l.push("");
   l.push("ENCONTRADO NA NUVEM, AINDA NAO RECEBIDO: " + d.nuvem.itens + " item(ns) · " + d.nuvem.fotos + " foto(s)"
          + (d.nuvem.verificadoEm ? " (verificado em " + d.nuvem.verificadoEm + ")" : " (nuvem ainda nao verificada)"));
+  l.push("VERSOES AINDA A CONFERIR: " + __conferirFila.length + " (so leitura, nao e pendencia) · EDICOES ESPERANDO 1 MIN SEM MEXER: " + __esperandoEdicao.size);
+  const aposentadas = Object.values(STATE.oneDrivePastasAposentadas || {});
+  l.push("PASTAS ANTIGAS QUE DEIXARAM DE SER LIDAS (" + aposentadas.length + ")" + (aposentadas.length ? ": " + aposentadas.map(p=>p.nome).join("; ") + " — continuam guardadas na nuvem" : ""));
   l.push("");
   l.push("PARA RECEBER — FILA LOCAL (" + d.receber.length + ")");
   d.receber.slice(0,60).forEach(x=> l.push("  · [" + x.tipo + "] " + x.nome + " — " + x.motivo + " — " + x.tamanho));
@@ -9138,7 +9749,8 @@ function onedriveStatusPendenteHtml(){
 async function onedriveEstimarPendentesDownload(){
   if(!getOneDriveConta()) return { pequenos:[], grandes:[], erro:false, camadaIncompleta:false, arvore:null };
   try{
-    const arvore = await onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4, undefined, pularPastaDeProjetoArquivado);
+    onedriveRevisarAposentadas();
+    const arvore = await onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4, undefined, onedrivePularNaVarredura);
     onedriveGuardarIndiceNuvem(onedriveColetarArquivosDaArvore(arvore)); // mantém o índice fresco também no ciclo automático
     const classificado = onedriveClassificarNovosSimples(arvore);
     // Se existe Projeto ou Área ainda não conhecidos por este aparelho, tudo o
@@ -9165,7 +9777,7 @@ async function onedriveEstimarPendentesDownload(){
 function itemTemFotosEmbutidas(dados){
   for(const k in dados){
     const v = dados[k];
-    if(__ehFotoEmbutida(v)) return true;
+    if(__fotoEstaAqui(v)) return true;
     if(k===CAMPO_FOTOS_LISTA && Array.isArray(v) && v.length>0) return true;
   }
   return false;
@@ -9195,7 +9807,7 @@ let __arvoreSimplesCache = null;
    está correto na nuvem, seja qual for o motivo de a assinatura local ter se
    perdido. Validade de 24h: passou disso, o app prefere não arriscar e envia. */
 const INDICE_NUVEM_VALIDADE_MS = 24*60*60*1000;
-const INDICE_NUVEM_MAX_ITENS = 6000;
+const INDICE_NUVEM_MAX_ITENS = 40000;   // era 6000, e a nuvem real passou de 10 mil arquivos (23/12/2026)
 function onedriveGuardarIndiceNuvem(mapaArquivos){
   try{
     if(!mapaArquivos || mapaArquivos.size===0) return;
@@ -9205,9 +9817,11 @@ function onedriveGuardarIndiceNuvem(mapaArquivos){
        se pode curar uma assinatura sem reenviar. Guardar incompleto transforma
        uma falha momentânea de rede em reenvio garantido pelo resto do dia. */
     if(__arvoreNuvemIncompleta) return;
+    /* Índice cortado no meio mente do mesmo jeito que o furado: o que ficou de
+       fora consta como "não existe na nuvem". Não coube inteiro, não guarda. */
+    if(mapaArquivos.size > INDICE_NUVEM_MAX_ITENS){ STATE.oneDriveIndiceNuvem = null; return; }
     const arquivos = {};
-    let n = 0;
-    for(const [k,v] of mapaArquivos){ if(n++ >= INDICE_NUVEM_MAX_ITENS) break; arquivos[k] = v; }
+    for(const [k,v] of mapaArquivos) arquivos[k] = v;
     STATE.oneDriveIndiceNuvem = { em: Date.now(), arquivos };
   }catch(e){}
 }
@@ -9455,9 +10069,27 @@ function onedriveSalvarStatusPendente(upload, download){
   // Fotos contadas à parte (além do "por tipo" acima), para dar um número
   // direto de "quantas fotos" e "quantos MB" sem precisar somar tipo por tipo.
   const fotosEnviarEstim = onedriveEstimarFotosParaEnviar();
+  /* CADA ITEM CONTA UMA VEZ (23/12/2026). Texto e fotos do mesmo item são dois
+     arquivos e um item só. E o que está dentro de projeto, área ou máquina que
+     este aparelho ainda não tem entra na conta desde já — antes só aparecia na
+     camada seguinte, e o total subia no meio da sincronização. */
+  const abaixo = download.abaixo || { textos:0, fotos:0, bytes:0 };
+  const unicos = new Set([...download.pequenos, ...download.grandes].map(d=> d.chaveAssinatura || d.caminho));
+  const antes = STATE.oneDriveStatusPendente;
+  /* Pasta que não respondeu (limite da Microsoft, rede) volta "vazia", e o
+     número cairia sem nada ter sido recebido. Conferência incompleta não
+     substitui a última completa: mantém o número e a hora dela. */
+  const incompleta = !!__arvoreNuvemIncompleta && !!antes && typeof antes.totalReceber === "number";
+  if(incompleta){
+    STATE.oneDriveStatusPendente = { ...antes, totalEnviar: upload.totalItens, enviarPorTipo: upload.porTipo || {}, alterarPorTipo: upload.porTipoAlterado || {},
+      fotosEnviar: { qtd: fotosEnviarEstim.totalItens, bytes: fotosEnviarEstim.totalBytes }, incompletaEm: Date.now() };
+    dbSet(STATE);
+    return;
+  }
   STATE.oneDriveStatusPendente = {
     totalEnviar: upload.totalItens,
-    totalReceber: download.pequenos.length + download.grandes.length,
+    totalReceber: unicos.size + abaixo.textos,
+    abaixo,
     bytesTotal: upload.totalBytes + bytesFotos + bytesPequenos,
     enviarPorTipo: upload.porTipo || {},
     alterarPorTipo: upload.porTipoAlterado || {},
@@ -9611,7 +10243,7 @@ async function envioContinuoTique(){
        ultimaSincronizacaoOneDriveEm só muda no fim de uma passada completa.
        Passada que falhou ou saiu cedo deixa a edição pendente — o próximo
        tique tenta de novo. */
-    if(STATE.ultimaSincronizacaoOneDriveEm !== passadaAntes && geracaoAntes > __edicaoGeracaoEnviada) __edicaoGeracaoEnviada = geracaoAntes;
+    if(STATE.ultimaSincronizacaoOneDriveEm !== passadaAntes && geracaoAntes > __edicaoGeracaoEnviada && __esperandoEdicao.size === 0) __edicaoGeracaoEnviada = geracaoAntes;
     __envioUltimoAndou = andou;
   }
   if(andou){
@@ -9678,7 +10310,7 @@ function syncPainelHtml(){
   let topo, nadaPendente = false;
   if(emAndamento){
     const p = __syncProgresso;
-    const rotulos = { enviando:"Enviando alterações", recebendo:"Recebendo alterações", fotos:"Baixando fotos" };
+    const rotulos = { enviando:"Enviando alterações", recebendo:"Recebendo alterações", fotos:"Baixando fotos", conferindo:"Conferindo versões" };
     const rotulo = rotulos[p.fase] || "Sincronizando";
     const temTotal = p.totalItens != null && p.totalItens > 0;
     const pct = temTotal ? Math.min(100, Math.round((p.itemAtual/p.totalItens)*100)) : null;
@@ -9704,8 +10336,10 @@ function syncPainelHtml(){
        "fotosReceber" por fora: os pacotes de foto já estão contados dentro
        desses grupos, então somar de novo dobraria os MB na tela. */
     const somarGrupo = (g) => Object.keys(g||{}).reduce((t,k)=> t + ((g[k] && g[k].bytes) || 0), 0);
-    const bytesReceber = somarGrupo(s.receberPorTipo) + somarGrupo(s.atualizarPorTipo);
-    const itens = up.totalItens + fotosUp.totalItens + (s.totalReceber||0);
+    const bytesReceber = somarGrupo(s.receberPorTipo) + somarGrupo(s.atualizarPorTipo) + ((s.abaixo && s.abaixo.bytes) || 0);
+    /* Item com texto E fotos para enviar é um item só. */
+    const enviarUnicos = (up.ids && fotosUp.ids) ? new Set([...up.ids, ...fotosUp.ids]).size : up.totalItens + fotosUp.totalItens;
+    const itens = enviarUnicos + (s.totalReceber||0);
     const bytes = up.totalBytes + fotosUp.totalBytes + bytesReceber;
     if(itens===0){
       nadaPendente = true;
@@ -9731,7 +10365,19 @@ function syncPainelHtml(){
       <div style="font-size:11.5px;color:var(--ink-dim);margin-top:4px">O item continua na fila e é tentado de novo sozinho — nada foi perdido.</div>
     </div>` : "";
 
-  return `<div class="card card-pad" style="margin-top:8px">${topo}${detalhe}${erro}</div>`;
+  return `<div class="card card-pad" style="margin-top:8px">${topo}${detalhe}${syncConferenciaHtml()}${erro}</div>`;
+}
+/* Conferência de versões em andamento e última checagem incompleta: informação,
+   não pendência — por isso fica fora do número do topo. */
+function syncConferenciaHtml(){
+  const n = __conferirFila.length;
+  const s = STATE.oneDriveStatusPendente || {};
+  const linhas = [];
+  if(n > 0) linhas.push(`Conferindo versões: ${n} arquivo${n===1?'':'s'} <button type="button" class="info-btn" onclick="App.alternarAjudaBackup('ajudaConferir')" title="O que é conferir versões">${ic('info')}</button>`);
+  if(s.incompletaEm && s.incompletaEm > (s.verificadoEm||0)) linhas.push("Parte da nuvem não respondeu na última checagem; o número a receber é o da checagem anterior.");
+  if(!linhas.length) return "";
+  return `<div style="font-size:11.5px;color:var(--ink-dim);margin:6px 2px 0">${linhas.join("<br>")}</div>`
+    + (n > 0 ? `<div id="ajudaConferir" class="info-box" style="margin:6px 0 0;${ajudaBackupAberta('ajudaConferir') ? '' : 'display:none'}"><b>O que é:</b> o app lê uma vez cada texto da nuvem para saber se é a mesma versão daqui. Não é item faltando. Exemplo: se a nuvem ficou com uma versão antiga de um risco, ele é enviado de novo; se ela tem uma mais nova, é recebida. Termina sozinho, e "Sincronizar agora" faz tudo de uma vez.</div>` : "");
 }
 /* Histórico de transferências — antes ficava sempre aberto, no meio das
    seções de Backup, ocupando uma caixa rolável de 280px que quase nunca era
@@ -9848,7 +10494,7 @@ async function onedriveSincronizarAgora(){
     const bytesFotosPendentes = download.grandes.reduce((s,p)=>s+(p.tamanho||0),0);
     const totalBytesGeral = upload.totalBytes + bytesFotosPendentes;
 
-    if(totalBytesGeral===0 && download.pequenos.length===0){
+    if(totalBytesGeral===0 && download.pequenos.length===0 && !(download.conferir||[]).length){
       toast("Já está tudo sincronizado");
       return;
     }
@@ -9908,6 +10554,7 @@ async function onedriveSincronizarAgora(){
     __syncProgresso = { fase:'recebendo', itemAtual:0, totalItens:null, bytesFeitos:0, bytesTotal:null };
     render();
     const LIMITE_PASSADAS = 8;
+    const esperavaReceber = Object.keys(STATE.oneDriveReceberPrimeiro || {}).length > 0;   // projeto reativado: envia depois de receber
     let passadas = 0, totalRecebidoTexto = 0, ultimaPassadaComErro = false;
     while(passadas < LIMITE_PASSADAS){
       marcarProgressoSync(); // início da passada já conta como avanço, mesmo antes de mesclar qualquer item
@@ -9925,6 +10572,20 @@ async function onedriveSincronizarAgora(){
       ultimaPassadaComErro = r.erro;
       passadas++;
       if(r.erro || r.mesclados===0) break; // parou de progredir (ou deu erro) — nada mais a fazer agora
+    }
+    /* A conferência pode ter descoberto na nuvem versão mais antiga que a daqui
+       (alguém regravou por cima): sobe já, nesta mesma sincronização. */
+    if(__reenviosAgendados > 0 || esperavaReceber){
+      __reenviosAgendados = 0;
+      const faltam = onedriveEstimarPendentesUpload();
+      __syncProgresso = { fase:'enviando', itemAtual:0, totalItens:faltam.totalItens, bytesFeitos:0, bytesTotal:faltam.totalBytes };
+      render();
+      await sincronizarIncrementalOneDrive((bytesItem)=>{
+        __syncProgresso.itemAtual++;
+        __syncProgresso.bytesFeitos += bytesItem;
+        marcarProgressoSync();
+        renderProgresso();
+      });
     }
     /* "Sincronizar agora" sempre usou a varredura completa acima (por
        passadas), nunca a fila de anúncios do delta (STATE.oneDriveDeltaFila)
@@ -11790,8 +12451,12 @@ function tentarSalvarSePendente(){
    pelo Salvar, e sair de foco no iPhone inclui o momento em que a câmera
    abre — o instante exato em que a aba pode ser encerrada pelo sistema. */
 function flushTudoAntesDeSair(){
+  const emEspera = __esperandoEdicao.size > 0;
+  if(__salvamentoPendente || emEspera || envioDesktopTemEdicaoPendente()) __enviarJa = true;   // a espera de 1 minuto não vale ao sair
+  const celularComEspera = emEspera && !__salvamentoPendente && !ehComputadorDeMesa();
   flushSalvamentoPendente();
   flushDraftPendente();
+  if(celularComEspera) sincronizarIncrementalOneDrive();
   /* No computador a subida de cada edição espera o tique de 20s; ao sair da
      aba ela não espera — sobe já, exatamente como antes desta mudança. */
   if(ehComputadorDeMesa() && envioDesktopTemEdicaoPendente()) sincronizarIncrementalOneDrive();
@@ -32087,7 +32752,7 @@ function jsonEmPartes(valor, partes){
 const __BACKUP_V2_MARCA = '{"__formatoBackup":"apr-v2"';
 // Caches internos deste aparelho que não devem viajar num backup (são
 // por-aparelho; levá-los junto confundia o controle de envio do destino).
-const __BACKUP_CAMPOS_EXCLUIR = new Set(["projetosSimples","projetos","oneDriveAssinaturasSimples","oneDriveAssinaturasCompleto","oneDrivePendentes","oneDriveDeltaFila","oneDriveJaExistentes","arquivosCorrompidosIgnorados","logSincronizacao","oneDriveStatusPendente","oneDriveIndiceNuvem","exclusoesConfirmadas","oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);
+const __BACKUP_CAMPOS_EXCLUIR = new Set(["projetosSimples","projetos","oneDriveAssinaturasSimples","oneDriveAssinaturasCompleto","oneDrivePendentes","oneDriveDeltaFila","oneDriveJaExistentes","arquivosCorrompidosIgnorados","logSincronizacao","oneDriveStatusPendente","oneDriveIndiceNuvem","exclusoesConfirmadas","oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas","oneDrivePastasAposentadas","oneDriveReceberPrimeiro","oneDriveVersaoDesde"]);
 /* Percorre as linhas do backup v2 na ordem do arquivo (cabeçalho, depois
    cada item) e entrega cada uma a `emitir`. É a ÚNICA definição da ordem e
    do conteúdo das linhas: backupV2EmPartes (texto em memória) e
@@ -35664,8 +36329,13 @@ Devolver agora?`)) return;
        completa, que acontece no ciclo seguinte. */
     STATE.oneDriveIndiceNuvem = null;
     __indiceNuvemMapa = null; __indiceNuvemMapaEm = 0;
+    /* Primeiro recebe, depois envia — ver onedriveEsperandoReceber. */
+    if(!STATE.oneDriveReceberPrimeiro || typeof STATE.oneDriveReceberPrimeiro !== "object") STATE.oneDriveReceberPrimeiro = {};
+    STATE.oneDriveReceberPrimeiro[String(id)] = Date.now();
+    STATE.ultimoFullScanSegurancaEm = 0;
     marcarAlterado();
     render();
+    sincronizarDownloadOneDrive();
     toast("Projeto reativado — voltou para a lista e para a sincronização");
   },
   removerProjetoS(id){

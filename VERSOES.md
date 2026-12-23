@@ -64,6 +64,23 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 23/12/2026 18:17
+
+**Sincronização com o OneDrive: compara a versão de cada item, e não o tamanho do arquivo.**
+
+1. Antes de gravar, o app lê o que está na nuvem. Versão antiga não passa por cima da nova: ele recebe a mais nova.
+2. A comparação é pela data do arquivo e do item. Antes era pelo tamanho, e uma edição que não mudava o tamanho não subia nem descia.
+3. Conferência geral, uma vez por aparelho: cada texto da nuvem é lido e o que estiver para trás sobe. "Sincronizar agora" faz tudo de uma vez; no automático vai aos poucos, no Wi-Fi. O painel mostra "Conferindo versões", com ajuda no "i".
+4. Uma só pasta de envio por projeto. Cópia em pasta antiga e cópia de conflito do OneDrive ("risco_x (1).json") não entram no lugar do item, e pacote de fotos de outra pasta não troca a foto do aparelho.
+5. Foto só sobe quando a foto muda. Texto que chega não obriga a baixar de novo a foto que já está aqui.
+6. Espera 1 minuto sem edição (no máximo 5) e envia só a versão final. Sair do app ou tocar em Sincronizar envia na hora.
+7. O número de pendências conta cada item uma vez, e checagem que falhou mantém o último número.
+8. Projeto arquivado também fica fora do recebimento rápido.
+9. Projeto reativado recebe da nuvem antes de enviar.
+10. Pasta antiga do projeto deixa de ser lida depois que tudo está conferido na atual. Continua guardada na nuvem e volta a ser lida se alguém gravar nela.
+
+Nada é apagado da nuvem por estas mudanças.
+
 ## 23/12/2026 16:43
 
 **Linhas de vida: validar a revisão do Claude seção por seção, no jeito da revisão do NR-12.**

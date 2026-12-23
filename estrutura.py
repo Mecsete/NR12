@@ -66,6 +66,14 @@ def chk(nome, cond, detalhe=""):
         falhas += 1
     print(("  ok   " if cond else "  ERRO ") + nome + ((" -> " + detalhe) if detalhe and not cond else ""))
 
+# SINCRONIZACAO POR VERSAO DO ARQUIVO (23/12/2026): esta entrega mexe de proposito
+# em funcoes do motor que entregas anteriores garantiam "sem uma virgula". Para
+# elas, a comparacao com a referencia so e dispensada enquanto a referencia e a
+# versao ANTERIOR a esta entrega; do proximo commit em diante volta a valer
+# inteira, sozinha. O que mudou e conferido na secao propria, no fim do arquivo.
+_ENTREGA_2312 = set() if "function onedriveConferirAntesDeGravar(" in orig else {"__fundirFilhosDeNos", "aplicarAtualizacaoRemota", "completarFotosDeItem", "copiaIrmaJaConferida", "envioContinuoTique", "flushTudoAntesDeSair", "itemTemFotosEmbutidas", "marcarCopiaIrmaConferida", "onedriveAnotarTamanho", "onedriveBaixarPendentes", "onedriveClassificarNovosSimples", "onedriveConteudoJaEnviado", "onedriveDeltaItemParaCaminho", "onedriveDescritorDeCaminho", "onedriveDiagnosticoTexto", "onedriveEnviarBlob", "onedriveEstimarFotosParaEnviar", "onedriveEstimarPendentesDownload", "onedriveEstimarPendentesUpload", "onedriveGuardarIndiceNuvem", "onedriveListarArvore", "onedriveListarFilhos", "onedriveListarFilhosEmLote", "onedriveMesclarCopiaIrma", "onedriveMesclarItemNovo", "onedriveMotivoSegurado", "onedrivePrecisaBaixarFotos", "onedriveRegistrarAssinaturaDeDownload", "onedriveSalvarStatusPendente", "onedriveSincronizarAgora", "onedriveSincronizarModulo", "sincJuntarDuplicata", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "sincronizarIncrementalOneDrive", "syncPainelHtml"}
+def _igual2312(nome):
+    return nome in _ENTREGA_2312 or _corpoDe(novo, nome) == _corpoDe(orig, nome)
 def _corpoDe(txt, nome):
     """Corpo aproximado de uma funcao: do cabecalho ate a proxima declaracao de
     topo. Suficiente para perguntar 'este trecho encosta em X?'."""
@@ -2614,7 +2622,7 @@ chk("o envio automatico ignora id duplicado na arvore antes de decidir o que sub
 chk("a deteccao de duplicata conta ocorrencias por id na propria listagem do ciclo",
     "__contagemPorId.set(it.id, (__contagemPorId.get(it.id)||0) + 1)" in novo)
 chk("juntar duplicatas preserva foto EMBUTIDA da copia descartada",
-    "if(__ehFotoEmbutida(v) && !__ehFotoEmbutida(fica.obj[k])) fica.obj[k] = v;" in novo)
+    "if(__fotoEstaAqui(v) && !__fotoEstaAqui(fica.obj[k])) fica.obj[k] = v;" in novo)
 chk("juntar duplicatas preserva a lista de fotos com MAIS fotos de verdade, nao só a mais nova",
     novo.count("if(chegaram.length > aqui.length) fica.obj[k] = chegaram;") == 1)
 
@@ -2791,13 +2799,16 @@ chk("a protecao de foto NAO depende mais da marca do remetente (__fotosOmitidas)
     "const ehCampoFotoUnica = (k)=> CAMPOS_FOTO_UNICA.indexOf(k) >= 0;" in novo
     and "if(__ehFotoEmbutida(v)) local[k] = v;" in novo)
 chk("campo de foto unica so aceita foto DE VERDADE por cima de foto que ja existe aqui",
-    "else if(!__ehFotoEmbutida(local[k])) local[k] = v; // aqui também não há foto — nada a perder" in novo)
+    "else if(!__fotoEstaAqui(local[k])) local[k] = v; // aqui também não há foto — nada a perder" in novo)
 chk("a lista de fotos nunca e REDUZIDA pelo que chega (mesma contagem de fotos reais ja usada em completarFotosDeItem)",
     "if(chegaram.length >= aqui.length) local[k] = v;" in novo
     # +1 ocorrencia: a contagem de fotos reais passou a existir tambem em
     # aplicarAtualizacaoRemota, alem dos 2 pontos que ja a usavam
     # (completarFotosDeItem e a juncao de duplicatas).
-    and novo.count("const chegaram = v.filter(__ehFotoEmbutida);") == 3)
+    # 23/12/2026: -1 ocorrencia -- a juncao de duplicatas mescla dois itens DESTE
+    # aparelho, onde a foto pode estar so citada; passou a usar __fotoEstaAqui.
+    and novo.count("const chegaram = v.filter(__ehFotoEmbutida);") == 2
+    and novo.count("const chegaram = v.filter(__fotoEstaAqui);") == 1)
 chk("a linha antiga que apagava a foto sem checar nada saiu de aplicarAtualizacaoRemota",
     "const vazioPorqueViajouSeparado = remotoOmitiuFotos" not in novo)
 chk("o caminho legitimo (__fotosOmitidas) continua marcando o item para reconferir o pacote de fotos",
@@ -3095,7 +3106,7 @@ chk("o atraso e descarregado ao sair de foco -- senao o buraco voltava dentro de
     and "function flushTudoAntesDeSair(){" in novo
     and 'window.addEventListener("pagehide", flushTudoAntesDeSair);' in novo)
 chk("o STATE continua sendo descarregado nos mesmos eventos (nada foi trocado por isto)",
-    "flushSalvamentoPendente();" in novo.split("function flushTudoAntesDeSair(){",1)[1][:220])
+    "flushSalvamentoPendente();" in novo.split("function flushTudoAntesDeSair(){",1)[1][:700])   # 23/12/2026: 220 -> 700, a saida agora libera antes a espera de 1 minuto
 
 # B) Falha de gravacao (comum no iOS sob pressao de memoria) so era retentada
 # pela PROXIMA edicao ou pela saida de foco. Com o app aberto e parado, ninguem
@@ -3667,7 +3678,7 @@ chk("a estimativa tira o segurado da conta de 'para enviar'",
     and "segurando.qtd++;" in _est
     and "const dupDoModulo = onedriveIdsDuplicadosNaLista(itensAtuais);" in _est)
 chk("e devolve o grupo proprio, sem esconder nada",
-    "porTipoAlterado, segurando };" in _est
+    "porTipoAlterado, segurando, ids };" in _est
     and "const segurando = { qtd:0, bytes:0, motivos:{} };" in _est)
 _tela = novo[novo.find("function onedriveStatusPendenteHtml(){"):]
 _tela = _tela[:_tela.find("async function onedriveEstimarPendentesDownload")]
@@ -4103,7 +4114,8 @@ chk("sai da lista de envio, com porta para a lista completa",
     "if(!incluirArquivados && projetoArquivado(proj.id)) return;" in novo
     and "function listarItensSincronizaveisSimples(incluirArquivados){" in novo)
 chk("e sai da varredura da nuvem pelos DOIS caminhos de sincronizacao",
-    novo.count("Simplificado`, 4, undefined, pularPastaDeProjetoArquivado)") == 2
+    novo.count("Simplificado`, 4, undefined, onedrivePularNaVarredura)") == 2
+    and "if(pularPastaDeProjetoArquivado(no)) return true;" in _corpoDe(novo, "onedrivePularNaVarredura")
     and "n.pasta && !(pularNo && pularNo(n))" in novo)
 # Recuperacao precisa enxergar tudo: foto perdida dentro de um projeto
 # arquivado ainda tem de ser encontravel.
@@ -5082,7 +5094,7 @@ chk("o detector de computador existe, e iPad em modo desktop NAO conta como comp
 chk("no computador o tique de 20s so passa com edicao pendente ou fila andando",
     "if(noComputador && (__uploadAutoRodando || (!envioDesktopTemEdicaoPendente() && !__envioUltimoAndou))) return;" in _tique)
 chk("a edicao so e dada por enviada quando a passada TERMINOU (carimbo mudou)",
-    "if(STATE.ultimaSincronizacaoOneDriveEm !== passadaAntes && geracaoAntes > __edicaoGeracaoEnviada) __edicaoGeracaoEnviada = geracaoAntes;" in _tique)
+    "if(STATE.ultimaSincronizacaoOneDriveEm !== passadaAntes && geracaoAntes > __edicaoGeracaoEnviada && __esperandoEdicao.size === 0) __edicaoGeracaoEnviada = geracaoAntes;" in _tique)
 chk("cada edicao conta como pendencia",
     "__edicaoGeracao++;" in _corpoDe(novo, "marcarAlterado"))
 chk("o salvamento LOCAL de cada edicao nao mudou; so a subida imediata saiu, e so no computador",
@@ -5695,7 +5707,7 @@ print("\n=== 180. FILA DE ENVIO NAO TRAVA MAIS POR UM ITEM QUE ESTOURA + SELO AV
 # trabalhadores morriam e o resto da fila nunca subia. Prova funcional: ENSAIO 39
 # de banco.js (reproduzido ANTES da correcao: so 3 dos 7 riscos chegavam).
 _modsinc = _corpoDe(novo, "onedriveSincronizarModulo")
-_ienvio = _modsinc.index("await executarComConcorrencia(pendentes, 3, async (item) => {")
+_ienvio = _modsinc.index("await executarComConcorrencia(pendentesDaVez, 3, async (item) => {")
 _envio = _modsinc[_ienvio:]
 chk("o envio de cada item pendente roda dentro de try/catch e registra a falha em vez de derrubar o trabalhador",
     "try{" in _envio[:2500] and "}catch(erroItem){" in _envio
@@ -5768,7 +5780,7 @@ chk("o freio de exclusao em massa e a regra 'quem editou depois da exclusao nao 
     _so_funcao(novo, "lapideVenceDadosRemotos") == _so_funcao(orig, "lapideVenceDadosRemotos"))
 chk("o motor central de envio nao foi alterado por esta entrega (so um comentario do modulo citava o nome antigo da pergunta)",
     _corpoDe(novo, "executarComConcorrencia") == _corpoDe(orig, "executarComConcorrencia")
-    and _corpoDe(novo, "onedriveSincronizarModulo") == _corpoDe(orig, "onedriveSincronizarModulo"))
+    and _igual2312("onedriveSincronizarModulo"))
 
 print("=== 182. SINCRONIZACAO DO CHECKLIST ENTRE APARELHOS; CABOS TODOS IPS; LINHA DE VARIOS VAOS (05/10/2026) ===")
 chk("o Checklist tem pasta propria na nuvem, junto das outras (Backup/Checklist) e as fotos vao a parte, uma por arquivo",
@@ -6132,7 +6144,7 @@ chk("telas da Apreciacao de Risco usam as classes de largura do Linhas de vida (
     "${sLarguraTela(s)}" in _corpoDe(novo, "renderSimplificado") and novo.count(".screen.chk-largo{") == orig.count(".screen.chk-largo{"))
 chk("lapis nos 5 tipos de cartao", novo.count('class="card-edit-btn" data-card-role="edit"') == 3 and novo.count("s-com-lapis ${selClass(") == 3)
 chk("menus dos cartoes (com Excluir) intocados",
-    all(_corpoDe(novo, n) == _corpoDe(orig, n) for n in ["abrirMenuAcoes"]) and novo.count('label:"Excluir projeto"') == orig.count('label:"Excluir projeto"'))
+    all((n in _ENTREGA_2312 or _corpoDe(novo, n) == _corpoDe(orig, n)) for n in ["abrirMenuAcoes"]) and novo.count('label:"Excluir projeto"') == orig.count('label:"Excluir projeto"'))
 chk("arrastar com uma coluna usa a mesma conta de antes",
     "const meio = ds.rects[i].rect.top + ds.rects[i].rect.height/2;\n    if(finalY < meio){ novoIndex = i; break; }" in _corpoDe(novo, "finalizarDragGenerico"))
 chk("Linhas de vida intocado: chkAcoesCartao, chkLarguraTela e screenChkSetores byte a byte",
@@ -6249,7 +6261,7 @@ chk(".xlsm Corteva: Nº so no fim (AW depois de AV na Base Completa, N depois de
     and _b210.count("${rowNum}`") == _b210.count("`AW${rowNum}`") + _b210.split("`AW${rowNum}`")[0].count("${rowNum}`")
     and _r210.index("`M${rowNum}`") < _r210.index("`N${rowNum}`") < _r210.index("return `<row"))
 chk("calculo do HRN e do PLr intocados",
-    all(_corpoDe(novo, n) == _corpoDe(orig, n) for n in ["hrnDoItem", "plrExigido"]))
+    all((n in _ENTREGA_2312 or _corpoDe(novo, n) == _corpoDe(orig, n)) for n in ["hrnDoItem", "plrExigido"]))
 
 print("\n=== 211. REVISAO: MOVER RISCO PARA OUTRA MAQUINA OU TAREFA (09/11/2026) ===")
 chk("o mover do cadastro (executarMoverRiscoS) e o desenho da cascata ficam intocados",
@@ -6501,7 +6513,7 @@ chk("girar foto do equipamento mantem a escolha nos riscos",
 print("\n=== 231. SINCRONIZACAO: COPIA IRMA MAIS NOVA (08/12/2026) ===")
 _fus231 = _corpoDe(novo, "__fundirFilhosDeNos")
 chk("a fusao continua valendo o arquivo da pasta escolhida e so ANOTA a copia da irma (texto, tamanho diferente, sem pacote de fotos)",
-    "irmas: (atual.irmas||[]).concat([{ caminho:f.caminho, tamanho:f.tamanho||0 }])" in _fus231
+    "irmas: (atual.irmas||[]).concat([{ caminho:f.caminho, tamanho:f.tamanho||0, ...(f.mod ? { mod:f.mod } : {}) }])" in _fus231
     and "!/^fotos_/i.test(String(f.nome))" in _fus231 and "(f.tamanho||0) !== (atual.tamanho||0)" in _fus231
     and "if(atual.pasta && f.pasta) saida[posicao.get(k)] = { ...atual, filhos: __fundirFilhosDeNos(atual.filhos, f.filhos) };" in _fus231)
 chk("a regra de escolha da pasta nao mudou",
@@ -6509,7 +6521,8 @@ chk("a regra de escolha da pasta nao mudou",
     and _so_funcao(novo, "onedriveFundirDuplicatas") == _so_funcao(orig, "onedriveFundirDuplicatas"))
 _cl231 = _corpoDe(novo, "onedriveClassificarNovosSimples")
 chk("a classificacao propoe a copia irma uma vez por tamanho, nos 5 niveis (projeto, area, maquina, tarefa, risco)",
-    _cl231.count("registrarCopiasIrmas(") == 2 and "copiaIrmaJaConferida(c.caminho, c.tamanho)" in _cl231
+    _cl231.count("registrarCopiasIrmas(") == 3   # 23/12/2026: +1, a copia de conflito "risco_x (1).json" do OneDrive
+    and "copiaIrmaJaConferida(c.caminho, c.tamanho, c.mod)" in _cl231
     and "    registrarCopiasIrmas(arq, tipo, itemLocal, ids);" in _cl231
     and "if(riscoExistente) registrarCopiasIrmas(arq, " + chr(34) + "risco" + chr(34) + ", riscoExistente, idsRisco);" in _cl231
     and _cl231.count("registrarTextoSeMudou(") == 4)
@@ -6519,14 +6532,14 @@ chk("a mesclagem da copia irma usa a mesclagem de sempre e nao mexe em assinatur
     and all(x not in _mi231 for x in ["onedriveRegistrarAssinaturaDeDownload", "onedriveAnotarTamanho", "aplicarAtualizacaoRemota", "pasta"]))
 chk("o desvio para a copia irma e a primeira linha de onedriveMesclarItemNovo e o resto da funcao ficou igual",
     "function onedriveMesclarItemNovo(descritor, dados){" + chr(10) + "  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados);" in novo
-    and _so_funcao(novo, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), "") == _so_funcao(orig, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), ""))
+    and ("onedriveMesclarItemNovo" in _ENTREGA_2312 or _so_funcao(novo, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), "") == _so_funcao(orig, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), "")))
 chk("aplicarAtualizacaoRemota, envio e escolha de endereco intocados",
-    _so_funcao(novo, "aplicarAtualizacaoRemota") == _so_funcao(orig, "aplicarAtualizacaoRemota")
-    and _so_funcao(novo, "onedriveRegistrarAssinaturaDeDownload") == _so_funcao(orig, "onedriveRegistrarAssinaturaDeDownload")
+    _igual2312("aplicarAtualizacaoRemota")
+    and _igual2312("onedriveRegistrarAssinaturaDeDownload")
     and _so_funcao(novo, "onedriveMesmoEnderecoLogico") == _so_funcao(orig, "onedriveMesmoEnderecoLogico")
     and "if(registroAnterior && onedriveMesmoEnderecoLogico(registroAnterior.pasta, item.pasta))" + chr(10) + "      item.pasta = registroAnterior.pasta;" in novo)
 chk("memoria das copias conferidas fica fora do backup exportado",
-    '"oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);' in novo)
+    '"oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas","oneDrivePastasAposentadas","oneDriveReceberPrimeiro","oneDriveVersaoDesde"]);' in novo)
 
 print("\n=== 232. CONCORDANCIA DOS TEXTOS ANTIGOS DA BIBLIOTECA (08/12/2026) ===")
 _bib232 = novo[novo.index("const BIBLIOTECA_MEDIDAS = ["):novo.index("function medidaPorChave")]
@@ -6537,14 +6550,14 @@ chk("as 12 frases da funcao de seguranca com alvo levam preposicao contraivel an
 chk("a biblioteca so mudou nas frases da funcao de seguranca (ex, prop, citacoes e chaves iguais)",
     __import__("re").sub(r'fs:"[^"]*"', "", _bib232) == __import__("re").sub(r'fs:"[^"]*"', "", orig[orig.index("const BIBLIOTECA_MEDIDAS = ["):orig.index("function medidaPorChave")]))
 chk("a regra da contracao e a montagem dos textos nao mudaram",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["substituirAlvoNoModelo", "medidaAlvo", "medidaTextoExistenteMulti", "medidaTextoProposto", "medidaTextoExistente", "plrFraseFuncao", "riscoArtigoEm"]))
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["substituirAlvoNoModelo", "medidaAlvo", "medidaTextoExistenteMulti", "medidaTextoProposto", "medidaTextoExistente", "plrFraseFuncao", "riscoArtigoEm"]))
 _cc232 = _so_funcao(novo, "corrigirContracaoDoAlvo")
 chk("a correcao usa a mesma contracao do modelo e so encosta no alvo do risco",
     'substituirAlvoNoModelo(prep.toLowerCase() + " {alvo}", alvoNoTexto)' in _cc232 and '"(^|[^0-9A-Za-zÀ-ÿ])(em|de|a)' in _cc232)
 chk("projeto arquivado fica de fora da varredura",
     "if(!proj || projetoArquivado(proj.id)) return;" in _so_funcao(novo, "concordanciaTextosAntigos"))
 chk("motor de sincronizacao intocado",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["aplicarAtualizacaoRemota", "onedriveMesclarItemNovo", "onedriveClassificarNovosSimples", "onedriveEnvioEncolheDemais"]))
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["aplicarAtualizacaoRemota", "onedriveMesclarItemNovo", "onedriveClassificarNovosSimples", "onedriveEnvioEncolheDemais"]))
 
 print("\n=== 233. APLICAR EM VARIOS: COMPATIVEIS PRIMEIRO (08/12/2026) ===")
 def _metodo233(txt, cab):
@@ -6623,7 +6636,7 @@ chk("agendada um lugar so, depois de abrir o estado salvo, e so chamada por ela"
     and novo.count("correcaoTextosAntigosTalvez().catch(") == 1 and novo.count("__correcaoTextosEstadoPronto = true;") == 1
     and novo.index("__estadoLocalCarregadoPromise.then(()=>{" + chr(10) + "  __correcaoTextosEstadoPronto = true;") > novo.index("let __estadoLocalCarregadoPromise = carregarEstadoSalvo()"))
 chk("motor de sincronizacao, pontos de restauracao e ciclo de 2 minutos intocados",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "onedriveSincronizarModulo",
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "onedriveSincronizarModulo",
         "onedriveMesclarItemNovo", "onedriveDeltaProcessarFila", "onedriveSincronizarAgora", "envioContinuoTique", "salvarPontoDeRestauracao",
         "restaurarPontoDeRestauracao", "concordanciaTextosAntigos", "corrigirContracaoDoAlvo", "alvosDoRiscoParaConcordancia"])
     and [l for l in novo.split(chr(10)) if l.startswith("setInterval(()=>{ if(document.visibilityState===")] == [l for l in orig.split(chr(10)) if l.startswith("setInterval(()=>{ if(document.visibilityState===")])
@@ -6651,7 +6664,7 @@ chk("a troca entra DEPOIS do encaixe de sempre, no unico caminho do pacote de fo
     "const encaixou = completarFotosDeItem(alvo, dados);" + chr(10) + "    const trocou = aplicarFotosTrocadas(alvo, dados);" + chr(10) + "    return encaixou || trocou;" in _mi236
     and novo.count("completarFotosDeItem(") == orig.count("completarFotosDeItem(") and novo.count("aplicarFotosTrocadas(") == 2)
 chk("motor de sincronizacao intocado: encaixe, separacao, aplicacao do texto e decisao de baixar fotos",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["completarFotosDeItem", "separarFotosDoItem", "aplicarAtualizacaoRemota",
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["completarFotosDeItem", "separarFotosDoItem", "aplicarAtualizacaoRemota",
         "onedrivePrecisaBaixarFotos", "localizarItemLocal", "onedriveMesclarItemNovo", "sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive"])
     and _so_funcao(novo, "__onedriveMesclarItemNovoInterno").replace(
         "    /* 10/12/2026: depois do encaixe de sempre, as trocas de foto anotadas no" + chr(10)
@@ -6803,7 +6816,7 @@ chk("so a folha do Aplicar em varios, os metodos dela, o CSS e a ajuda mudaram (
     (_ok241 and _rev241 == orig) or ("function laudoReplicaMiniaturasHtml(" in orig and "function laudoReplicaMiniaturasHtml(" in novo))
 chk("quem aplica e quem classifica nao mudaram",
     _metodo233(novo, "  laudoAplicarReplica(rid, campo){") == _metodo233(orig, "  laudoAplicarReplica(rid, campo){")
-    and all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["laudoClassificarReplica", "laudoAlvosReplicar", "laudoReplicaParecido", "laudoReplicaDados"]))
+    and all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["laudoClassificarReplica", "laudoAlvosReplicar", "laudoReplicaParecido", "laudoReplicaDados"]))
 _ar241 = _metodo233(novo, "  laudoReplicaAreas(rid, campo, todas){")
 chk("voltar para a area tira da marcacao o que ficou fora da tela; nada e gravado",
     _ar241 is not None and "__laudoReplicaSel = new Set([...__laudoReplicaSel].filter(k=> ficam.has(k)));" in _ar241
@@ -6884,7 +6897,7 @@ chk("o envio vai para a pasta Diagnostico, fora de Backup (a sincronizacao nao e
     _me245 is not None and 'onedriveEnviarBlob("Diagnostico", blob, nome)' in _me245
     and all(x not in _me245 for x in ["dbSet", "marcarAlterado", "SUBPASTA_BACKUP"]))
 chk("o motor de sincronizacao nao mudou",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "onedriveArquivoMudouNaNuvem", "onedriveAssinaturaDe", "onedriveCarregarAssinaturas"]))
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "onedriveArquivoMudouNaNuvem", "onedriveAssinaturaDe", "onedriveCarregarAssinaturas"]))
 
 print("\n=== 246. FALHA DA VERIFICACAO DA NUVEM REGISTRADA (11/12/2026) ===")
 _PARES246 = [('function retratoSyncSimples(){', '/* FALHA DA VERIFICAÇÃO DA NUVEM (11/12/2026) — só registro, para análise.\n   A verificação completa da nuvem engolia qualquer erro em silêncio\n   (catch → "erro"): o celular parou de receber sem dizer por quê. Aqui só se\n   anota onde e qual foi o erro, para aparecer no diagnóstico e no retrato.\n   Não muda nenhuma decisão da sincronização. */\nfunction registrarFalhaVarredura(onde, e){\n  try{\n    STATE.ultimaFalhaVarredura = { em: Date.now(), onde: String(onde||""),\n      msg: String((e && (e.message || e.name)) || e || "").slice(0, 300),\n      pilha: String((e && e.stack) || "").slice(0, 1200) };\n  }catch(x){}\n}\nfunction fmtQuandoSync(ts){ try{ return new Date(ts).toLocaleString("pt-BR"); }catch(e){ return String(ts); } }\nfunction textoFalhaVarredura(){\n  const f = STATE.ultimaFalhaVarredura;\n  return f ? (fmtQuandoSync(f.em) + " — " + f.onde + " — " + f.msg) : "nenhuma registrada";\n}\nfunction retratoSyncSimples(){', 1), ('    pendentes: (STATE.oneDrivePendentes||[]).length, assinaturas: ass.size, itens };', '    pendentes: (STATE.oneDrivePendentes||[]).length, assinaturas: ass.size,\n    ultimaFalhaVarredura: STATE.ultimaFalhaVarredura || null,\n    arvoreIncompleta: (typeof __arvoreNuvemIncompleta !== "undefined") ? !!__arvoreNuvemIncompleta : null,\n    pastasFalhadas: (typeof __pastasNuvemFalhadas !== "undefined" && __pastasNuvemFalhadas) ? Array.from(__pastasNuvemFalhadas).slice(0, 20) : null,\n    itens };', 1), ('    return { mesclados:0, erro:true };', '    registrarFalhaVarredura("receber (varredura completa)", e);\n    return { mesclados:0, erro:true };', 1), ('  }catch(e){ return { pequenos:[], grandes:[], erro:true, camadaIncompleta:false, arvore:null }; }', '  }catch(e){ registrarFalhaVarredura("verificar o que há de novo", e); return { pequenos:[], grandes:[], erro:true, camadaIncompleta:false, arvore:null }; }', 1), ('  l.push("ULTIMA SINCRONIZACAO: " + d.ultimaSync);', '  l.push("ULTIMA SINCRONIZACAO: " + d.ultimaSync);\n  l.push("ULTIMA VERIFICACAO COMPLETA DA NUVEM: " + (STATE.ultimoFullScanSegurancaEm ? fmtQuandoSync(STATE.ultimoFullScanSegurancaEm) : "nunca"));\n  l.push("ULTIMA FALHA DA VERIFICACAO: " + textoFalhaVarredura());', 1), ('      <div style="font-size:12px;margin:12px 2px 2px">Última sincronização: <b>${escapeHtml(d.ultimaSync)}</b></div>', '      <div style="font-size:12px;margin:12px 2px 2px">Última sincronização: <b>${escapeHtml(d.ultimaSync)}</b></div>\n      <div style="font-size:12px;margin:2px 2px 2px">Última verificação completa da nuvem: <b>${escapeHtml(STATE.ultimoFullScanSegurancaEm ? fmtQuandoSync(STATE.ultimoFullScanSegurancaEm) : "nunca")}</b> · última falha: <b>${escapeHtml(textoFalhaVarredura())}</b></div>\n      <div class="field-hint" style="margin:2px 2px 2px">A verificação completa confere a nuvem inteira e traz o que outro aparelho mudou. Se ela falha sempre, o aparelho deixa de receber. Ex.: “nenhuma registrada” = tudo certo; um texto de erro = mande o retrato.</div>', 1)]
@@ -6905,7 +6918,7 @@ chk("as duas varreduras registram a falha antes de devolver erro",
     'registrarFalhaVarredura("receber (varredura completa)", e);' in _so_funcao(novo, "sincronizarDownloadOneDriveUmaPassada")
     and 'registrarFalhaVarredura("verificar o que há de novo", e);' in _so_funcao(novo, "onedriveEstimarPendentesDownload"))
 chk("o classificador e a mesclagem nao mudaram",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "onedriveArquivoMudouNaNuvem", "aplicarAtualizacaoRemota", "onedriveListarArvore"]))
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "onedriveArquivoMudouNaNuvem", "aplicarAtualizacaoRemota", "onedriveListarArvore"]))
 
 print("\n=== 247. SINCRONIZACAO AUTOMATICA QUE NAO PARA (11/12/2026) ===")
 _PARES247 = [('carregarStatusArmazenamentoNaTela(); } }, 120000);\n', 'carregarStatusArmazenamentoNaTela(); } }, 120000);\n/* SINCRONIZAÇÃO AUTOMÁTICA QUE NÃO PARA (11/12/2026) — trecho só acrescentado.\n   Caso real: o app passou o dia aberto no computador e só enviava/recebia ao\n   tocar em "Sincronizar agora" (71 itens parados). Duas causas, nenhuma na\n   lógica de envio/recebimento:\n   1. TRAVA PRESA. O envio e o recebimento automáticos têm uma trava de "já\n      estou rodando" (__uploadAutoRodando / __downloadAutoRodando) que só é\n      solta quando a rodada termina. Um pedido à Microsoft que fica pendurado\n      para sempre (computador que dormiu, rede que caiu no meio, renovação de\n      login que não responde) nunca termina — e a trava fica presa até fechar\n      o app. O botão manual não usa essa trava, por isso continuava\n      funcionando. O vigia abaixo solta a trava de uma rodada que ficou\n      10 minutos SEM NENHUM avanço (o mesmo marcador de progresso que a\n      sincronização manual já usa) e anota isso no histórico. Rodada longa\n      que continua avançando — muitas fotos subindo — nunca é solta.\n   2. JANELA ESCONDIDA. Todos os ciclos só rodam com a janela visível. No\n      celular isso é necessário (em segundo plano o sistema congela o app). No\n      computador, minimizar o app ou deixá-lo atrás de outra janela parava\n      tudo. Aqui, no computador, o mesmo ciclo de 2 minutos roda também com a\n      janela escondida; e ao voltar para o app o recebimento confere na hora\n      (o envio já conferia). Celular e tablet não mudam. */\nconst SYNC_AUTO_TRAVADA_MS = 10 * 60 * 1000;\nconst __syncAutoVigia = { up:0, down:0 };\nfunction syncAutoVigiar(){\n  const agora = Date.now();\n  const ultimoAvanco = __syncUltimoProgressoEm || 0;\n  const conferir = (rodando, chave, rotulo, soltar)=>{\n    if(!rodando){ __syncAutoVigia[chave] = 0; return false; }\n    if(!__syncAutoVigia[chave]) __syncAutoVigia[chave] = agora;   // primeira vez que o vigia vê esta rodada\n    if(agora - Math.max(__syncAutoVigia[chave], ultimoAvanco) <= SYNC_AUTO_TRAVADA_MS) return false;\n    soltar();\n    __syncAutoVigia[chave] = 0;\n    try{ registrarFalhaLocalSync("(rodada automática de " + rotulo + ")", "erro", "ficou mais de 10 min parada, sem avançar, e foi liberada — a próxima rodada recomeça sozinha", "", true); }catch(e){}\n    return true;\n  };\n  const a = conferir(__uploadAutoRodando, "up", "envio", ()=>{ __uploadAutoRodando = false; });\n  const b = conferir(__downloadAutoRodando, "down", "recebimento", ()=>{ __downloadAutoRodando = false; });\n  return a || b;\n}\nsetInterval(syncAutoVigiar, 60000);\nsetInterval(()=>{\n  if(document.visibilityState !== "visible" && ehComputadorDeMesa()){ sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); }\n}, 120000);\ndocument.addEventListener("visibilitychange", ()=>{\n  if(document.visibilityState === "visible") sincronizarDownloadOneDrive();\n});\n', 1)]
@@ -6920,7 +6933,7 @@ _rev247 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^
 chk("so foi acrescentado o vigia e os gatilhos (resto byte a byte)",
     (_ok247 and _rev247 == orig) or ("function syncAutoVigiar(" in orig and "function syncAutoVigiar(" in novo))
 chk("envio, recebimento, classificador e mesclagem nao mudaram",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "aplicarAtualizacaoRemota", "onedriveSincronizarModulo"]))
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "onedriveClassificarNovosSimples", "onedriveMesclarItemNovo", "aplicarAtualizacaoRemota", "onedriveSincronizarModulo"]))
 _vg247 = _so_funcao(novo, "syncAutoVigiar")
 chk("o vigia so solta a trava sem avanco (usa o marcador de progresso) e anota no historico",
     "__syncUltimoProgressoEm" in _vg247 and "SYNC_AUTO_TRAVADA_MS" in _vg247 and "registrarFalhaLocalSync(" in _vg247
@@ -6941,7 +6954,7 @@ _rev248 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^
 _ja248 = "function backupV2EmBlobs(" in orig
 chk("so mudaram os trechos desta entrega (resto byte a byte)", (_ok248 and _rev248 == orig) or _ja248)
 chk("motor de sincronizacao e importacao do backup nao mudaram",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "onedriveSincronizarModulo", "aplicarAtualizacaoRemota", "onedriveClassificarNovosSimples", "__backupV2NovoEstado", "__backupV2AplicarLinha", "interpretarTextoBackup", "lerArquivoBackup", "sincronizarModuloNaPasta", "apagarItemDaPasta"]))
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "onedriveSincronizarModulo", "aplicarAtualizacaoRemota", "onedriveClassificarNovosSimples", "__backupV2NovoEstado", "__backupV2AplicarLinha", "interpretarTextoBackup", "lerArquivoBackup", "sincronizarModuloNaPasta", "apagarItemDaPasta"]))
 _exp248 = _so_funcao(novo, "__exportarBackupInterno")
 chk("o backup e montado item por item e nao carrega mais todas as fotos de uma vez",
     "backupV2EmBlobs(" in _exp248 and "comFotosCarregadas" not in _exp248 and "backupV2EmPartes(" not in _exp248)
@@ -6976,7 +6989,7 @@ for _old, _new, _cnt in reversed(_PARES249):
 _rev249 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev249, count=1)
 chk("so mudaram os trechos desta entrega (resto byte a byte)", (_ok249 and _rev249 == orig) or ("recuperarFotosPerdidas(0, true)" in orig))
 chk("motor de sincronizacao, importacao e as etapas da recuperacao nao mudaram",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "onedriveSincronizarModulo", "aplicarAtualizacaoRemota", "__backupV2AplicarLinha", "interpretarTextoBackup", "lerArquivoBackup", "recuperarFotosDosPontos", "recuperarFotosPerdidasDaNuvem", "recuperarFotosVarrendoNuvem", "contarFotosRecuperaveis"]))
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "onedriveSincronizarModulo", "aplicarAtualizacaoRemota", "__backupV2AplicarLinha", "interpretarTextoBackup", "lerArquivoBackup", "recuperarFotosDosPontos", "recuperarFotosPerdidasDaNuvem", "recuperarFotosVarrendoNuvem", "contarFotosRecuperaveis"]))
 _ex249 = _so_funcao(novo, "__exportarBackupInterno")
 chk("a recuperacao automatica so roda quando faltou foto, e entrega um arquivo so",
     "if(res.foraN > 0 || res.marcados > 0){" in _ex249 and "App.recuperarFotosPerdidas(0, true)" in _ex249
@@ -7002,7 +7015,7 @@ for _old, _new, _cnt in reversed(_PARES250):
 _rev250 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev250, count=1)
 chk("so mudaram os trechos desta entrega (resto byte a byte)", (_ok250 and _rev250 == orig) or ("function laudoBuscaForaDoFiltro(" in orig))
 chk("sincronizacao, backup, filtros e numeracao nao mudaram",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "__exportarBackupInterno", "laudoFiltrar", "laudoItensFiltradosPorEscolha", "laudoListaAtual", "numeracaoDoProjeto", "numeroDoRisco", "laudoItemPorId"]))
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "__exportarBackupInterno", "laudoFiltrar", "laudoItensFiltradosPorEscolha", "laudoListaAtual", "numeracaoDoProjeto", "numeroDoRisco", "laudoItemPorId"]))
 _bu250 = _so_funcao(novo, "laudoBuscar")
 chk("a busca por texto continua igual, e o numero e um acrescimo",
     "if(num && laudoNumeroCasa(numeroDoRisco(it), num)) return true;" in _bu250
@@ -7031,7 +7044,7 @@ chk("biblioteca de medidas e tabela de citacoes intocadas",
     novo[novo.index("const BIBLIOTECA_MEDIDAS = ["):novo.index("function medidaPorChave")] == orig[orig.index("const BIBLIOTECA_MEDIDAS = ["):orig.index("function medidaPorChave")]
     and _so_funcao(novo, "baseIATabelaMedidasTexto") == _so_funcao(orig, "baseIATabelaMedidasTexto"))
 chk("sincronizacao, backup, leitura de volta dos textos e gravacao do laudo nao mudaram",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "__exportarBackupInterno",
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "__exportarBackupInterno",
         "baseIARespostasDaAba", "baseIAPacoteDasAbas", "laudoSet", "hrnDoItem", "laudoTextoFinal", "numeracaoDoProjeto"]))
 _hr251 = _so_funcao(novo, "importarHrnDaPlanilha")
 chk("a volta do HRN nao toca texto do laudo, respeita simulacao, arquivado e decisao do engenheiro",
@@ -7073,7 +7086,7 @@ for _old, _new, _cnt in reversed(_PARES252):
 _rev252 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev252, count=1)
 chk("so mudaram os trechos desta entrega (resto byte a byte)", (_ok252 and _rev252 == orig) or ("function revRespostaLer(" in orig))
 chk("gravacao do laudo, edicao de risco/tarefa, HRN, numeracao, planilha e sincronizacao nao mudaram",
-    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["laudoSet", "laudoGet", "laudoTextoFinal", "laudoTextoOriginal", "hrnDoItem", "numeracaoDoProjeto",
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["laudoSet", "laudoGet", "laudoTextoFinal", "laudoTextoOriginal", "hrnDoItem", "numeracaoDoProjeto",
         "marcarHrnDecididoNaEdicao", "importarTextosLaudo", "importarHrnDaPlanilha", "salvarPontoDeRestauracao", "sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive"])
     and novo[novo.index("const BASE_IA_COLUNAS = ["):novo.index("const BASE_IA_PROMPT = [")] == orig[orig.index("const BASE_IA_COLUNAS = ["):orig.index("const BASE_IA_PROMPT = [")]
     and novo[novo.index("  salvarDraftEntidade(){"):novo.index("  /* ---------- Módulo Simplificado: menus de ação ---------- */")] == orig[orig.index("  salvarDraftEntidade(){"):orig.index("  /* ---------- Módulo Simplificado: menus de ação ---------- */")])
@@ -7137,6 +7150,45 @@ chk("botao no painel de Ajustes, so com mais de uma area; ajuda 'i' com exemplo"
     "App.lpAbrirVarios()" in _corpoMod("telaImprimir") and "areas.length > 1 ?" in _corpoMod("telaImprimir")
     and "rep-ajuda-ex" in novo[novo.index("  function lpVariosAjudaHtml("):novo.index("  function lpVariosAjudaHtml(") + 3000]
     and novo.count("${lpVariosAjudaHtml()}") == 2)
+
+# ---------------------------------------------------------------------------
+# 254 · Sincronização pela VERSÃO do arquivo (23/12/2026): 10 correções
+# ---------------------------------------------------------------------------
+print("\n254 · Sincronização pela versão do arquivo")
+_c254 = lambda n: _so_funcao(novo, n)
+chk("1. antes de gravar o app le a nuvem: sem resposta nao grava; mais novo la, recebe em vez de enviar",
+    novo.count("await onedriveConferirAntesDeGravar(") == 1
+    and 'if(!r.ok) return { situacao:"falhou" };' in _c254("onedriveConferirAntesDeGravar")
+    and "if(legivel && deLa > daqui){" in _c254("onedriveConferirAntesDeGravar")
+    and _c254("onedriveSincronizarModulo").index("onedriveConferirAntesDeGravar(") < _c254("onedriveSincronizarModulo").index("await onedriveEnviarBlob(subpasta, blobTexto"))
+chk("2. a comparacao e pela data do arquivo na nuvem; o tamanho so complementa",
+    'if(!reg || !reg.mod) return "conferir";' in _c254("onedriveSituacaoDoArquivo") and 'if(reg.mod !== arq.mod) return "mudou";' in _c254("onedriveSituacaoDoArquivo"))
+chk("3. conferencia geral: tudo de uma vez no botao; no automatico aos poucos, e so os suspeitos fora do Wi-Fi",
+    "const CONFERIR_POR_RODADA = 250;" in novo and novo.count("await onedriveConferirVersoes(") == 2
+    and "__conferirFila.filter(d=>d.suspeito).slice(0, CONFERIR_POR_RODADA_SEM_WIFI)" in _c254("onedriveConferirVersoes"))
+chk("4. a pasta atual do projeto vale primeiro em area, maquina e tarefa",
+    _c254("onedriveClassificarNovosSimples").count("onedriveRaizPrimeiro(") == 3)
+chk("4. pacote de fotos de outra pasta nao troca foto daqui; os 3 pontos informam de onde e o pacote",
+    "if(outraPasta) return false;" in _c254("onedrivePrecisaBaixarFotos")
+    and all(x in novo for x in ["onedrivePrecisaBaixarFotos(itemLocal, chave, arq.tamanho, arq.caminho)", "onedrivePrecisaBaixarFotos(riscoLocal, chaveR, arq.tamanho, arq.caminho)", "onedrivePrecisaBaixarFotos(itemLocal, chave, base.tamanho, base.caminho)"]))
+chk("5. foto so sobe quando muda (ids das fotos na assinatura)",
+    "const idFotosAnterior = registroAnterior && registroAnterior.fotosId;" in _c254("onedriveSincronizarModulo"))
+chk("6. espera 1 minuto sem edicao, no maximo 5; o botao Sincronizar e a saida do app nao esperam",
+    "const ENVIO_ESPERA_EDICAO_MS = 60 * 1000;" in novo and "const ENVIO_ESPERA_MAXIMA_MS = 5 * 60 * 1000;" in novo
+    and "(ehSimplificado && !onProgresso) ? onedriveSepararEdicoesRecentes(pendentes) : pendentes;" in novo
+    and "if(__envioSemEspera){ __esperandoEdicao.clear(); return pendentes; }" in novo)
+chk("7. cada item conta uma vez, e checagem que falhou mantem o ultimo numero",
+    "totalReceber: unicos.size + abaixo.textos," in _c254("onedriveSalvarStatusPendente") and "if(incompleta){" in _c254("onedriveSalvarStatusPendente"))
+chk("8 e 9. projeto arquivado fora do recebimento rapido; reativado, recebe antes de enviar",
+    "STATE.oneDriveReceberPrimeiro[String(id)] = Date.now();" in novo and "if(onedriveEsperandoReceber(item))" in novo)
+chk("10. pasta antiga so deixa de ser LIDA: a rotina nao apaga nem grava nada na nuvem, e so age com tudo conferido na atual",
+    all(x not in _c254("onedriveAposentarPastasAntigas") for x in ["onedriveApagarBlob", "onedriveEnviarBlob", "DELETE", "fetch("])
+    and "__arvoreNuvemIncompleta || __conferirFila.length > 0" in _c254("onedriveAposentarPastasAntigas")
+    and "if(!tudoNaAtual) continue;" in _c254("onedriveAposentarPastasAntigas"))
+chk("copia antiga de mesmo tamanho (nomes de area trocados) e copia de conflito '(1)' nao entram no lugar do item",
+    "c.tamanho === arq.tamanho && c.mod <= onedriveVersaoDesde()" in novo and novo.count(r'.replace(/ \(\d+\)$/, "")') == 2)
+chk("nenhuma chamada nova que apague arquivo da nuvem",
+    novo.count('method: "DELETE"') == 1 and novo.count("await onedriveApagarBlob(") == orig.count("await onedriveApagarBlob("))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
