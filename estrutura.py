@@ -7187,6 +7187,8 @@ chk("10. pasta antiga so deixa de ser LIDA: a rotina nao apaga nem grava nada na
     and "if(!tudoNaAtual) continue;" in _c254("onedriveAposentarPastasAntigas"))
 chk("copia antiga de mesmo tamanho (nomes de area trocados) e copia de conflito '(1)' nao entram no lugar do item",
     "c.tamanho === arq.tamanho && c.mod <= onedriveVersaoDesde()" in novo and novo.count(r'.replace(/ \(\d+\)$/, "")') == 2)
+chk("a conferencia geral nao empurra para fora a memoria dos arquivos ja recusados (teto 4000 -> 12000)",
+    "if(chaves.length > 12000){" in _c254("onedriveMarcarJaExistente") and "chaves.slice(0, chaves.length-12000)" in _c254("onedriveMarcarJaExistente"))
 chk("nenhuma chamada nova que apague arquivo da nuvem",
     novo.count('method: "DELETE"') == 1 and novo.count("await onedriveApagarBlob(") == orig.count("await onedriveApagarBlob("))
 

@@ -8363,8 +8363,11 @@ function onedriveMarcarJaExistente(item){
     if(!STATE.oneDriveJaExistentes || typeof STATE.oneDriveJaExistentes !== "object") STATE.oneDriveJaExistentes = {};
     STATE.oneDriveJaExistentes[item.caminho] = (item.tamanho||0);
     const chaves = Object.keys(STATE.oneDriveJaExistentes);
-    if(chaves.length > 4000){ // teto de segurança — remove as entradas mais antigas do objeto
-      chaves.slice(0, chaves.length-4000).forEach(k=>{ delete STATE.oneDriveJaExistentes[k]; });
+    /* Teto era 4000. Entrada que sai daqui faz um arquivo já recusado (item
+       excluído, por exemplo) ser proposto de novo — e a conferência geral de
+       23/12/2026 acrescenta entradas. */
+    if(chaves.length > 12000){ // teto de segurança — remove as entradas mais antigas do objeto
+      chaves.slice(0, chaves.length-12000).forEach(k=>{ delete STATE.oneDriveJaExistentes[k]; });
     }
   }catch(e){}
 }
