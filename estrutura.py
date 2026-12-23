@@ -5209,7 +5209,7 @@ chk("pontos de restauracao: o ciclo de 2 min so le a lista quando precisa",
 chk("pontos de restauracao: o que eles guardam nao mudou",
     "const novo = { ts: Date.now(), motivo, resumo: resumoContagemEstado(STATE), dados: dadosEnxutos };" in novo)
 chk("miniaturas: so em quadros marcados, nunca no modulo de impressao",
-    novo.count("<img data-mini ") == 11  # 11/12/2026: +1, miniaturas do Aplicar em varios; 03/12/2026 (2): +1, faixa de miniaturas do visualizador do laudo; 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
+    novo.count("<img data-mini ") == 13  # 23/12/2026: +2, foto da linha e tira de fotos da validação da revisão (Linhas de vida); 11/12/2026: +1, miniaturas do Aplicar em varios; 03/12/2026 (2): +1, faixa de miniaturas do visualizador do laudo; 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
     and "data-mini" not in novo[novo.find("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO"):novo.find("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO")])
 chk("miniaturas: vivem so na memoria da aba (nada no banco nem na nuvem)",
     "const __miniCache = new Map();" in novo
@@ -6111,8 +6111,13 @@ chk("nenhuma tela da Apreciacao de Risco desenha o botao redondo direto (passa p
     all('class="fab-wrap"' not in _corpoDe(novo, n) and "sFabNovo(" in _corpoDe(novo, n) for n in ["screenSimplesProjetos", "screenSimplesAreas", "screenSimplesMaquinas", "screenSimplesTarefas", "screenSimplesRiscos"]))
 chk("as janelas de criar e editar sao as mesmas de antes (nenhuma acao nova inventada)",
     all(novo.count(x) >= orig.count(x) for x in ["App.abrirModalProjetoS(", "App.abrirModalAreaS(", "App.abrirModalMaquinaS(", "App.abrirModalTarefaS(", "App.abrirModalRiscoS("]))
+# 23/12/2026: a tela de validação da revisão (Linhas de vida) acrescenta a ela mesma em topBarChk (título e voltar)
+# e em chkLarguraTela; fora essas linhas, as funções continuam byte a byte.
+def _semValidar(txt):
+    txt = (txt or "").replace('"checklist-config-calculo", "checklist-validar"', '"checklist-config-calculo"')
+    return "\n".join(x for x in txt.split("\n") if "checklist-validar" not in x)
 chk("Linhas de vida intocado: topBarChk e bottomNavChk byte a byte",
-    _corpoDe(novo, "topBarChk") == _corpoDe(orig, "topBarChk") and _corpoDe(novo, "bottomNavChk") == _corpoDe(orig, "bottomNavChk"))
+    _semValidar(_corpoDe(novo, "topBarChk")) == _semValidar(_corpoDe(orig, "topBarChk")) and _corpoDe(novo, "bottomNavChk") == _corpoDe(orig, "bottomNavChk"))
 
 print("\n=== 193. LAYOUT DA APRECIACAO DE RISCO -- CONFIGURACOES (26/10/2026) ===")
 _cf = _corpoDe(novo, "screenSimplesConfig")
@@ -6131,7 +6136,7 @@ chk("menus dos cartoes (com Excluir) intocados",
 chk("arrastar com uma coluna usa a mesma conta de antes",
     "const meio = ds.rects[i].rect.top + ds.rects[i].rect.height/2;\n    if(finalY < meio){ novoIndex = i; break; }" in _corpoDe(novo, "finalizarDragGenerico"))
 chk("Linhas de vida intocado: chkAcoesCartao, chkLarguraTela e screenChkSetores byte a byte",
-    all(_corpoDe(novo, n) == _corpoDe(orig, n) for n in ["chkAcoesCartao", "chkLarguraTela", "screenChkSetores"]))
+    all(_semValidar(_corpoDe(novo, n)) == _semValidar(_corpoDe(orig, n)) for n in ["chkAcoesCartao", "chkLarguraTela", "screenChkSetores"]))
 
 print("\n=== 195. LAYOUT DA APRECIACAO DE RISCO -- LAUDO A4 (26/10/2026) ===")
 _mi = novo.find("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO — BLOCO REMOVÍVEL"); _mf = novo.find("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO")

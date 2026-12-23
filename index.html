@@ -1339,6 +1339,52 @@ del.rev-sai{color:#c62828;text-decoration:line-through;}
   .chk-laudo-sumario,.chk-laudo-pagina,.chk-laudo-linha2,.chk-laudo-checklist{page-break-before:always;}
 }
 </style>
+<style>
+/* Validar a revisão do Claude, seção por seção (Linhas de vida, 23/12/2026) */
+@media (max-width:999px){.cv-topo{position:static}}
+.cv-topo-row{display:flex;align-items:center;gap:10px}
+.cv-th{width:52px;height:40px;object-fit:cover;border-radius:7px;cursor:zoom-in;flex-shrink:0}
+.cv-topo-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.cv-topo-txt span{font-size:10px;font-weight:800;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-topo-txt b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.cv-chip{border:none;border-radius:7px;padding:5px 8px;font-size:12px;font-weight:800;cursor:pointer;min-width:38px}
+.cv-chip.atual{box-shadow:0 0 0 2px var(--ink)}
+.cv-chip.fora{opacity:.4}
+.cv-topo-acoes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px}
+.cv-filtros{display:flex;gap:2px;background:var(--bg-soft);border-radius:8px;padding:2px;margin-right:auto}
+.cv-filtros button{border:none;background:none;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:700;color:var(--ink-dim);cursor:pointer}
+.cv-filtros button.ativo{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.cv-cab{display:flex;align-items:center;gap:10px;margin:14px 2px 8px;font-size:15px}
+.cv-cab b{flex:1}
+.cv-grid{display:grid;grid-template-columns:1fr;gap:12px;align-items:start}
+@media (min-width:1000px){.cv-grid{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}.cv-campo{position:sticky;top:calc(var(--lcl-topo,72px) + var(--cv-topo,150px) + 16px);max-height:calc(100vh - var(--lcl-topo,72px) - var(--cv-topo,150px) - 90px);overflow:auto}.cv-atalhos{display:block}}
+.cv-tit{font-weight:800;font-size:14px;margin-bottom:8px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.cv-foto{position:relative;background:#14162b;border-radius:10px;overflow:hidden}
+.cv-foto img{display:block;width:100%;max-height:340px;object-fit:contain;cursor:zoom-in}
+.cv-foto span{position:absolute;left:8px;bottom:8px;background:rgba(20,22,43,.8);color:#fff;font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:6px}
+.cv-tira{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding-bottom:2px}
+.cv-tira button{flex-shrink:0;border:2px solid transparent;border-radius:8px;padding:0;background:none;cursor:pointer;position:relative;overflow:hidden}
+.cv-tira button.ativa{border-color:var(--accent)}
+.cv-tira img{width:72px;height:54px;object-fit:cover;display:block}
+.cv-tira em{position:absolute;left:0;right:0;bottom:0;background:rgba(20,22,43,.75);color:#fff;font-size:9.5px;font-style:normal;font-weight:800;text-align:center}
+.cv-semfoto{font-size:12.5px;color:var(--ink-faint);font-style:italic;padding:6px 0}
+.cv-respostas{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.cv-res{font-size:13px}
+.cv-item{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.4}
+.cv-st{flex-shrink:0;color:#fff;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;min-width:58px;text-align:center}
+.cv-num{font-weight:800;color:var(--ink-faint)}
+.cv-mot{margin-top:2px;color:#B3261E;font-weight:700}
+.cv-nota{margin-top:2px;color:var(--ink-dim)}
+.cv-opcoes{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.cv-opcoes .op-edit{grid-column:1 / -1}
+.cv-ins{background:#C9F0CF;color:#0B4F1A;border-radius:3px;padding:0 1px}
+.cv-del{background:#FBD5D2;color:#8A1C12;text-decoration:line-through;border-radius:3px;padding:0 1px}
+.cv-dif{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-dim);margin:-2px 0 8px;cursor:pointer}
+.cv-decidido{display:flex;align-items:center;gap:6px;font-weight:800;color:#2E7D32;margin-bottom:8px}
+.cv-fontes{font-size:12.5px;line-height:1.5;white-space:pre-wrap;background:#fff8e6;padding:6px 8px;border-radius:8px;margin-top:6px}
+.cv-topo{position:sticky;top:calc(var(--lcl-topo,72px) + 6px);z-index:12;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 4px 12px rgba(30,33,72,.06)}
+</style>
 <script>
 /*! @azure/msal-browser v2.38.3 2023-10-27 */
 "use strict";!function(e,t){"object"==typeof exports&&"undefined"!=typeof module?t(exports):"function"==typeof define&&define.amd?define(["exports"],t):t((e="undefined"!=typeof globalThis?globalThis:e||self).msal={})}(this,(function(e){
@@ -15242,6 +15288,7 @@ function renderChecklistModulo(){
     else if(s==="checklist-busca") body = screenChkBusca();
     else if(s==="checklist-pronto") body = screenChkPronto();
     else if(s==="checklist-revisao") body = screenChkRevisao();
+    else if(s==="checklist-validar") body = screenChkValidar();
     else if(s==="checklist-config-backup") body = screenSimplesConfigBackup();
     else if(s==="checklist-config-empresa") body = screenSimplesConfigEmpresa();
     else if(s==="checklist-config-calculo") body = screenChkCalculo();
@@ -15262,7 +15309,7 @@ function renderChecklistModulo(){
     ${(s==='checklist-laudo' || s==='checklist-laudo-linha') ? '' : bottomNavChk()}
   `;
   if(s==='checklist-modelo-form') chkModeloAjustarAlturas();
-  if(s==='checklist-laudo-linha'){ const tb = app.querySelector(".topbar"); if(tb) document.documentElement.style.setProperty("--lcl-topo", tb.offsetHeight + "px"); }
+  if(s==='checklist-laudo-linha' || s==='checklist-validar'){ const tb = app.querySelector(".topbar"); if(tb) document.documentElement.style.setProperty("--lcl-topo", tb.offsetHeight + "px"); const cvt = app.querySelector(".cv-topo"); if(cvt) document.documentElement.style.setProperty("--cv-topo", cvt.offsetHeight + "px"); }
   if(s==='checklist-preencher'){
     const t = app.querySelector(".chk-tabs");
     if(t){
@@ -15279,7 +15326,7 @@ function renderChecklistModulo(){
 /* Largura das telas no computador: listas em duas colunas; demais telas mais largas. O preenchimento em campo e a finalização ficam como estão. */
 function chkLarguraTela(s){
   if(["checklist-projetos", "checklist-setores", "checklist-linhas", "checklist-modelos"].includes(s)) return "chk-largo";
-  if(["checklist-config-calculo"].includes(s)) return "chk-largo-1";
+  if(["checklist-config-calculo", "checklist-validar"].includes(s)) return "chk-largo-1";
   if(["checklist-config", "checklist-config-ia", "checklist-config-backup", "checklist-config-empresa", "checklist-pronto", "checklist-revisao", "checklist-busca", "checklist-nova-linha", "checklist-setor-form"].includes(s)) return "chk-medio";
   return "";
 }
@@ -15293,6 +15340,7 @@ function topBarChk(){
     "checklist-busca": ["Buscar", "Projetos, linhas e itens"],
     "checklist-pronto": ["Conferir antes do laudo", "Projeto"],
     "checklist-revisao": ["Revisão com o Claude", "Projeto"],
+    "checklist-validar": ["Validar a revisão", "Revisão com o Claude"],
     "checklist-config-backup": ["Backup", "Configurações"],
     "checklist-config-empresa": ["Empresa e Responsáveis", "Configurações"],
     "checklist-config-calculo": ["Planilha de cálculo", "Zona livre de queda"],
@@ -15326,6 +15374,7 @@ function topBarChk(){
   if(s==="checklist-laudo") backTarget = "checklist-setores";
   if(s==="checklist-config" || s==="checklist-busca") backTarget = "checklist-projetos";
   if(s==="checklist-pronto" || s==="checklist-revisao") backTarget = "checklist-setores";
+  if(s==="checklist-validar") backTarget = __chkValOrigem || "checklist-revisao";
   if(s==="checklist-config-backup" || s==="checklist-config-empresa" || s==="checklist-config-calculo" || s==="checklist-config-ia") backTarget = "checklist-config";
   let action = "";
   const btnBusca = `<button class="icon-btn" style="color:var(--on-bar)" onclick="App.go('checklist-busca')" title="Buscar" aria-label="Buscar">${ic('search')}</button>`;
@@ -18699,6 +18748,221 @@ function lclRevisaoResultadoHtml(r, opc){
   return `<div style="margin-top:10px;font-weight:800;font-size:13.5px">${mudaram.length} de ${itens.length} com mudança${r.invalidos ? " · " + r.invalidos + " trecho(s) ignorado(s)" : ""}</div>
     ${r.notas ? `<div class="card card-pad" style="margin-top:8px;border-left:4px solid #E94E1B;border-radius:0 12px 12px 0"><b>Notas do Claude</b><div style="font-size:12.5px;line-height:1.5;white-space:pre-wrap;margin-top:4px">${escapeHtml(r.notas)}</div></div>` : ""}
     ${itens.map(cartao).join("")}${botoes}`;
+}
+/* ---------- Validar a revisão do Claude, seção por seção (23/12/2026) ----------
+   No mesmo jeito da revisão do NR-12: uma seção por vez. À esquerda, o que foi feito em campo (fotos com o mesmo
+   número citado no texto, respostas, motivos e nota do inspetor); à direita, os cartões "Texto atual do laudo",
+   "Sugestão da IA" e "Seu texto editado". O cartão verde é o que vai para o laudo ao tocar em Aplicar. Cada decisão
+   grava na hora (aplicar = lclRevisaoAplicarItens, manter o atual = lclRevisaoDescartarPendente), então dá para parar
+   e voltar depois; "Desfazer" devolve o texto de antes e a sugestão volta a aguardar decisão.
+   __chkVal guarda só a navegação da tela: ordem das seções de cada linha, o que foi decidido nesta visita, o cartão
+   escolhido e o rascunho de cada seção (chave = idDaLinha|idDaSeção). */
+let __chkVal = { ordem: {}, info: {}, decid: {}, fonte: {}, rascunho: {}, editando: null, fotoIdx: 0, filtro: "pend" };
+let __chkValOrigem = null;
+const CHK_VAL_FILTROS = [["pend", "A decidir"], ["aviso", "Com aviso"], ["feitos", "Decididos"], ["todos", "Todos"]];
+function chkValChave(l, id){ return l.id + "|" + id; }
+function chkValLinha(){ return STATE.ui.chkValLinhaId ? chkAcharLinhaPorId(STATE, STATE.ui.chkValLinhaId) : null; }
+function chkValPendente(l, id){ return ((l && l.revisaoPendente && l.revisaoPendente.itens) || []).find(x=> x.id === id) || null; }
+/* Ordem das seções da revisão de uma linha (a da tela do laudo, conclusão no fim). Quem já estava na lista continua,
+   mesmo depois de decidido; uma revisão nova importada depois entra no fim. */
+function chkValPreparar(l){
+  const pos = (x)=> x.tipo === "conclusao" ? 9999 : Math.max(0, (l.modeloSnapshot || []).findIndex(s=> s.id === x.id));
+  const pend = ((l.revisaoPendente && l.revisaoPendente.itens) || []).slice().sort((a, b)=> pos(a) - pos(b));
+  const ordem = __chkVal.ordem[l.id] || [];
+  const info = __chkVal.info[l.id] || {};
+  pend.forEach(x=>{
+    if(!ordem.includes(x.id)) ordem.push(x.id);
+    info[x.id] = { tipo: x.tipo, id: x.id, num: x.num, titulo: x.titulo, depois: x.depois };
+  });
+  ordem.sort((a, b)=> pos(info[a] || {}) - pos(info[b] || {}));
+  __chkVal.ordem[l.id] = ordem; __chkVal.info[l.id] = info;
+  return ordem;
+}
+/* Situação de uma seção na revisão: pend | ok | edit | no | "" (saiu da pendência por outro caminho) */
+function chkValEstado(l, id){
+  const d = __chkVal.decid[chkValChave(l, id)];
+  if(chkValPendente(l, id)) return "pend";
+  return d ? d.st : "";
+}
+/* Texto que vale hoje no laudo para a seção (o automático ou o editado) */
+function chkValTextoAtual(l, id){
+  const it = lclRevisaoItens(l).find(x=> x.id === id);
+  return it ? it.atual : "";
+}
+function chkValAvisos(l, id){
+  const x = chkValPendente(l, id); if(!x) return [];
+  return lclRevisaoAvisosDoTexto(chkValTextoAtual(l, id), x.depois);
+}
+function chkValVisiveis(l){
+  const f = __chkVal.filtro;
+  return chkValPreparar(l).filter(id=>{
+    const st = chkValEstado(l, id);
+    if(f === "pend") return st === "pend";
+    if(f === "aviso") return st === "pend" && chkValAvisos(l, id).length > 0;
+    if(f === "feitos") return st !== "pend";
+    return true;
+  });
+}
+/* Linhas do projeto com revisão para validar (ou já visitadas nesta tela, para poder voltar a elas) */
+function chkValLinhasNav(proj){
+  return (proj ? chkRevLinhasDoProjeto(proj) : []).filter(x=> (x.linha.revisaoPendente && (x.linha.revisaoPendente.itens || []).length) || __chkVal.ordem[x.linha.id]);
+}
+function chkValSecaoAtual(l){
+  const ordem = chkValPreparar(l), vis = chkValVisiveis(l);
+  if(STATE.ui.chkValSecId && ordem.includes(STATE.ui.chkValSecId)) return STATE.ui.chkValSecId;
+  return vis[0] || ordem.find(id=> chkValEstado(l, id) === "pend") || ordem[0] || null;
+}
+/* Fotos da seção na ordem e com o número que o laudo usa ("Foto 3.4.2") */
+function chkValFotos(l, id){
+  const sec = (l.modeloSnapshot || []).find(s=> s.id === id);
+  if(!sec){ return lclTemFoto(l.fotoAmpla) || (l.fotoAmpla && String(l.fotoAmpla).length) ? [{ src: l.fotoAmpla, rot: "Vista geral" }] : []; }
+  const num = lclNumeroSecao(l, id);
+  return chkFotosDaSecao(sec, l).fotos.map((f, i)=> ({ src: f, rot: "Foto " + num + "." + (i + 1) }));
+}
+/* Coluna da esquerda: o que foi feito em campo nesta seção */
+function chkValCampoHtml(l, id, info){
+  const fotos = chkValFotos(l, id);
+  const k = Math.min(Math.max(0, __chkVal.fotoIdx || 0), Math.max(0, fotos.length - 1));
+  const galeria = fotos.length ? `<div class="cv-foto"><img data-imgref="${imgReg(fotos[k].src)}" onclick="App.verFotoReg(this)" title="Abrir em tela cheia"><span>${escapeHtml(fotos[k].rot)}${fotos.length > 1 ? " · " + (k + 1) + " de " + fotos.length : ""}</span></div>
+      ${fotos.length > 1 ? `<div class="cv-tira">${fotos.map((f, i)=> `<button class="${i === k ? "ativa" : ""}" onclick="App.chkValFoto(${i})" title="${escapeHtml(f.rot)}"><img data-mini data-imgref="${imgReg(f.src)}"><em>${escapeHtml(f.rot.replace("Foto ", ""))}</em></button>`).join("")}</div>` : ""}`
+    : `<div class="cv-semfoto">Sem foto nesta seção.</div>`;
+  let respostas = "";
+  if(info.tipo === "conclusao"){
+    const res = lclResultado(l), pk = lclParecer(l), par = pk ? LCL_PARECERES[pk] : null;
+    const ncs = lclNaoConformidades(l);
+    respostas = `<div class="cv-res">${par ? `<b>Parecer: ${escapeHtml(par.rot)}</b> · ` : ""}${res.ok} atendem · ${res.nok} não atendem · ${res.na} não se aplicam</div>
+      ${ncs.map(x=> `<div class="cv-item"><span class="cv-st" style="background:${LCL_PRI_COR[x.prioridade] || "#8A8CA3"}">${escapeHtml(x.num)}</span><div><b>${escapeHtml(x.secao)}</b>${x.motivos.length ? `<div class="cv-mot">${x.motivos.map(m=> escapeHtml(m)).join("; ")}</div>` : ""}</div></div>`).join("")}`;
+  }else{
+    const sec = (l.modeloSnapshot || []).find(s=> s.id === id);
+    respostas = ((sec && sec.itens) || []).map((it, ii)=>{
+      const e = chkItemExec(l, it.id) || {};
+      const meta = CHK_STATUS_META[e.conforme] || { curto: "Sem resposta", cor: "#B26A00" };
+      const mot = e.conforme === "naoAtende" ? (e.motivosSelecionados || []) : [];
+      const nota = String(e.observacao || "").trim();
+      return `<div class="cv-item"><span class="cv-st" style="background:${meta.cor}">${escapeHtml(meta.curto)}</span><div><span class="cv-num">${escapeHtml(lclNumItem(l, sec, ii))}</span> ${escapeHtml(it.descricao || "")}
+        ${mot.length ? `<div class="cv-mot">${mot.map(m=> escapeHtml(m)).join("; ")}</div>` : ""}${nota ? `<div class="cv-nota"><b>Nota do inspetor:</b> ${escapeHtml(nota)}</div>` : ""}</div></div>`;
+    }).join("") || `<div class="cv-semfoto">Sem perguntas nesta seção.</div>`;
+  }
+  return `<div class="card card-pad cv-campo"><div class="cv-tit">Em campo</div>${galeria}<div class="cv-respostas">${respostas}</div></div>`;
+}
+/* Diferença palavra a palavra entre o texto atual e a sugestão (maior subsequência comum). Devolve o HTML dos dois
+   lados: no atual, o que saiu fica riscado; na sugestão, o que entrou fica marcado. Texto grande demais = sem destaque. */
+function chkValDiferencas(a, b){
+  const ta = String(a || "").split(/(\s+)/), tb = String(b || "").split(/(\s+)/);
+  const pa = ta.filter((x, i)=> i % 2 === 0), pb = tb.filter((x, i)=> i % 2 === 0);
+  const n = pa.length, m = pb.length;
+  if(n * m > 900000) return null;
+  const L = Array.from({ length: n + 1 }, ()=> new Uint16Array(m + 1));
+  for(let i = n - 1; i >= 0; i--) for(let j = m - 1; j >= 0; j--) L[i][j] = pa[i] === pb[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ea = [], eb = [];
+  let i = 0, j = 0;
+  while(i < n || j < m){
+    if(i < n && j < m && pa[i] === pb[j]){ ea.push([pa[i], 0]); eb.push([pb[j], 0]); i++; j++; }
+    else if(j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])){ eb.push([pb[j], 1]); j++; }
+    else { ea.push([pa[i], 1]); i++; }
+  }
+  const monta = (lista, cls)=>{
+    let out = "", aberto = false;
+    lista.forEach(([w, muda], k)=>{
+      if(!muda && aberto){ out += "</span>"; aberto = false; }
+      if(k) out += " ";
+      if(muda && !aberto){ out += `<span class="${cls}">`; aberto = true; }
+      out += escapeHtml(w);
+    });
+    return out + (aberto ? "</span>" : "");
+  };
+  return { atual: monta(ea, "cv-del"), ia: monta(eb, "cv-ins") };
+}
+let __chkValDif = true;
+/* Coluna da direita: os três cartões, como na revisão do NR-12 */
+function chkValTextosHtml(l, id, info){
+  const chave = chkValChave(l, id), st = chkValEstado(l, id), x = chkValPendente(l, id);
+  const atual = chkValTextoAtual(l, id);
+  const editando = __chkVal.editando === chave;
+  const rasc = __chkVal.rascunho[chave];
+  if(st !== "pend"){
+    const d = __chkVal.decid[chave];
+    const rot = st === "no" ? "Mantido o texto que já estava no laudo" : st === "edit" ? "Aplicado o seu texto editado" : st === "ok" ? "Aplicada a sugestão da IA" : "Esta seção já não aguarda decisão";
+    return `<div class="card card-pad cv-textos"><div class="cv-tit">Texto do laudo ${laudoBadge(st || "")}</div>
+      <div class="cv-decidido">${ic('check')} ${rot}</div>
+      <div class="laudo-opcao sel" style="cursor:default"><div class="laudo-opcao-cab"><span class="laudo-opcao-rot"><i></i>Vale no laudo</span></div><div class="laudo-opcao-txt">${escapeHtml(atual)}</div></div>
+      ${d ? `<div class="laudo-aplicar-barra"><button class="btn btn-secondary btn-sm" onclick="App.chkValDesfazer()">${ic('back')} Desfazer a decisão</button><span style="font-size:12px;color:var(--ink-dim)">O texto de antes volta e a sugestão volta a aguardar.</span></div>` : ""}
+    </div>`;
+  }
+  const fonte = editando ? "edit" : (__chkVal.fonte[chave] || (rasc ? "edit" : "ia"));
+  const avisos = chkValAvisos(l, id);
+  const dif = __chkValDif && x ? chkValDiferencas(atual, x.depois) : null;
+  const cartao = (k, rot, texto)=>{
+    const corpo = dif && k === "atual" ? dif.atual : dif && k === "ia" ? dif.ia : escapeHtml(texto);
+    const sel = fonte === k;
+    return `<div class="laudo-opcao op-${k === "atual" ? "campo" : k}${sel ? " sel" : ""}"${sel ? "" : ` role="button" tabindex="0" title="Usar este texto no laudo" onclick="App.chkValSelecionar('${k}')" onkeydown="if(event.key==='Enter')this.click()"`}>
+      <div class="laudo-opcao-cab"><span class="laudo-opcao-rot"><i></i>${escapeHtml(rot)}</span><span class="laudo-opcao-acoes"><button type="button" class="laudo-opcao-lapis" title="Editar a partir deste texto" aria-label="Editar a partir deste texto" onclick="event.stopPropagation();App.chkValEditarDe('${k}')">${ic('edit')}</button><span class="laudo-opcao-radio"></span></span></div>
+      <div class="laudo-opcao-txt">${corpo}</div>
+      ${k === "ia" ? lclRevisaoAvisosHtml(avisos) : ""}
+    </div>`;
+  };
+  let edit = "";
+  if(editando){
+    edit = `<div class="laudo-opcao op-edit sel editando"><div class="laudo-opcao-cab"><span class="laudo-opcao-rot"><i></i>Seu texto editado</span><span class="laudo-opcao-acoes"><span class="laudo-opcao-radio"></span></span></div>
+      <textarea id="chkValEdit" oninput="App.chkValRascunho(this.value)">${escapeHtml(rasc == null ? "" : rasc)}</textarea>
+      ${lclRevisaoAvisosHtml(lclRevisaoAvisosDoTexto(atual, rasc || ""))}
+      <div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-primary btn-sm" style="flex:1" onclick="App.chkValAplicar()">${ic('check')} Aplicar meu texto</button><button class="btn btn-secondary btn-sm" onclick="App.chkValCancelarEdicao()">Cancelar</button></div></div>`;
+  }else if(rasc != null){
+    edit = cartao("edit", "Seu texto editado", rasc);
+  }
+  const barra = fonte === "atual"
+    ? `<button class="btn btn-primary btn-sm" onclick="App.chkValManter()">${ic('check')} Manter o texto atual</button>`
+    : editando ? "" : `<button class="btn btn-primary btn-sm" onclick="App.chkValAplicar()">${ic('check')} Aplicar</button><button class="btn btn-ghost btn-sm" onclick="App.chkValManter()">${ic('close')} Manter o atual</button>`;
+  return `<div class="card card-pad cv-textos"><div class="cv-tit">Qual texto vai para o laudo ${laudoBadge("pend")}</div>
+    <label class="cv-dif"><input type="checkbox" ${__chkValDif ? "checked" : ""} onchange="App.chkValDif(this.checked)"> Destacar o que a IA mudou (<span class="cv-del">saiu</span> <span class="cv-ins">entrou</span>)</label>
+    <div class="laudo-opcoes cv-opcoes">${cartao("atual", info.tipo === "conclusao" ? "Conclusão atual do laudo" : "Texto atual do laudo", atual)}${cartao("ia", "Sugestão da IA", x ? x.depois : "")}${edit}</div>
+    ${x && x.fontes ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700">De onde o Claude tirou cada parágrafo</summary><div class="cv-fontes">${escapeHtml(x.fontes)}</div></details>` : ""}
+    ${barra ? `<div class="laudo-aplicar-barra">${barra}</div>` : ""}
+  </div>`;
+}
+function screenChkValidar(){
+  const l = chkValLinha(), proj = getCurrentChkProjeto();
+  if(!l) return `<div class="empty">${ic('warn')}<h3>Linha não encontrada</h3><p>Ela pode ter sido excluída ou movida.</p><button class="btn btn-primary" style="margin-top:12px" onclick="App.go('checklist-revisao')">${ic('back')} Voltar</button></div>`;
+  const ordem = chkValPreparar(l);
+  const id = chkValSecaoAtual(l);
+  if(id !== STATE.ui.chkValSecId){ STATE.ui.chkValSecId = id; __chkVal.fotoIdx = 0; }
+  const linhas = chkValLinhasNav(proj), pos = linhas.findIndex(x=> x.linha.id === l.id);
+  const setor = pos >= 0 ? linhas[pos].setor : "";
+  const nPend = ordem.filter(s=> chkValEstado(l, s) === "pend").length;
+  const outraPend = linhas.some(x=> x.linha.id !== l.id && x.linha.revisaoPendente && (x.linha.revisaoPendente.itens || []).length);
+  const lote = lclRevisaoLoteSemAviso([l]);
+  const vis = chkValVisiveis(l);
+  const corSt = (st)=> st === "pend" ? "pend" : st || "";
+  const chips = ordem.map(s=>{
+    const inf = __chkVal.info[l.id][s] || {}, st = chkValEstado(l, s);
+    const rot = inf.tipo === "conclusao" ? "Concl." : (inf.num || "?");
+    const aviso = st === "pend" && chkValAvisos(l, s).length;
+    return `<button class="cv-chip${s === id ? " atual" : ""}${vis.includes(s) ? "" : " fora"}" style="background:${LAUDO_ST_FUNDO[corSt(st)]};color:${LAUDO_ST_COR[corSt(st)]}" onclick="App.chkValIr('${s}')" title="${escapeHtml((inf.tipo === "conclusao" ? "Conclusão" : (inf.num || "") + " " + (inf.titulo || "")) + " — " + LAUDO_ST_ROTULO[corSt(st)])}">${escapeHtml(rot)}${aviso ? "!" : ""}</button>`;
+  }).join("");
+  const info = (id && __chkVal.info[l.id][id]) || {};
+  const vazio = !id;
+  const notas = l.revisaoPendente && l.revisaoPendente.notas;
+  return `
+  <div class="cv-topo">
+    <div class="cv-topo-row">
+      ${l.fotoAmpla ? `<img data-mini class="cv-th" data-imgref="${imgReg(l.fotoAmpla)}" onclick="App.verFotoReg(this)" title="Vista geral">` : ""}
+      <div class="cv-topo-txt"><span>${escapeHtml(setor)}</span><b>${escapeHtml(l.nome || "Linha")}</b></div>
+      <span class="stat-pill${nPend ? " alert pend" : ""}">${nPend ? nPend + (nPend === 1 ? " a decidir" : " a decidir") : "tudo decidido"}</span>
+      ${linhas.length > 1 ? `<div class="laudo-topo-nav"><button ${pos <= 0 ? "disabled" : ""} onclick="App.chkValLinhaPasso(-1)" title="Linha anterior" aria-label="Linha anterior">${ic('back')}</button><span>${pos + 1}/${linhas.length}</span><button ${pos >= linhas.length - 1 ? "disabled" : ""} onclick="App.chkValLinhaPasso(1)" title="Próxima linha" aria-label="Próxima linha">${ic('arrowR')}</button></div>` : ""}
+    </div>
+    <div class="cv-chips">${chips}</div>
+    <div class="cv-topo-acoes">
+      <div class="cv-filtros">${CHK_VAL_FILTROS.map(([k, r])=> `<button class="${__chkVal.filtro === k ? "ativo" : ""}" onclick="App.chkValFiltro('${k}')">${r}</button>`).join("")}</div>
+      ${nPend || outraPend ? `<button class="btn btn-secondary btn-sm" onclick="App.chkValProximo()" title="Próxima seção que aguarda decisão (tecla P)">${ic('arrowR')} Próximo pendente</button>` : ""}
+      ${lote.textos ? `<button class="btn btn-secondary btn-sm" onclick="App.chkValLoteLinha()" title="Aplicar nesta linha as sugestões que passaram nas conferências do app">${ic('check')} Aplicar os ${lote.textos} sem aviso</button>` : ""}
+    </div>
+  </div>
+  ${notas ? `<details class="card card-pad" style="margin-top:10px"><summary style="cursor:pointer;font-weight:800;font-size:13px">Notas do Claude sobre esta linha</summary><div class="cv-fontes">${escapeHtml(notas)}</div></details>` : ""}
+  ${vazio ? `<div class="card card-pad" style="margin-top:10px;text-align:center"><b>Nada a decidir nesta linha.</b>${outraPend ? `<div style="margin-top:8px"><button class="btn btn-primary" onclick="App.chkValProximo()">${ic('arrowR')} Ir para a próxima linha com revisão</button></div>` : ""}</div>` : `
+  <div class="cv-cab"><b>${escapeHtml(info.tipo === "conclusao" ? "Conclusão" : (info.num || "") + "  " + (info.titulo || ""))}</b>
+    <div class="laudo-topo-nav"><button ${vis.indexOf(id) <= 0 ? "disabled" : ""} onclick="App.chkValPasso(-1)" title="Seção anterior (seta ←)" aria-label="Seção anterior">${ic('back')}</button><span>${vis.indexOf(id) >= 0 ? vis.indexOf(id) + 1 + "/" + vis.length : "–"}</span><button ${vis.indexOf(id) < 0 || vis.indexOf(id) >= vis.length - 1 ? "disabled" : ""} onclick="App.chkValPasso(1)" title="Próxima seção (seta →)" aria-label="Próxima seção">${ic('arrowR')}</button></div></div>
+  <div class="cv-grid">${chkValCampoHtml(l, id, info)}${chkValTextosHtml(l, id, info)}</div>`}
+  <div class="laudo-atalhos cv-atalhos">Atalhos no computador: <kbd>←</kbd> <kbd>→</kbd> seção anterior/próxima · <kbd>P</kbd> próximo pendente · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> aplica o cartão escolhido.</div>`;
 }
 /* Itens guardados como pendência, com o "antes" de agora (e aviso se o texto mudou desde a resposta do Claude). */
 function lclRevisaoPendenteParaConferir(l){
@@ -30244,6 +30508,19 @@ window.addEventListener("keydown", (e)=>{
 /* Visualizador de fotos da linha (03/12/2026): no computador, as setas trocam
    de foto e o Esc fecha. O atalho acima (setas = linha anterior/próxima) já
    fica calado enquanto o visualizador está aberto — os dois não brigam. */
+/* Atalhos da tela de validação da revisão (Linhas de vida) */
+window.addEventListener("keydown", (e)=>{
+  try{
+    if(!STATE || !STATE.ui || STATE.ui.screen !== "checklist-validar") return;
+    if(document.getElementById("overlayInner") || document.querySelector(".lightbox")) return;
+    if((e.ctrlKey || e.metaKey) && e.key === "Enter"){ e.preventDefault(); App.chkValAplicar(); return; }
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target, tag = t && t.tagName;
+    if(tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || (t && t.isContentEditable)) return;
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){ e.preventDefault(); App.chkValPasso(e.key === "ArrowRight" ? 1 : -1); }
+    else if(e.key === "p" || e.key === "P"){ e.preventDefault(); App.chkValProximo(); }
+  }catch(err){}
+});
 window.addEventListener("keydown", (e)=>{
   try{
     const v = document.getElementById("laudoViewer"); if(!v) return;
@@ -38753,8 +39030,113 @@ Devolver agora?`)) return;
     if(!lclRevisaoDesfazer(l, revId)){ toast("Essa revisão não pode ser desfeita", false); return; }
     App.lclRevisarDepois("Voltou ao texto de antes (o texto que valia fica no histórico)");
   },
-  /* Validar a revisão guardada de uma linha (da lista de linhas, da tela de revisão ou do laudo) */
+  /* Validar a revisão guardada de uma linha (da lista de linhas, da tela de revisão ou do laudo): abre a tela de
+     validação seção por seção. */
   chkRevValidarLinha(id){
+    const l = chkAcharLinhaPorId(STATE, id); if(!l || !l.revisaoPendente) return;
+    if(document.getElementById("overlayInner")) App.fecharModal();
+    (STATE.checklists.projetos || []).forEach(p=> (p.setores || []).forEach(s=> (s.linhas || []).forEach(x=>{ if(x.id === id){ STATE.ui.chkProjetoId = p.id; STATE.ui.chkSetorId = s.id; } })));
+    if(STATE.ui.screen !== "checklist-validar") __chkValOrigem = STATE.ui.screen;
+    STATE.ui.chkValLinhaId = id; STATE.ui.chkValSecId = null; __chkVal.fotoIdx = 0; __chkVal.editando = null;
+    App.go("checklist-validar");
+  },
+  chkValIr(secId){ STATE.ui.chkValSecId = secId; __chkVal.fotoIdx = 0; __chkVal.editando = null; render(); window.scrollTo(0, 0); },
+  chkValFoto(i){ __chkVal.fotoIdx = i; render(); },
+  chkValDif(v){ __chkValDif = !!v; render(); },
+  chkValFiltro(k){ __chkVal.filtro = k; const l = chkValLinha(); if(l){ const v = chkValVisiveis(l); if(v.length && !v.includes(STATE.ui.chkValSecId)) STATE.ui.chkValSecId = v[0]; } render(); },
+  chkValPasso(d){
+    const l = chkValLinha(); if(!l) return;
+    const v = chkValVisiveis(l), i = v.indexOf(STATE.ui.chkValSecId), alvo = v[i + d];
+    if(alvo) App.chkValIr(alvo);
+  },
+  chkValLinhaPasso(d){
+    const linhas = chkValLinhasNav(getCurrentChkProjeto()), i = linhas.findIndex(x=> x.linha.id === STATE.ui.chkValLinhaId), alvo = linhas[i + d];
+    if(!alvo) return;
+    STATE.ui.chkValLinhaId = alvo.linha.id; STATE.ui.chkValSecId = null; __chkVal.fotoIdx = 0; __chkVal.editando = null;
+    render(); window.scrollTo(0, 0);
+  },
+  /* Próxima seção que aguarda decisão: nesta linha (depois da atual, dando a volta) ou na próxima linha com revisão */
+  chkValProximo(){
+    const l = chkValLinha(); if(!l) return;
+    const ordem = chkValPreparar(l), i = ordem.indexOf(STATE.ui.chkValSecId);
+    const nesta = ordem.slice(i + 1).concat(ordem.slice(0, Math.max(0, i))).find(s=> chkValEstado(l, s) === "pend");
+    if(nesta){ App.chkValIr(nesta); return; }
+    const linhas = chkValLinhasNav(getCurrentChkProjeto()), p = linhas.findIndex(x=> x.linha.id === l.id);
+    const outra = linhas.slice(p + 1).concat(linhas.slice(0, Math.max(0, p))).find(x=> x.linha.id !== l.id && x.linha.revisaoPendente && (x.linha.revisaoPendente.itens || []).length);
+    if(!outra){ toast("Tudo decidido: não há mais revisão aguardando", true); render(); return; }
+    STATE.ui.chkValLinhaId = outra.linha.id; STATE.ui.chkValSecId = null; __chkVal.fotoIdx = 0; __chkVal.editando = null;
+    if(__chkVal.filtro === "feitos") __chkVal.filtro = "pend";
+    render(); window.scrollTo(0, 0);
+  },
+  chkValSelecionar(k){ const l = chkValLinha(); if(!l) return; __chkVal.fonte[chkValChave(l, STATE.ui.chkValSecId)] = k; __chkVal.editando = null; render(); },
+  chkValEditarDe(k){
+    const l = chkValLinha(), id = STATE.ui.chkValSecId; if(!l || !id) return;
+    const chave = chkValChave(l, id), x = chkValPendente(l, id);
+    const base = k === "atual" ? chkValTextoAtual(l, id) : k === "ia" ? (x ? x.depois : "") : (__chkVal.rascunho[chave] || "");
+    __chkVal.rascunho[chave] = base; __chkVal.fonte[chave] = "edit"; __chkVal.editando = chave;
+    render();
+    setTimeout(()=>{ const ta = document.getElementById("chkValEdit"); if(ta){ ta.focus(); try{ ta.setSelectionRange(ta.value.length, ta.value.length); }catch(e){} } }, 30);
+  },
+  chkValRascunho(v){ const l = chkValLinha(); if(l) __chkVal.rascunho[chkValChave(l, STATE.ui.chkValSecId)] = v; },
+  chkValCancelarEdicao(){
+    const l = chkValLinha(); if(!l) return;
+    const chave = chkValChave(l, STATE.ui.chkValSecId);
+    __chkVal.editando = null;
+    if(!String(__chkVal.rascunho[chave] || "").trim()){ delete __chkVal.rascunho[chave]; __chkVal.fonte[chave] = "ia"; }
+    render();
+  },
+  chkValDepois(msg){
+    marcarAlterado();
+    __lclPaginas = []; __lclHtml = ""; __lclParaLinha = null;
+    __chkVal.editando = null;
+    toast(msg);
+    App.chkValProximo();
+  },
+  chkValAplicar(){
+    const l = chkValLinha(), id = STATE.ui.chkValSecId; if(!l || !id) return;
+    const chave = chkValChave(l, id), x = chkValPendente(l, id); if(!x) return;
+    const fonte = __chkVal.editando === chave ? "edit" : (__chkVal.fonte[chave] || (__chkVal.rascunho[chave] != null ? "edit" : "ia"));
+    if(fonte === "atual"){ App.chkValManter(); return; }
+    const texto = fonte === "edit" ? String(__chkVal.rascunho[chave] || "") : x.depois;
+    if(!texto.trim()){ toast("O texto está vazio: escreva algo ou escolha outro cartão", false); return; }
+    const rev = lclRevisaoAplicarItens(l, [{ tipo: x.tipo, id: x.id, titulo: x.tipo === "conclusao" ? "Conclusão" : (x.num ? x.num + " " : "") + (x.titulo || ""), depois: texto, editado: fonte === "edit" || !!x.editadoPorVoce }]);
+    __chkVal.decid[chave] = { st: fonte === "edit" ? "edit" : "ok", rev };
+    delete __chkVal.rascunho[chave];
+    App.chkValDepois(fonte === "edit" ? "Seu texto foi aplicado ao laudo" : "Sugestão da IA aplicada ao laudo");
+  },
+  chkValManter(){
+    const l = chkValLinha(), id = STATE.ui.chkValSecId; if(!l || !id || !chkValPendente(l, id)) return;
+    lclRevisaoDescartarPendente(l, [id]);
+    __chkVal.decid[chkValChave(l, id)] = { st: "no" };
+    App.chkValDepois("Mantido o texto atual (a sugestão fica no histórico)");
+  },
+  /* Desfazer: volta o texto de antes (se foi aplicado) e a sugestão da IA volta a aguardar decisão */
+  chkValDesfazer(){
+    const l = chkValLinha(), id = STATE.ui.chkValSecId; if(!l || !id) return;
+    const chave = chkValChave(l, id), d = __chkVal.decid[chave], inf = (__chkVal.info[l.id] || {})[id];
+    if(!d || !inf) return;
+    if(d.rev && !lclRevisaoDesfazer(l, d.rev)){ toast("Essa decisão não pode ser desfeita", false); return; }
+    lclRevisaoGuardarPendente(l, [{ tipo: inf.tipo, id: inf.id, num: inf.num, titulo: inf.titulo, antes: chkValTextoAtual(l, id), depois: inf.depois, avisos: lclRevisaoAvisosDoTexto(chkValTextoAtual(l, id), inf.depois), igual: false }], "");
+    delete __chkVal.decid[chave];
+    marcarAlterado();
+    __lclPaginas = []; __lclHtml = ""; __lclParaLinha = null;
+    toast("Decisão desfeita: a sugestão voltou a aguardar");
+    render();
+  },
+  /* Aplicar nesta linha, de uma vez, as sugestões que passaram nas conferências do app (cada uma com o seu histórico) */
+  chkValLoteLinha(){
+    const l = chkValLinha(); if(!l) return;
+    const lote = lclRevisaoLoteSemAviso([l]), it = lote.linhas.length ? lote.linhas[0].itens : [];
+    if(!it.length){ toast("Nenhuma sugestão sem aviso nesta linha", false); return; }
+    if(!confirm("Aplicar nesta linha " + it.length + (it.length === 1 ? " sugestão" : " sugestões") + " sem aviso?\n\nCada texto de antes fica no histórico (dá para desfazer seção por seção). As com aviso continuam para você decidir.")) return;
+    chkValPreparar(l);
+    it.forEach(x=>{
+      const rev = lclRevisaoAplicarItens(l, [{ tipo: x.tipo, id: x.id, titulo: x.tipo === "conclusao" ? "Conclusão" : (x.num ? x.num + " " : "") + (x.titulo || ""), depois: x.depois, editado: !!x.editadoPorVoce }]);
+      __chkVal.decid[chkValChave(l, x.id)] = { st: "ok", rev };
+    });
+    App.chkValDepois(it.length + (it.length === 1 ? " sugestão aplicada" : " sugestões aplicadas") + " nesta linha");
+  },
+  chkRevValidarLinhaModal(id){
     const l = chkAcharLinhaPorId(STATE, id); if(!l || !l.revisaoPendente) return;
     __lclRevisao = { alvo: id, resultado: lclRevisaoPendenteParaConferir(l), pendente: true };
     abrirOverlay(`<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.fecharModal()"><div class="modal-card" style="max-width:760px;width:calc(100vw - 32px);max-height:92vh;overflow:auto">
