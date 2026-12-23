@@ -253,6 +253,9 @@ vm.runInContext("var __projArquivados = new Set();", ctx);
 [ "projetoArquivado", "projetosAtivosDoAparelho", "projetoArquivadoDaMaquina" ].forEach(n=> vm.runInContext(funcao(n), ctx));
 vm.runInContext(BLOCO_A, ctx);
 vm.runInContext(BLOCO_B, ctx);
+/* 09/11/2026: telas e cartoes mostram o numero do risco no projeto (1.1.1). */
+vm.runInContext("let __numProjMemo = null;", ctx);
+[ "numeracaoDoProjeto", "numeroDoRisco", "numeroDaTarefa", "numeroDaMaquina", "numeroCardHtml" ].forEach(n=> vm.runInContext(funcao(n), ctx));
 /* laudoBlocoPlaqueta (dentro de BLOCO_B) passou a usar selectOptions/opt
    para Tipo de equipamento e Manual — precisam existir antes de qualquer
    teste que desenhe essa tela. */
@@ -780,7 +783,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     const h = C.laudoMiniatura(C.linhasEscopoSimples()[0], "equipamento");
     ok(h.indexOf("data-imgref") > 0, "sem imagem");
     ok(h.indexOf("EQUIP.") > 0, "sem rótulo");
-    ok(h.indexOf("laudoAbrirGaleria") > 0, "não abre a galeria");
+    ok(h.indexOf("laudoAbrirFotoNoIndice('r1',0)") > 0, "não abre a foto direto");  /* 03/12/2026: antes abria a folha da galeria */
     ok(h.indexOf("event.stopPropagation()") > 0, "abriria a linha junto");
   });
   t("miniatura do risco usa a foto do risco", ()=>{
@@ -1505,7 +1508,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   });
   t("todo item de NR-12 citado tem formato válido", ()=>{
     const nrs = vm.runInContext("BIBLIOTECA_MEDIDAS.reduce((a,m)=>a.concat(m.nr),[])", ctx);
-    nrs.forEach(x=> ok(/^12\.\d+(\.\d+)*$/.test(x) || /^Anexo III, ite(m|ns) /.test(x), "citação suspeita: "+x));
+    nrs.forEach(x=> ok(/^12\.\d+(\.\d+)*$/.test(x) || /^Anexo III, ite(m|ns) /.test(x) || x === "Anexo I", "citação suspeita: "+x)); // 10/11/2026: cortina cita o Anexo I inteiro
   });
   t("os itens citados existem mesmo na NR-12 do projeto", ()=>{
     // amostra dos mais usados, conferidos palavra por palavra nos PDFs
@@ -1783,11 +1786,11 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   });
 
   console.log("\n=== t45 · só medidas de comando têm PLr ===");
-  t("as onze medidas de comando estão marcadas", ()=>{
+  t("as doze medidas de comando estão marcadas", ()=>{
     const comPl = vm.runInContext("BIBLIOTECA_MEDIDAS.filter(m=>m.pl).map(m=>m.k)", ctx);
-    eq(comPl.length, 11, "marcadas: " + comPl.join(","));
+    eq(comPl.length, 12, "marcadas: " + comPl.join(","));
     ["prot_movel_int","prot_movel_bloq","cortina","tapete","reset","emergencia",
-     "emerg_cabo","bimanual","partida","categoria","modo_manut"].forEach(k=> ok(comPl.indexOf(k) >= 0, "faltou "+k));
+     "emerg_cabo","bimanual","partida","categoria","modo_manut","transp_emergencia"].forEach(k=> ok(comPl.indexOf(k) >= 0, "faltou "+k));
   });
   t("medidas mecânicas e organizacionais não têm PLr", ()=>{
     ["prot_fixa","arestas","guarda_corpo","loto","sinalizacao","capacitacao","aterramento"]
@@ -1807,7 +1810,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   t("a frase sai na sintaxe do Manual da NR-12", ()=>{
     const f = C.plrFraseFuncao({ medidaPropostaTipo:"prot_movel_int", componente:"Correia" });
     ok(f.indexOf("Ao se abrir a proteção móvel") === 0, f);
-    ok(f.indexOf("a correia") > 0, "sem o alvo: " + f);
+    ok(f.indexOf("à correia") > 0, "sem o alvo (com a crase desde 08/12/2026): " + f);
     ok(f.indexOf("deve parar") > 0, f);
   });
 
@@ -3433,7 +3436,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ok(HTML.indexOf('{ k:"solucao", rot:"Solução",') > 0, "faltou o rótulo novo em LAUDO_CAMPOS");
   });
   t("o rótulo no laudo impresso (A4) também não fala mais em Mitigação junto", ()=>{
-    ok(HTML.indexOf('<div class="lp-rc-rot">Solução</div>') > 0, "o rótulo do laudo impresso não acompanhou a renomeação");
+    // 28/10/2026: o rotulo virou texto fixo editavel (lpFx), com o mesmo texto padrao
+    ok(HTML.indexOf('lpFx("div", "lp-rc-rot", "rc.solucao", "Solução")') > 0, "o rótulo do laudo impresso não acompanhou a renomeação");
     eq(HTML.indexOf('<div class="lp-rc-rot">Solução / Mitigação</div>'), -1, "sobrou o rótulo antigo no laudo impresso");
   });
 
@@ -3646,7 +3650,9 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
        tudo que vive no mecseteConfig e precisa chegar nos outros aparelhos. */
     /* Cinco: logotipo (enviar/remover), figura do processo (enviar/remover) e
        o texto do rodapé — tudo que vive no mecseteConfig e precisa sincronizar. */
-    eq((HTML.match(/STATE\.ui\.mecseteEm = agoraSync\(\);\s*\n\s*marcarEquipeAlterada\(\);/g)||[]).length, 5,
+    /* 7 desde 28/10/2026: + os dois da edicao direto no laudo (texto fixo
+       "em todos os laudos" e dado da empresa responsavel). */
+    eq((HTML.match(/STATE\.ui\.mecseteEm = agoraSync\(\);\s*\n\s*marcarEquipeAlterada\(\);/g)||[]).length, 7,
        "sem carimbo novo, a nuvem devolveria o valor antigo");
   });
   t("a prévia mostra onde o logotipo é transparente", ()=>{
@@ -3764,8 +3770,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   t("o painel some em qualquer desfecho das exportações", ()=>{
     eq((HTML.match(/progressoFechar\(painelExport\)/g)||[]).length, 1);
     eq((HTML.match(/progressoFechar\(painelWord\)/g)||[]).length, 1);
-    eq((HTML.match(/\}\s*finally\s*\{[^}]*progressoFechar/g)||[]).length, 4,
-       "Excel, Word, a geração de textos e a recuperação de fotos perdidas — sem finally, um erro deixaria o painel preso na frente do app");
+    eq((HTML.match(/\}\s*finally\s*\{[^}]*progressoFechar/g)||[]).length, 5,
+       "Excel, Word, a geração de textos, a recuperação de fotos perdidas e (11/12/2026) o backup completo — sem finally, um erro deixaria o painel preso na frente do app");
     ok(funcao("gerarLaudoIAItens").indexOf("finally{ progressoFechar(meuPainel); }") > 0);
     ok(HTML.indexOf("finally{\n      progressoFechar(souDono);\n    }") > 0);
   });
@@ -3868,15 +3874,18 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ok(HTML.indexOf(".lp-pagina.lp-paisagem{page:paisagem}") > 0, "a página não é ligada à regra @page");
     ok(HTML.indexOf('${p.paisagem?" lp-paisagem":""}') > 0, "a classe não chega ao HTML da página");
   });
+  /* 26/10/2026: atualizado de proposito -- com as paginas lado a lado, a largura vem de lpDocMedidas
+     (que garante ao menos a largura da folha deitada quando ela existe; ver t198). */
   t("a prévia comporta a página deitada, que é mais larga", ()=>{
-    ok(HTML.indexOf('id="lpDoc" style="transform:scale(${zoom});width:${PAG_A}px;') > 0,
+    ok(HTML.indexOf('id="lpDoc" style="transform:scale(${zoom});width:${med.larg}px"') > 0
+       && HTML.indexOf("paginas.some(p=> p.paisagem) ? PAG_A : 0") > 0,
        "com a largura antiga a página deitada vazaria para fora da prévia");
   });
   t("a instrução de impressão avisa para não forçar paisagem", ()=>{
     ok(HTML.indexOf("Deixe a orientação em Retrato.") > 0);
   });
   t("a coluna Local não repete mais o nome da área", ()=>{
-    ok(HTML.indexOf('<td>${esc(m.local||it.area.local||"")}</td>') > 0);
+    ok(HTML.indexOf('<td${lpEd("mq:" + m.id + ":local")}>${esc(m.local||it.area.local||"")}</td>') > 0);
     ok(HTML.indexOf('${esc(m.local||it.area.nome||"")}') < 0,
        "era o que fazia Área e Local saírem com o mesmo texto");
   });
@@ -3951,7 +3960,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ok(HTML.indexOf(".lp-rc-leg{") < 0, "sobrou o estilo da legenda");
   });
   t("as duas fotos são a principal do risco e a primeira extra", ()=>{
-    ok(funcao("blocosEquipamentos").indexOf("const fotos = [r.foto, (r.fotosOutras||[])[0]].filter(Boolean);") > 0);
+    ok(funcao("blocosEquipamentos").indexOf('const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r, it.maquina) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);') > 0);  /* 04/12/2026: sem escolha, mesma regra de sempre */
   });
   t("sem foto nenhuma, a coluna de evidência não é desenhada", ()=>{
     ok(funcao("blocosEquipamentos").indexOf('${evsOk.length? `<div class="lp-rc-col ev">') > 0,
@@ -5969,19 +5978,22 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(C.laudoGet(it,"risco").sug, "", "escreveu sugestão por cima de campo já decidido ("+estado+")");
     });
   });
-  t("também não entra por cima de sugestão que já existe", ()=>{
+  /* 10/11/2026: regra mudada a pedido do engenheiro — sugestao A REVISAR
+     (sem decisao) recebe a resposta nova; antes era pulada. */
+  t("sugestão a revisar (sem decisão) é substituída pela resposta nova", ()=>{
     const it = arvoreImport();
     C.laudoSet(it, "risco", { sug:"SUGESTÃO ANTERIOR" });
     ctx.__p = pac([ {id:"ri",campo:"risco",texto:"NOVA"} ]);
     const r = vm.runInContext("importarTextosLaudo(__p)", ctx);
-    eq(r.aplicados, 0); eq(C.laudoGet(it,"risco").sug, "SUGESTÃO ANTERIOR");
+    eq(r.aplicados, 0); eq(r.atualizados, 1); eq(r.reavaliados, 0);
+    eq(C.laudoGet(it,"risco").sug, "NOVA"); eq(C.laudoGet(it,"risco").st, "pend");
   });
   t("importar duas vezes não duplica nem sobrescreve", ()=>{
     const it = arvoreImport();
     ctx.__p = pac([ {id:"ri",campo:"risco",texto:"R"} ]);
     eq(vm.runInContext("importarTextosLaudo(__p)", ctx).aplicados, 1);
     const r2 = vm.runInContext("importarTextosLaudo(__p)", ctx);
-    eq(r2.aplicados, 0); eq(r2.pulados, 1);
+    eq(r2.aplicados, 0); eq(r2.iguais, 1); eq(r2.atualizados, 0);  // 10/11/2026: mesmo texto conta como "igual", nao como pulado
     eq(C.laudoGet(it,"risco").sug, "R");
   });
   t("nenhum dado de campo é alterado pela importação", ()=>{
@@ -10357,7 +10369,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
        guarda que o backup continue lendo so o STATE: se um dia ele passar a
        varrer o banco inteiro, a assinatura sairia junto sem ninguem notar. */
     t("o backup continua saindo do STATE, e so dele", ()=>{
-      const f = funcao("backupV2EmPartes");
+      const f = funcao("backupV2ParaCadaLinha") + funcao("backupV2EmPartes"); // 11/12/2026: a definicao das linhas mudou de nome
       ok(f.indexOf("STATE.projetosSimples") > 0);
       ok(f.indexOf("DB_KEY_ASSINATURA") < 0 && f.indexOf("assinatura") < 0,
          "o backup encostou na assinatura");
@@ -10620,7 +10632,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       [ler, gravar].forEach(f=> ok(f.indexOf("STATE") < 0, "o arquivamento encostou no STATE"));
     });
     t("o backup continua saindo do STATE, e so dele", ()=>{
-      const f = funcao("backupV2EmPartes");
+      const f = funcao("backupV2ParaCadaLinha") + funcao("backupV2EmPartes"); // 11/12/2026: a definicao das linhas mudou de nome
       ok(f.indexOf("STATE.projetosSimples") > 0);
       ok(f.indexOf("ARQUIVADOS") < 0 && f.indexOf("Arquivad") < 0,
          "o backup encostou na lista de arquivados");
@@ -11811,8 +11823,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("a faixa aparece abaixo dos dados e a nota explica que PLr e por funcao", ()=>{
       const i = HTML.indexOf('<div class="lp-apr-plr">');
       ok(i > 0, "a faixa precisa existir no cabecalho do equipamento");
-      ok(HTML.lastIndexOf('${cel("Capacidade", m.capacidade)}', i) > 0
-         && HTML.lastIndexOf('${cel("Capacidade", m.capacidade)}', i) < i,
+      ok(HTML.lastIndexOf('${cel("Capacidade", m.capacidade, mk("capacidade"))}', i) > 0
+         && HTML.lastIndexOf('${cel("Capacidade", m.capacidade, mk("capacidade"))}', i) < i,
          "a faixa tem de vir DEPOIS dos dados do equipamento");
       ok(HTML.indexOf("Maior PLr identificado:") > 0);
       ok(HTML.indexOf("determinado individualmente para cada função de segurança") > 0,
@@ -11921,7 +11933,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
        isso que nao pode ir para um laudo assinado. Os dois testes que
        defendiam a duvida viraram estes, que defendem o contrario. */
     t("nao existe mais coluna de duvida na planilha", ()=>{
-      eq(COLUNAS.filter(c=>c.resp).length, 6, "sao 6 colunas de resposta, uma por campo");
+      /* 15/12/2026: de proposito -- as respostas de HRN, tarefa e pendencia nao sao texto do laudo; as de texto continuam 6 */
+      eq(COLUNAS.filter(c=>c.resp && c.resp.tipo === "texto").length, 6, "sao 6 colunas de resposta de texto, uma por campo");
       ok(!COLUNAS.some(c=> /d[uú]vida/i.test(c.h)), "coluna de dúvida voltou por engano");
       ok(!COLUNAS.some(c=> c.resp && c.resp.tipo === "duvida"));
     });
@@ -12054,7 +12067,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(f.indexOf("sheetsXml.push(baseIAAbaInstrucoesXml(sst));") > 0);
       ok(f.indexOf("baseIAAbaInstrucoesXml") < f.indexOf("grupos.forEach"), "tem de ser a PRIMEIRA aba");
       ok(f.indexOf('sheetId:i+2') > 0, "as abas de área precisam ceder o sheetId 1");
-      ok(funcao("baseIAAbaInstrucoesXml").indexOf("basePlanilhaPromptAtual().split") > 0);
+      ok(funcao("baseIAAbaInstrucoesXml").indexOf("basePlanilhaPromptExportado().split") > 0);   // 10/11/2026: com a linha PROJETO: preenchida
     });
     /* A aba de instrucoes nao tem coluna de ID: a leitura de volta precisa
        simplesmente ignora-la, sem virar erro nem linha invalida. */
@@ -12065,8 +12078,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("da para copiar o mesmo texto para colar no chat", ()=>{
       ok(HTML.indexOf('onclick="App.copiarPromptPlanilhaIA()"') > 0);
       const m = HTML.slice(HTML.indexOf("  async copiarPromptPlanilhaIA(){"), HTML.indexOf("  async exportarBaseIA(){"));
-      ok(m.indexOf("navigator.clipboard.writeText(basePlanilhaPromptAtual())") > 0, "tem de copiar o MESMO texto da aba");
-      ok(m.indexOf("console.log(basePlanilhaPromptAtual())") > 0, "sem HTTPS a área de transferência falha; o texto não pode sumir");
+      ok(m.indexOf("navigator.clipboard.writeText(basePlanilhaPromptExportado())") > 0, "tem de copiar o MESMO texto da aba");
+      ok(m.indexOf("console.log(basePlanilhaPromptExportado())") > 0, "sem HTTPS a área de transferência falha; o texto não pode sumir");
     });
     t("as colunas que a IA preenche saem em cor propria", ()=>{
       const f = funcao("gerarBytesBaseIAXlsx");
@@ -12176,10 +12189,13 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(digitar.indexOf('marcarPromptAlterado("planilha")') > 0, "sem carimbo ao digitar, a edição não viaja para os outros aparelhos");
       ok(restaurar.indexOf('marcarPromptAlterado("planilha")') > 0, "restaurar também precisa viajar");
     });
-    t("o Excel da Corteva e o Word continuam com o nome de CAMPO", ()=>{
-      ok(HTML.indexOf("const nomeRisco=item.risco.nome===OUTRO?item.risco.nomeOutro:item.risco.nome;") > 0,
-         "a aba Resumo é levantamento, não laudo");
-      ok(HTML.indexOf("const nomeRisco = corrigirNomeRisco(risco.nome===OUTRO?risco.nomeOutro:risco.nome)") > 0);
+    /* 27/10/2026, de proposito: antes o Excel da Corteva e o Word ficavam com o
+       nome de CAMPO (eram tratados como levantamento). O Luiz decidiu que o nome do
+       risco e um so em todo lugar; o nome de campo fica guardado no dado e segue na
+       planilha para a IA. Ver t200. */
+    t("o Excel da Corteva e o Word usam o mesmo nome da lista", ()=>{
+      ok(HTML.indexOf("const nomeRisco=nomeRiscoNaTela(item.risco);") > 0, "aba Resumo");
+      ok(HTML.indexOf("const nomeRisco = corrigirNomeRisco(nomeRiscoNaTela(risco))") > 0, "Word");
     });
     t("o bloco aparece na tela logo ACIMA da descricao do risco", ()=>{
       ok(HTML.indexOf('(c.k==="risco"? laudoBlocoCampo(item,"nome") : "")') > 0);
@@ -12364,8 +12380,9 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("a ordem das camadas esta declarada, com a dependencia de cada uma", ()=>{
       ok(PROMPT.indexOf("1º Escopo do equipamento (usa a varredura)") > 0);
       ok(PROMPT.indexOf("2º Descrição da tarefa (usa o Escopo que você acabou de escrever)") > 0);
-      ok(PROMPT.indexOf("4º Descrição do risco (usa o Nome que você acabou de escrever)") > 0);
-      const o = ["1º Escopo", "2º Descrição da tarefa", "3º Nome do risco", "4º Descrição do risco", "5º Mitigação", "6º Solução"];
+      /* 15/12/2026: de proposito -- GPD e PO viraram a 4a camada; a Descricao do risco passou a 5a */
+      ok(PROMPT.indexOf("5º Descrição do risco (usa o Nome que você acabou de escrever e o GPD e a PO finais)") > 0);
+      const o = ["1º Escopo", "2º Descrição da tarefa", "3º Nome do risco", "4º Grau do dano", "5º Descrição do risco", "6º Mitigação", "7º Solução", "8º Conferência final"];
       for(let i=1;i<o.length;i++) ok(PROMPT.indexOf(o[i-1]) < PROMPT.indexOf(o[i]), "camada fora de ordem: " + o[i]);
     });
     t("a tarefa usa o escopo como apoio, sem repeti-lo", ()=>{
@@ -12449,8 +12466,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const ifClassico = tela.indexOf("${classico ? `");
       ok(ifClassico > 0, "nao achei o ponto onde o classico comeca a ser condicionado");
       const antes = tela.slice(0, ifClassico);
-      ["Planilha para responder fora do app", "Instruções da planilha respondida fora do app",
-       "Dados de plaqueta lidos fora do app", "Funções clássicas da IA"].forEach(marca=>
+      ["Textos do laudo pela planilha", "Instruções da planilha",
+       "Dados de plaqueta", "Funções clássicas da IA"].forEach(marca=>  /* 03/12/2026: titulos das sub-abas */
         ok(antes.indexOf(marca) > 0, "deveria estar fora do bloco classico: " + marca));
     });
     /* As seis secoes classicas (Conexao/chave, Testar conexao, Alternar
@@ -12521,19 +12538,23 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function getNormasIA(){ return []; }
         function fmtTamanhoTexto(){ return ""; }
         function conferirNormasHtml(){ return ""; }
+        var __revResp = { texto:"" }; function revRespostaHtml(){ return ""; }   // 16/12/2026: bloco da resposta da revisao
       `, cx);
+      vm.runInContext(constante("IA_SUBABAS"), cx);
+      vm.runInContext("let __iaSubAba = 'textos'; let __iaComoAberto = { textos:false, plaqueta:false };", cx);
+      vm.runInContext(funcao("iaSubAbaAtual"), cx);
       vm.runInContext(funcao("screenSimplesConfigIA"), cx);
-
-      vm.runInContext("__cfgHibernado = true;", cx);
-      const hibernado = vm.runInContext("screenSimplesConfigIA()", cx);
-      vm.runInContext("__cfgHibernado = false;", cx);
-      const reativado = vm.runInContext("screenSimplesConfigIA()", cx);
+      /* 03/12/2026: a tela virou sub-abas — cada parte e conferida na sua.
+         O classico (hibernado ou nao) mora na sub-aba Avancado. */
+      const tela = (aba, hib)=> vm.runInContext("__cfgHibernado = " + hib + "; __iaSubAba = '" + aba + "'; screenSimplesConfigIA()", cx);
+      const hibernado = tela("avancado", true), reativado = tela("avancado", false);
 
       // sempre visivel, nos dois estados
-      ["Planilha para responder fora do app", "Dados de plaqueta lidos fora do app"].forEach(m=>{
-        ok(hibernado.indexOf(m) > 0, "sumiu mesmo hibernado: " + m);
-        ok(reativado.indexOf(m) > 0, "sumiu mesmo reativado: " + m);
+      [["textos","Textos do laudo pela planilha"], ["plaqueta","Dados de plaqueta"], ["instrucoes","Instruções da planilha"]].forEach(([aba, m])=>{
+        ok(tela(aba, true).indexOf(m) > 0, "sumiu mesmo hibernado: " + m);
+        ok(tela(aba, false).indexOf(m) > 0, "sumiu mesmo reativado: " + m);
       });
+      ok(tela("textos", false).indexOf("Testar conexão") < 0, "o classico nao aparece fora da sub-aba Avancado");
       // classico: some quando hibernado, volta quando reativado
       ["Testar conexão", "Alternar sozinho quando o limite for atingido",
        "Textos gerados fora do app", "Aprender com os laudos já aprovados",
@@ -12627,7 +12648,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       C.laudoSet(it, "risco", { sug:"SUGESTÃO ANTIGA" });   // pend, nunca decidido
       ctx.__p = pac([ {id:"rr",campo:"risco",texto:"SUGESTÃO NOVA"} ]);
       const r = vm.runInContext("importarTextosLaudo(__p)", ctx);
-      eq(r.reavaliados, 1, "sugestao pendente tambem conta como algo que ja existia");
+      eq(r.atualizados, 1, "10/11/2026: sugestao a revisar conta como atualizada, nao como reavaliada");
+      eq(r.reavaliados, 0, "o aviso de reavaliacao e so para Aplicado/Editado");
       eq(C.laudoGet(it,"risco").sug, "SUGESTÃO NOVA");
       ligar(false);
     });
@@ -12907,7 +12929,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         ok(m.g && m.rot && m.prop && m.ex && Array.isArray(m.nr) && m.nr.length, "incompleta: " + k);
         ok(!m.pl, k + " nao e medida de comando: sem PLr");
       });
-      eq(lib.length, 44, "31 antigas + 13 novas");
+      eq(lib.length, 46, "31 antigas + 13 novas + malha contra passagem de dedo + parada de emergencia em transportador (10/11/2026)");
       eq(new Set(lib.map(m=>m.k)).size, lib.length);
       ok(lib.some(m=> m.g === "Riscos adicionais"), "grupo novo");
     });
@@ -12920,9 +12942,9 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(ref("escada_com_espelho"), "NR-12, Anexo III, itens 5, 7 e 12; ABNT NBR ISO 14122-3; ABNT NBR ISO 12100");
       eq(ref("escada_marinheiro"), "NR-12, Anexo III, itens 1.3 e 13; ABNT NBR ISO 14122-4; ABNT NBR ISO 12100");
       eq(ref("plataforma"), "NR-12, Anexo III, itens 3, 5 e 10; ABNT NBR ISO 14122-2; ABNT NBR ISO 12100");
-      eq(ref("rampa"), "NR-12, Anexo III, itens 5, 6 e 10; ABNT NBR ISO 14122-2; ABNT NBR ISO 12100");
+      eq(ref("rampa"), "NR-12, Anexo III, itens 5, 6, 6.1 e 10; ABNT NBR ISO 14122-2; ABNT NBR ISO 12100");
       eq(ref("manual_pt"), "NR-12, item 12.13.1 e item 12.13.2; ABNT NBR ISO 12100");
-      eq(ref("inscricoes_pt"), "NR-12, item 12.12.4; ABNT NBR ISO 12100");
+      eq(ref("inscricoes_pt"), "NR-12, item 12.12.4 e item 12.12.4.1; ABNT NBR ISO 12100");
       eq(ref("arranjo_fisico"), "NR-12, item 12.2.1 e item 12.2.3");
       eq(ref("explosao"), "NR-12, item 12.10.3");
       eq(ref("superficie_quente"), "NR-12, item 12.10.4");
@@ -12931,10 +12953,10 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(por("rampa").soProposta === true);
       NOVAS.filter(k=> k !== "rampa").forEach(k=> ok(!por(k).soProposta, k + " deveria servir tambem para o existente"));
     });
-    t("procedimento deixa de citar o 12.11.2.1 (registro) e passa a 12.14.1 e 12.11.2; cabo cita o 12.8.7", ()=>{
+    t("procedimento deixa de citar o 12.11.2.1 (registro) e passa a 12.14.1 e 12.11.2; cabo deixa o 12.8.7 (10/11/2026)", ()=>{
       eq(JSON.stringify(por("procedimento").nr), JSON.stringify(["12.14.1","12.11.2"]));
       ok(por("procedimento").prop.indexOf("CIPA") < 0, "o texto nao pode mais falar de CIPA/SESMT");
-      ok(por("emerg_cabo").nr.indexOf("12.8.7") >= 0);
+      ok(por("emerg_cabo").nr.indexOf("12.8.7") < 0);
       eq(JSON.stringify(por("emerg_cabo").nr.slice(0,2)), JSON.stringify(["12.6.6","12.6.7"]));
     });
     t("nenhum texto novo guarda o marcador cru e as contracoes saem certas", ()=>{
@@ -14189,7 +14211,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
     t("conclusao: ha um espaco de 2 linhas entre o texto e o cabecalho da tabela; o cabecalho repetido nas outras paginas nao muda", ()=>{
       const f = funcao("blocosConclusao");
-      ok(f.indexOf('<div class="lp-conc">${texto}</div><div class="lp-esp-concl"></div>${cab}') > 0, "o espaco precisa estar entre o texto e a tabela");
+      ok(f.indexOf('<div class="lp-conc">${texto}</div><div class="lp-esp-concl"></div>` }];') > 0
+         && f.indexOf('html:`${i === 0 ? cab : ""}<table class="lp-rt">') > 0, "o espaco precisa estar entre o texto e a tabela (cabecalho na primeira linha desde 09/11/2026)");
       ok(f.indexOf("cabRepete: cab") > 0, "o cabecalho repetido segue igual");
       ok(HTML.indexOf(".lp-esp-concl{height:40px}") > 0, "duas linhas de 13.3px x 1.5");
     });
@@ -14376,7 +14399,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(C.situacaoExistenteParaMostrar(null), "");
     });
     t("o laudo mostra so o titulo 'Mitigação existente', sem Atende / Nao atende (decisao de 21/10/2026)", ()=>{
-      ok(HTML.indexOf('<div class="lp-rc-rot">Mitigação existente</div>') > 0);
+      ok(HTML.indexOf('lpFx("div", "lp-rc-rot", "rc.existente", "Mitigação existente")') > 0);
       ok(HTML.indexOf('Mitigação existente — ${esc(sitDef.rot)}') < 0 && HTML.indexOf('Mitigação existente${sitDef') < 0, "a situacao voltou ao titulo do laudo");
     });
     t("a entrada da IA nao diz 'Atende' quando nada foi marcado nem julgado", ()=>{
@@ -14425,7 +14448,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(HTML.indexOf("__lpSemPLr = !!(alvo.proj && alvo.proj.laudoOcultarPLr);") > 0);
       ok(HTML.indexOf('${__lpSemPLr ? "" : `<div class="lp-apr-plr">') > 0, "Maior PLr do equipamento");
       eq((HTML.match(/\$\{__lpSemPLr \? "" : `<div class="lp-rc-plr">/g)||[]).length, 2, "coluna do PLr no risco e no quadro previsto");
-      ok(HTML.indexOf('${__lpSemPLr ? "" : `<li>ABNT NBR 14153:2022') > 0, "NBR 14153 (categorias) no normativo");
+      ok(HTML.indexOf('${__lpSemPLr ? "" : `${lpFx("li", "", "norm.li2", `ABNT NBR 14153:2022') > 0, "NBR 14153 (categorias) no normativo");
       ok(funcao("lpPrevBlocoHtml").indexOf("const pl = __lpSemPLr ? { aplicavel:false, mudou:false, trocou:false") > 0, "a previsao de F/P e o 'PLr revista' tambem somem");
     });
     t("a classificacao de PLr do risco nao e tocada (so o laudo deixa de mostrar)", ()=>{
@@ -14433,6 +14456,3136 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const c = HTML.slice(i, HTML.indexOf("    lpToggleRascunho(){"));
       ["exposicao", "evitar", "plrPrev", "hrnPrev"].forEach(x=> ok(c.indexOf(x) < 0, "o botao nao pode mexer em " + x));
     });
+  }
+
+  /* t194 — TELA INICIAL SEM O NR-12 COMPLETO (26/10/2026). */
+  {
+    console.log("\n[t194] tela inicial: Linhas de vida e Apreciacao de Risco - NR-12");
+    t("so dois cartoes, o Simplificado com o nome novo e o Completo fora", ()=>{
+      const c = funcao("screenModuloSelect");
+      ok(c.indexOf('cartao("checklist", "Linhas de vida",') > 0);
+      ok(c.indexOf('cartao("simplificado", "Apreciação de Risco - NR-12",') > 0);
+      ok(c.indexOf('cartao("completo"') < 0 && c.indexOf("NR-12 Simplificado") < 0, "o Completo ou o nome antigo voltou");
+    });
+    t("quem estava dentro do Completo abre na escolha de modulo, sem apagar os projetos dele", ()=>{
+      ok(HTML.indexOf('if(novoEstado.modulo==="completo") novoEstado.modulo = null;') > 0);
+      ok(HTML.indexOf('if(novoEstado.modulo==="completo") novoEstado.ui.screen = "projetos";') < 0);
+      const i = HTML.indexOf('if(novoEstado.modulo==="completo") novoEstado.modulo = null;');
+      ok(HTML.slice(i - 400, i + 200).indexOf("novoEstado.projetos") < 0, "a abertura nao pode mexer nos projetos do Completo");
+    });
+  }
+
+  /* t195 — LAYOUT DA APRECIACAO DE RISCO, ETAPA 1: BARRAS E BOTOES (26/10/2026). */
+  {
+    console.log("\n[t195] Apreciacao de Risco: barra de cima, barra de baixo e botao de criar");
+    t("barra de baixo: Modulos no fim, com a mesma funcao de sempre; o atalho de risco continua no centro", ()=>{
+      const b = funcao("bottomNavS");
+      ok(b.indexOf('onclick="App.trocarModulo()"') > b.indexOf("App.go('simples-config')"), "Modulos tem de ser o ultimo item");
+      ok(b.indexOf("<span>Módulos</span>") > 0);
+      ok(b.indexOf('App.abrirQuickAddRisco()') > 0 && b.indexOf("bottomnav-center") > 0, "o atalho de risco (escolha A2) sumiu");
+      ["App.go('simples-projetos')", "App.go('simples-tabela')", "App.go('simples-laudo')", "App.go('simples-config')"].forEach(x=> ok(b.indexOf(x) > 0, "sumiu " + x));
+    });
+    t("criar: no computador so na barra de cima, no celular so no botao redondo", ()=>{
+      const tb = funcao("topBarS"), fab = funcao("sFabNovo");
+      ok(tb.indexOf('(sEhCampo() || __selMode) ? ""') > 0, "o + do topo precisa sumir no celular e na selecao");
+      ok(fab.indexOf('return sEhCampo() ?') > 0 && fab.indexOf(': "";') > 0, "o botao redondo precisa sumir no computador");
+      ["App.abrirModalProjetoS(null)", "App.abrirModalAreaS(null,", "App.abrirModalMaquinaS(null,", "App.abrirModalTarefaS(null,", "App.abrirModalRiscoS(null,"].forEach(x=> ok(tb.indexOf(x) > 0, "sem + no topo: " + x));
+      ["screenSimplesProjetos", "screenSimplesAreas", "screenSimplesMaquinas", "screenSimplesTarefas", "screenSimplesRiscos"].forEach(n=>{
+        const f = funcao(n);
+        ok(f.indexOf("sFabNovo(") > 0 && f.indexOf('class="fab-wrap"') < 0, n + ": botao redondo fora do padrao");
+      });
+    });
+    t("editar o nivel aberto pela barra de cima chama as mesmas janelas de sempre", ()=>{
+      const tb = funcao("topBarS");
+      ok(tb.indexOf("App.abrirModalProjetoS('${p.id}')") > 0 && tb.indexOf("App.abrirModalAreaS('${a.id}','${p.id}')") > 0);
+    });
+    t("o + do topo e o botao redondo so aparecem conforme o aparelho", ()=>{
+      const ctx = { ehComputadorDeMesa: ()=>true, ic: x=>"<i>"+x+"</i>" };
+      vm.createContext(ctx);
+      vm.runInContext(funcao("sEhCampo") + "\n" + funcao("sFabNovo"), ctx);
+      ok(vm.runInContext('sFabNovo("App.x()")', ctx) === "", "no computador nao tem botao redondo");
+      ctx.ehComputadorDeMesa = ()=>false;
+      ok(vm.runInContext('sFabNovo("App.x()")', ctx).indexOf('onclick="App.x()"') > 0, "no celular tem botao redondo");
+    });
+  }
+
+  /* t196 — LAYOUT DA APRECIACAO DE RISCO, ETAPA 2: CONFIGURACOES EM SECOES (26/10/2026). */
+  {
+    console.log("\n[t196] Apreciacao de Risco: Configuracoes em secoes");
+    t("as quatro secoes, na ordem, e a versao no rodape", ()=>{
+      const c = funcao("screenSimplesConfig");
+      const pos = ["Conta e aparelho", "Laudo</div>", "Acompanhamento", "${configAparenciaHtml()}", "Versão ${APP_BUILD}"].map(x=> c.indexOf(x));
+      ok(pos.every(p=> p > 0), "falta secao: " + pos);
+      ok(pos.every((p, i)=> i === 0 || p > pos[i - 1]), "fora de ordem: " + pos);
+    });
+    t("nenhum destino sumiu; trocar de modulo ficou so na barra de baixo", ()=>{
+      const c = funcao("screenSimplesConfig");
+      ["App.go('simples-config-backup')", "App.go('simples-config-empresa')", "App.go('simples-laudo')", "App.go('simples-config-relatorio')"].forEach(x=> ok(c.indexOf(x) > 0, "sumiu " + x));
+      ok(c.indexOf("App.trocarModulo()") < 0 && c.indexOf("Módulo Completo") < 0);
+      ok(funcao("bottomNavS").indexOf("App.trocarModulo()") > 0, "sem Modulos na barra de baixo nao ha como trocar de modulo");
+    });
+  }
+
+  /* t197 — LAYOUT DA APRECIACAO DE RISCO, ETAPA 3: LISTAS E LARGURA (26/10/2026). */
+  {
+    console.log("\n[t197] Apreciacao de Risco: lapis nos cartoes, duas colunas e arrastar");
+    t("largura no computador: listas em duas colunas, riscos largos, configuracoes medias, laudo sem classe", ()=>{
+      const ctx = {}; vm.createContext(ctx); vm.runInContext(funcao("sLarguraTela"), ctx);
+      const L = s=> vm.runInContext("sLarguraTela(" + JSON.stringify(s) + ")", ctx);
+      ["simples-projetos", "simples-areas", "simples-maquinas", "simples-tarefas", "simples-riscos"].forEach(s=> ok(L(s) === "chk-largo", s));
+      ok(L("simples-tabela") === "chk-largo-1");
+      ["simples-config", "simples-config-backup", "simples-config-empresa", "simples-config-relatorio", "simples-config-ia", "simples-config-modelo-excel"].forEach(s=> ok(L(s) === "chk-medio", s));
+      ok(L("simples-laudo") === "" && L("simples-laudo-item") === "");
+    });
+    t("lapis em todos os cartoes, com as mesmas acoes de editar; excluir continua so no menu", ()=>{
+      ok(funcao("screenSimplesProjetos").indexOf("App.abrirModalProjetoS('${p.id}')") > 0);
+      ok(funcao("screenSimplesAreas").indexOf('data-card-role="edit"') > 0);
+      ["screenSimplesMaquinas", "screenSimplesTarefas", "screenSimplesRiscos"].forEach(n=>{
+        const f = funcao(n);
+        ok(f.indexOf('class="card-edit-btn" data-card-role="edit"') > 0 && f.indexOf("s-com-lapis") > 0, n);
+        ok(f.indexOf("remover") < 0 && f.indexOf("excluir") < 0, n + ": excluir nao pode ir para o cartao");
+      });
+      ok(funcao("cardClickGenerico").indexOf(`ev.target.closest('[data-card-role="name"], [data-card-role="edit"]')`) > 0);
+    });
+    t("toque no lapis edita e toque no nome continua editando (B2); no resto abre", ()=>{
+      const chamadas = [];
+      const ctx = { __selMode:null, console, chamadas };
+      vm.createContext(ctx); vm.runInContext(funcao("cardClickGenerico"), ctx);
+      const card = { getAttribute: k=> ({ "data-card-edit":"chamadas.push('editar')", "data-card-open":"chamadas.push('abrir')" })[k] || null };
+      const alvo = papel=> ({ target:{ closest: sel=> (papel && sel.indexOf('"' + papel + '"') >= 0) ? {} : null } });
+      ctx.__ev = alvo("edit"); ctx.__card = card; vm.runInContext("cardClickGenerico(__ev, __card)", ctx);
+      ctx.__ev = alvo("name"); vm.runInContext("cardClickGenerico(__ev, __card)", ctx);
+      ctx.__ev = alvo(null); vm.runInContext("cardClickGenerico(__ev, __card)", ctx);
+      ok(JSON.stringify(ctx.chamadas) === '["editar","editar","abrir"]', JSON.stringify(ctx.chamadas));
+    });
+    t("arrastar: com uma coluna a ordem e a mesma de antes; com duas, linha a linha", ()=>{
+      const roda = (rects, x, y)=>{
+        const arr = rects.map((r, i)=> ({ id:"c" + i }));
+        const ctx = { arr, render(){}, marcarAlterado(){}, __dragState:null };
+        vm.createContext(ctx); vm.runInContext("var __dragState = null;\n" + funcao("finalizarDragGenerico"), ctx);
+        ctx.__dragState = { arr, id:"c0", cardEl:{ style:{}, classList:{ remove(){} } }, rects: rects.map((r, i)=> ({ id:"c" + i, rect:r })),
+          duasColunas: rects.some(r=> Math.abs(r.left - rects[0].left) > 4) };
+        vm.runInContext("__dragState = this.__dragState; finalizarDragGenerico({ clientX:" + x + ", clientY:" + y + " })", ctx);
+        return arr.map(a=> a.id).join(",");
+      };
+      const R = (left, top)=> ({ left, top, width:400, height:100, bottom:top + 100 });
+      const uma = [R(0, 0), R(0, 110), R(0, 220), R(0, 330)];
+      ok(roda(uma, 999, 250) === "c1,c0,c2,c3", "uma coluna: " + roda(uma, 999, 250));
+      ok(roda(uma, 0, 300) === "c1,c2,c0,c3", "uma coluna, abaixo do meio do 3o: " + roda(uma, 0, 300));
+      const duas = [R(0, 0), R(410, 0), R(0, 110), R(410, 110)];
+      ok(roda(duas, 500, 150) === "c1,c2,c0,c3", "duas colunas, solto na metade esquerda do 4o: " + roda(duas, 500, 150));
+      ok(roda(duas, 100, 150) === "c1,c0,c2,c3", "duas colunas, solto na metade esquerda do 3o: " + roda(duas, 100, 150));
+    });
+    t("atalhos do painel do projeto so no computador e so para telas que ja existem", ()=>{
+      const f = funcao("screenSimplesAreas");
+      ok(f.indexOf("if(!sEhCampo()){") > 0 && f.indexOf("chk-painel-tiles") > 0);
+      ok(f.indexOf("App.setTabelaScopeSimples('aqui'); App.go('simples-tabela')") > 0);
+      ok(f.indexOf("App.laudoSetAba('revisao')") > 0 && f.indexOf('LAUDO_ABAS.some(x=> x.k === "imprimir")') > 0, "o atalho do A4 tem de sumir se o modulo de impressao for removido");
+    });
+  }
+
+  /* t198 — LAYOUT DA APRECIACAO DE RISCO, ETAPA 4: LAUDO A4 NO PADRAO DO LINHAS DE VIDA (26/10/2026). */
+  {
+    console.log("\n[t198] Apreciacao de Risco: laudo A4 com painel de ajustes, duas paginas e barra de cima");
+    const ini = HTML.indexOf("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO — BLOCO REMOVÍVEL");
+    const fim = HTML.indexOf("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO");
+    const MOD = HTML.slice(ini, fim);
+    t("nenhum botao da tela antiga sumiu: todos estao no painel, na barra flutuante ou na barra de cima", ()=>{
+      const f = funcao("telaImprimir");
+      ["App.lpAbrirUnir()", "App.lpAbrirLogoLaudo()", "App.lpAbrirRodapeLaudo()", "App.lpAbrirRespLaudo()", "App.lpAbrirFigura()", "App.lpAbrirConclusao()",
+       "App.lpAbrirAssinaturaLaudo()", "App.lpToggleRascunho()", "App.lpToggleSemPLr()", "App.lpVoltarPadraoTudo()", "App.lpGerar()",
+       "App.lpZoom(1)", "App.lpZoom(-1)", "App.lpToggleModoOcultar()", "App.lpToggleModoPrev()", "App.lpSetArea(this.value)"].forEach(x=> ok(f.indexOf(x) > 0, "sumiu " + x));
+      ok(f.indexOf("App.lpImprimir()") < 0, "imprimir ficou repetido na barra flutuante");
+      ok(MOD.indexOf('bt(\'print\', "Gerar PDF", "App.lpImprimir()"') > 0, "Gerar PDF precisa estar na barra de cima");
+      ok(f.indexOf("Ao salvar o PDF") > 0 && f.indexOf("Deixe a orientação em Retrato.") > 0, "as instrucoes do PDF sumiram");
+    });
+    t("o gancho da barra de cima e protegido: sem o modulo de impressao, nada muda", ()=>{
+      const tb = funcao("topBarS");
+      ok(tb.indexOf('(typeof App.lpTopoS === "function") ? App.lpTopoS(s) : null') > 0);
+      ok(HTML.slice(0, ini).indexOf("lpNavegar") < 0 && HTML.slice(fim).indexOf("lpNavegar") < 0, "o resto do arquivo nao pode depender do modulo");
+    });
+    t("duas paginas lado a lado: a caixa da previa tem a medida certa (folha deitada sozinha na linha)", ()=>{
+      const ctx = { PAG_L:794, PAG_A:1123 }; vm.createContext(ctx);
+      vm.runInContext("const PAG_L = 794, PAG_A = 1123;\n" + funcao("lpDocMedidas"), ctx);
+      const M = (pags, cols)=> JSON.stringify(vm.runInContext("lpDocMedidas(" + JSON.stringify(pags) + "," + cols + ")", ctx));
+      const r = { }, d = { paisagem:true };
+      ok(M([r, r, r], 2) === JSON.stringify({ larg:1602, alt:2 * (1123 + 14) }), M([r, r, r], 2));
+      ok(M([r, r, r], 1) === JSON.stringify({ larg:794, alt:3 * (1123 + 14) }), M([r, r, r], 1));
+      ok(M([r, d, r], 2) === JSON.stringify({ larg:1602, alt:(1123 + 14) + (794 + 14) + (1123 + 14) }), M([r, d, r], 2));
+      ok(M([r, d], 1) === JSON.stringify({ larg:1123, alt:(1123 + 14) + (794 + 14) }), M([r, d], 1));
+    });
+    t("o painel usa so CSS do Linhas de vida, nenhuma funcao de la", ()=>{
+      ok(MOD.indexOf("App.lcl") < 0 && MOD.indexOf("lclAjFixo(") < 0 && MOD.indexOf("lclColunas(") < 0);
+      ok(funcao("telaImprimir").indexOf('class="lcl-ajustes s-com-nav" id="lpAjustes"') > 0);
+    });
+    t("< > trocam de laudo como a lista de areas, e remontam se a previa estava montada", ()=>{
+      const i = MOD.indexOf("    lpNavegar(d){"); const n = MOD.slice(i, MOD.indexOf("    lpColunasAlternar(", i));
+      ok(n.indexOf("App.lpSetArea(prox.area.id);") > 0 && n.indexOf("if(montada) App.lpGerar();") > 0);
+    });
+  }
+
+  /* t199 — NOME DO RISCO E UM SO NA LISTA, NO FORMULARIO E NO LAUDO (27/10/2026). */
+  {
+    console.log("\n[t199] Nome do risco: o mesmo na lista, no formulario e no laudo");
+    const ctx = {}; vm.createContext(ctx);
+    ["laudoNomeDoRisco", "nomeRiscoNaTela", "nomeRiscoVaiParaOLaudo", "nomeRiscoNoFormulario", "definirNomeRiscoNoRascunho"].forEach(f=> vm.runInContext(funcao(f), ctx));
+    vm.runInContext("var OUTRO = '__outro__';", ctx);
+    const run = (codigo, r)=>{ ctx.__r = r; return vm.runInContext(codigo, ctx); };
+    t("sem nome decidido no laudo: o formulario edita o nome de campo, como antes", ()=>{
+      const r = { nome:"Agarramento", laudoIA:{ nomeSug:"Sugestao da IA", nomeSt:"pend" } };
+      ok(run("nomeRiscoNoFormulario(__r)", r) === "Agarramento");
+      run("definirNomeRiscoNoRascunho(__r, 'Novo nome')", r);
+      ok(r.nome === "Novo nome" && r.laudoIA.nomeSt === "pend" && !r.laudoIA.nomeFin);
+      ok(run("nomeRiscoNaTela(__r)", r) === "Novo nome");
+    });
+    t("com nome decidido: o formulario mostra e edita o nome do laudo, e a lista acompanha", ()=>{
+      const r = { nome:"Botao", laudoIA:{ nomeSug:"Amputacao dos dedos", nomeFin:"Amputacao dos dedos", nomeSt:"ok" } };
+      ok(run("nomeRiscoNoFormulario(__r)", r) === "Amputacao dos dedos", "formulario mostra o nome do laudo");
+      run("definirNomeRiscoNoRascunho(__r, 'Botao de Parada de Emergencia')", r);
+      ok(r.laudoIA.nomeFin === "Botao de Parada de Emergencia" && r.laudoIA.nomeSt === "edit" && r.laudoIA.nomeEd === "Botao de Parada de Emergencia");
+      ok(run("nomeRiscoNaTela(__r)", r) === "Botao de Parada de Emergencia", "lista mostra o nome novo");
+      ok(r.nome === "Botao", "o nome de campo ficou guardado como estava");
+    });
+    t("recusar o nome do laudo volta ao nome de campo guardado", ()=>{
+      const r = { nome:"Nome de campo", laudoIA:{ nomeFin:"Nome do laudo", nomeSt:"recusado" } };
+      ok(run("nomeRiscoVaiParaOLaudo(__r)", r) === false && run("nomeRiscoNaTela(__r)", r) === "Nome de campo");
+    });
+    t("formulario, sugestoes, Todos os riscos e menu usam o mesmo nome", ()=>{
+      const f = funcao("formRiscoSHtml");
+      ok(f.indexOf("value=\"${escapeHtml(nomeRiscoNoFormulario(r))}\"") > 0 && f.indexOf("renderSugestoesRiscoHtml(nomeRiscoNoFormulario(r))") > 0);
+      ok(f.indexOf("Nome registrado em campo, guardado para refazer a análise") > 0);
+      ok(HTML.indexOf("definirNomeRiscoNoRascunho(__draftEntity, value);") > 0 && HTML.indexOf("definirNomeRiscoNoRascunho(__draftEntity, s.nome);") > 0);
+      ok(HTML.indexOf("__draftEntity.nome = value;") < 0 && HTML.indexOf("__draftEntity.nome = s.nome;") < 0);
+      ok(funcao("screenSimplesTabela").indexOf("escapeHtml(nomeRiscoNaTela(r)||'—')") > 0);
+      ok(HTML.indexOf('abrirMenuAcoes(nomeRiscoNaTela(r)||"Risco"') > 0);
+    });
+  }
+
+  /* t200 — PLANILHAS E WORD COM O MESMO NOME DE RISCO DA LISTA (27/10/2026). */
+  {
+    console.log("\n[t200] Exportacoes usam o nome de risco da lista");
+    t("CSV/Excel, .xlsm (base e resumo), Excel com fotos e Word usam nomeRiscoNaTela", ()=>{
+      ok(funcao("linhaSimples").indexOf("nomeRiscoNaTela(risco), risco.descricao") > 0, "linhaSimples");
+      ok(funcao("xlsmLinhaBaseCompleta").indexOf("S.P, nomeRiscoNaTela(risco)") > 0, "xlsm base");
+      ok(funcao("xlsmLinhaResumo").indexOf("S.E, nomeRiscoNaTela(risco)") > 0, "xlsm resumo");
+      ok(funcao("linhaResumo").indexOf("nomeRiscoNaTela(risco), risco.descricao, mitig") > 0, "linhaResumo");
+      ok(funcao("buildXlsxPackageSimples").indexOf("const nomeRisco=nomeRiscoNaTela(item.risco);") > 0, "xlsx fotos");
+      ok(funcao("montarDadosMaquinaDocx").indexOf("corrigirNomeRisco(nomeRiscoNaTela(risco))") > 0, "word");
+      ok(HTML.indexOf('corrigirNomeRisco(nomeRiscoNaTela(r))||"Risco sem nome"') > 0, "word tabela");
+    });
+    t("ficam no nome de campo de proposito: planilha da IA, fonte campo e calculo da severidade", ()=>{
+      ok(funcao("baseIACamposDaLinha").indexOf('"Nome do risco (campo)": risco ? (risco.nome === OUTRO') > 0);
+      ok(funcao("linhaResumo").indexOf("sugerirSeveridade(risco.nome===OUTRO? risco.nomeOutro : risco.nome)") > 0);
+    });
+    t("linhaSimples devolve o nome decidido no laudo", ()=>{
+      const ctx = {}; vm.createContext(ctx);
+      vm.runInContext("var OUTRO='__o__'; function hrnDoItem(){ return {po:1,fe:1,gpd:1,np:1,hrn:1,nivel:'x'}; } function nomeMaquinaS(m){ return m.nome; } function valOuOutro(a,b){ return a; } function labelHRN(){ return ''; } var HRN_PO_OPTS,HRN_PO_TABELA,HRN_FE_OPTS,HRN_FE_TABELA,HRN_GPD_OPTS,HRN_GPD_TABELA,HRN_NP_OPTS,HRN_NP_TABELA;", ctx);
+      vm.runInContext("let __numProjMemo = null;", ctx);
+      ["laudoNomeDoRisco", "nomeRiscoNaTela", "numeracaoDoProjeto", "numeroDoRisco", "linhaSimples"].forEach(f=> vm.runInContext(funcao(f), ctx));
+      ctx.__it = { proj:{}, area:{}, maquina:{nome:"M"}, tarefa:{}, risco:{ nome:"Campo", laudoIA:{ nomeFin:"Laudo", nomeSt:"edit" } } };
+      const lin = vm.runInContext("linhaSimples(__it)", ctx);
+      ok(lin.indexOf("Laudo") > 0 && lin.indexOf("Campo") < 0, JSON.stringify(lin));
+      ctx.__it.risco.laudoIA.nomeSt = "pend";
+      ok(vm.runInContext("linhaSimples(__it)", ctx).indexOf("Campo") > 0, "pendente continua no nome de campo");
+    });
+  }
+
+  /* t201 — LAUDO: MITIGACAO EXISTENTE "NAO EXISTENTE" NUM TOQUE (28/10/2026). */
+  {
+    console.log("\n[t201] Laudo: Mitigacao existente 'Nao existente'");
+    t("a frase e a mesma que a planilha da IA usa", ()=>{
+      ok(HTML.indexOf('const LAUDO_EXISTENTE_NAO_HA = "Não há medida de proteção implantada para esta exposição.";') > 0);
+      ok(HTML.indexOf("escreva exatamente: Não há medida de proteção implantada para esta exposição.") > 0, "planilha da IA");
+    });
+    t("botao na edicao e na barra de acoes, so no cartao da Mitigacao existente", ()=>{
+      eq((HTML.match(/onclick="App\.laudoExistenteNaoHa\('\$\{rid\}'\)"/g)||[]).length, 2);
+      ok(HTML.indexOf('${campo==="existente" ? `<button class="btn btn-secondary btn-sm" title="${escapeHtml(LAUDO_EXISTENTE_NAO_HA)}"') > 0);
+      ok(HTML.indexOf('if(campo==="existente" && String(laudoTextoFinal(item, campo)||"").trim() !== LAUDO_EXISTENTE_NAO_HA)') > 0);
+    });
+    t("aplica como texto editado e nao toca no dado de campo", ()=>{
+      const i0 = HTML.indexOf("  laudoExistenteNaoHa(rid){");
+      const f = HTML.slice(i0, HTML.indexOf("\n  },", i0));
+      ok(f.indexOf('laudoSet(item, "existente", { fin: LAUDO_EXISTENTE_NAO_HA, st:"edit", ed: LAUDO_EXISTENTE_NAO_HA });') > 0);
+      ok(f.indexOf("marcarAlterado()") > 0);
+      ok(!/risco\.(medidaImplementada|descMedida|medidasExistentes)/.test(f), "nao pode mexer no que foi registrado em campo");
+    });
+  }
+
+  /* t202 — LAUDO A4: RISCO RESIDUAL PREVISTO NAO VOLTA AO VALOR ANTIGO NO REDESENHO (28/10/2026). */
+  {
+    console.log("\n[t202] Laudo A4: residual previsto sobrevive ao redesenho da tela");
+    t("lpPrevSet e lpPrevSetPlr atualizam a copia do laudo montado", ()=>{
+      ["    lpPrevSet(riscoId, campo, valor){", "    lpPrevSetPlr(riscoId, campo, valor){"].forEach(ini=>{
+        const i0 = HTML.indexOf(ini); ok(i0 > 0, ini);
+        const f = HTML.slice(i0, HTML.indexOf("\n    },", i0));
+        ok(f.indexOf("el.outerHTML = lpPrevBlocoHtml(it);") > 0 && f.indexOf("lpGuardarDocDaTela();") > f.indexOf("el.outerHTML"), ini);
+      });
+    });
+    t("lpGuardarDocDaTela copia o laudo da tela para __lpHtml", ()=>{
+      const ctx = { __lpHtml:"antigo", document:{ getElementById:(id)=> id==="lpDoc" ? { innerHTML:"novo" } : null } };
+      vm.createContext(ctx); vm.runInContext("var __lpHtml = 'antigo';\n" + funcao("lpGuardarDocDaTela") + "\nlpGuardarDocDaTela();", ctx);
+      eq(vm.runInContext("__lpHtml", ctx), "novo");
+      const ctx2 = { document:{ getElementById:()=> null } };
+      vm.createContext(ctx2); vm.runInContext("var __lpHtml = 'antigo';\n" + funcao("lpGuardarDocDaTela") + "\nlpGuardarDocDaTela();", ctx2);
+      eq(vm.runInContext("__lpHtml", ctx2), "antigo", "sem laudo na tela nao apaga a copia");
+    });
+  }
+
+  /* t203 — LAUDO A4: EDITAR OS TEXTOS DIRETO NAS PAGINAS (28/10/2026). */
+  {
+    console.log("\n[t203] Laudo A4: modo de edicao dos textos");
+    const ctx = vm.createContext({ String, Object, Array });
+    vm.runInContext(`
+      var __lpModoTexto = false, __lpEdSeq = 0, __lpEdArea = null, __lpFxPadrao = {}, __lpEd = null;
+      var STATE = { ui:{} }; var CFG = {}; function getMecseteConfig(){ return CFG; }
+      function lpPeneirarRico(h){ return String(h == null ? "" : h).replace(/<script[^>]*>[^<]*<\\/script>/g, "").trim(); }
+      function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+      var LOG = [], ARQ = false, OV = null, SETS = [];
+      function agoraSync(){ return 111; }
+      function marcarAlterado(){ LOG.push("alt"); }
+      function marcarEquipeAlterada(){ LOG.push("equipe"); }
+      function recusarSeArquivado(){ return ARQ; }
+      function bloqueioDeArquivado(){ return ARQ ? "arquivado" : ""; }
+      function toast(){}
+      function lpOv(){ return OV; }
+      var PROJ = { id:"p1", empresa:"Velha" }, AREA = { id:"a1", nome:"Despalha" }, MAQ = { id:"m1", marca:"X" };
+      function laudoAlvo(){ return { proj:PROJ, area:AREA, areas:[AREA] }; }
+      function buscarMaquinaSimplesPorId(id){ return id === "m1" ? MAQ : null; }
+      function laudoItemPorId(id){ return id === "r1" ? { risco:{ id:"r1" } } : null; }
+      function laudoSet(it, campo, patch){ SETS.push([it.risco.id, campo, patch]); }
+    `, ctx);
+    ["lpEd", "lpEdTipo", "lpTxtFixo", "lpFx", "lpEdAreaAtual", "lpFxOrigem", "lpEdGravar"].forEach(f=> vm.runInContext(funcao(f), ctx));
+    const R = (s)=> vm.runInContext(s, ctx);
+    t("fora do modo de edicao o laudo sai igual (sem chave nem campo editavel)", ()=>{
+      eq(R('lpEd("pj:empresa")'), "");
+      eq(R('lpFx("div", "lp-capa-titulo", "capa.titulo", "LAUDO DE APRECIAÇÃO DE RISCO CONFORME NR-12")'),
+         '<div class="lp-capa-titulo">LAUDO DE APRECIAÇÃO DE RISCO CONFORME NR-12</div>');
+    });
+    t("no modo de edicao cada texto ganha a chave e um numero proprio", ()=>{
+      R("__lpModoTexto = true; __lpEdSeq = 0;");
+      const a = R('lpEd("pj:empresa")'), b = R('lpEd("mq:m1:marca")');
+      ok(a.indexOf('data-lpe="pj:empresa"') > 0 && a.indexOf('data-lpi="1"') > 0 && a.indexOf('contenteditable="true"') > 0, a);
+      ok(b.indexOf('data-lpi="2"') > 0, b);
+      R("__lpModoTexto = false;");
+    });
+    t("texto fixo: o deste laudo > o padrao editado > o original do app", ()=>{
+      R('__lpEdArea = { laudoTextos:{ k:"Deste laudo" } }; CFG.laudoTextos = { k:"Padrao editado" };');
+      eq(R('lpTxtFixo("k", "Original")'), "Deste laudo");
+      R("__lpEdArea = { laudoTextos:{} };");
+      eq(R('lpTxtFixo("k", "Original")'), "Padrao editado");
+      R("CFG.laudoTextos = {};");
+      eq(R('lpTxtFixo("k", "Original")'), "Original");
+      eq(R("__lpFxPadrao.k"), "Original", "o original fica guardado para o 'voltar'");
+      R('__lpEdArea = { laudoTextos:{ k:"<script>x</script>" } };');
+      eq(R('lpTxtFixo("k", "Original")'), "Original", "texto que a peneira esvazia nao substitui o original");
+    });
+    t("salvar so neste laudo grava na area, com carimbo, e nao mexe no padrao", ()=>{
+      R("LOG = []; CFG = {};");
+      ok(R('lpEdGravar("fx:capa.titulo", "LAUDO TECNICO NR-12", "laudo")'));
+      eq(R('AREA.laudoTextos["capa.titulo"]'), "LAUDO TECNICO NR-12");
+      eq(R("AREA.atualizadoEm"), 111);
+      eq(R("CFG.laudoTextos"), undefined);
+      ok(R("LOG.indexOf('alt') >= 0"));
+      eq(R('lpFxOrigem("capa.titulo")'), "laudo");
+    });
+    t("salvar em todos os laudos grava na configuracao e este laudo passa a seguir o padrao", ()=>{
+      R("LOG = []; STATE.ui = {};");
+      ok(R('lpEdGravar("fx:capa.titulo", "LAUDO GERAL", "todos")'));
+      eq(R('CFG.laudoTextos["capa.titulo"]'), "LAUDO GERAL");
+      eq(R("STATE.ui.mecseteEm"), 111);
+      ok(R("LOG.indexOf('equipe') >= 0"));
+      eq(R('AREA.laudoTextos["capa.titulo"]'), undefined, "o texto proprio deste laudo sai para valer o padrao novo");
+      eq(R('lpFxOrigem("capa.titulo")'), "todos");
+    });
+    t("voltar ao original apaga so o nivel pedido", ()=>{
+      R('AREA.laudoTextos = { "capa.titulo":"Proprio" };');
+      ok(R('lpEdGravar("fx:capa.titulo", "", "laudo")'));
+      eq(R('AREA.laudoTextos["capa.titulo"]'), undefined);
+      eq(R('CFG.laudoTextos["capa.titulo"]'), "LAUDO GERAL", "o padrao de todos continua");
+      ok(R('lpEdGravar("fx:capa.titulo", "", "todos")'));
+      eq(R('CFG.laudoTextos["capa.titulo"]'), undefined);
+      eq(R('lpFxOrigem("capa.titulo")'), "");
+    });
+    t("dado do projeto corrige o cadastro do projeto", ()=>{
+      ok(R('lpEdGravar("pj:empresa", "Corteva Itumbiara")'));
+      eq(R("PROJ.empresa"), "Corteva Itumbiara");
+      eq(R("PROJ.atualizadoEm"), 111);
+    });
+    t("empresa responsavel corrige Configuracoes e tira a troca feita so neste laudo", ()=>{
+      R('OV = { resp:{ m:{ respNome:"Outro" } } }; STATE.ui = {};');
+      ok(R('lpEdGravar("mc:respNome", "Luiz Hermelino Araujo")'));
+      eq(R("CFG.respNome"), "Luiz Hermelino Araujo");
+      eq(R("OV.resp.m.respNome"), undefined);
+      eq(R("STATE.ui.mecseteEm"), 111);
+    });
+    t("equipamento e area corrigem o cadastro; nome de area vazio e recusado", ()=>{
+      ok(R('lpEdGravar("mq:m1:marca", "Kepler Weber")'));
+      eq(R("MAQ.marca"), "Kepler Weber");
+      eq(R("MAQ.atualizadoEm"), 111);
+      eq(R('lpEdGravar("mq:zz:marca", "A")'), null, "equipamento nao achado nao grava");
+      eq(R('lpEdGravar("ar:nome", "")'), null);
+      eq(R("AREA.nome"), "Despalha");
+      ok(R('lpEdGravar("ar:nome", "Despalha e Selecao")'));
+      eq(R("AREA.nome"), "Despalha e Selecao");
+    });
+    t("texto do item grava como texto editado do laudo, o mesmo da aba Revisao", ()=>{
+      R("SETS = [];");
+      ok(R('lpEdGravar("lt:r1:solucao", "Instalar protecao fixa.")'));
+      eq(JSON.stringify(R("SETS[0]")), JSON.stringify(["r1", "solucao", { fin:"Instalar protecao fixa.", st:"edit", ed:"Instalar protecao fixa." }]));
+      eq(R('lpEdGravar("lt:r1:solucao", "")'), null, "texto vazio nao apaga o laudo");
+      eq(R("SETS.length"), 1);
+    });
+    t("projeto arquivado: nada e gravado", ()=>{
+      R('ARQ = true; PROJ.empresa = "A"; AREA.laudoTextos = {};');
+      eq(R('lpEdGravar("pj:empresa", "B")'), null);
+      eq(R("PROJ.empresa"), "A");
+      eq(R('lpEdGravar("fx:capa.titulo", "X", "laudo")'), null);
+      eq(R('AREA.laudoTextos["capa.titulo"]'), undefined);
+      eq(R('lpEdGravar("lt:r1:risco", "X")'), null);
+      R("ARQ = false;");
+    });
+    t("cada chave de texto fixo tem um texto padrao so (chave repetida = mesmo texto)", ()=>{
+      const re = /lpFx\("[a-z0-9]*", "[^"]*", "([^"]+)", (`[^`]*`|"[^"]*")\)/g;
+      const mapa = {}; let m, n = 0;
+      while((m = re.exec(HTML))){ n++; (mapa[m[1]] = mapa[m[1]] || new Set()).add(m[2].slice(1, -1)); }
+      ok(n >= 60, "esperava todos os textos fixos do laudo, achei " + n);
+      Object.keys(mapa).forEach(k=> eq(mapa[k].size, 1, "a chave " + k + " aponta para textos diferentes"));
+    });
+    t("capa em caixa alta pelo CSS, para editar o cadastro como ele e", ()=>{
+      ok(funcao("blocoCapa").indexOf(".toUpperCase()") < 0);
+      ok(HTML.indexOf(".lp-up{text-transform:uppercase}") > 0);
+    });
+    t("botao Editar na barra de cima e nos flutuantes; imprimir sai do modo antes de remontar", ()=>{
+      eq((HTML.match(/App\.lpToggleModoTexto\(\)/g)||[]).length, 3, "barra de cima, flutuante e Concluir edicao");
+      const i = HTML.indexOf("    async lpImprimir(){");
+      const f = HTML.slice(i, HTML.indexOf("await App.lpGerar();", i));
+      ok(f.indexOf("if(!lpEdResolverPendente()) return;") > 0 && f.indexOf("__lpModoTexto = false;") > 0);
+      ok(HTML.indexOf("        __lpEdArea = alvo.area; __lpEdSeq = 0; __lpFxPadrao = {}; __lpEd = null;") > 0);
+    });
+    t("texto fixo pendente pergunta onde salvar; dado de cadastro salva sozinho", ()=>{
+      const f = funcao("lpEdResolverPendente");
+      ok(f.indexOf('if(lpEdTipo(__lpEd.chave) !== "fx") return App.lpEdSalvar() === true;') > 0);
+      ok(f.indexOf("return false;") > f.indexOf("Escolha onde salvar"));
+    });
+  }
+
+  /* t204 — LAUDO A4: QUEBRA DE LINHA NOS TEXTOS DE ITEM (28/10/2026). */
+  {
+    console.log("\n[t204] Laudo A4: Shift+Enter pula linha nos textos de item");
+    const ctx = vm.createContext({ String });
+    vm.runInContext(`function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+      const LP_ED_MULTILINHA = { escopo:1, tarefa:1, risco:1, existente:1, solucao:1 };`, ctx);
+    ["lpEdMultilinha", "lpTxtQ", "lpEdTextoLinhas"].forEach(f=> vm.runInContext(funcao(f), ctx));
+    const R = (s)=> vm.runInContext(s, ctx);
+    t("so os textos de item aceitam mais de uma linha (nome do risco e cadastro nao)", ()=>{
+      ["lt:r1:escopo", "lt:r1:tarefa", "lt:r1:risco", "lt:r1:existente", "lt:r1:solucao"].forEach(k=> ok(R('lpEdMultilinha("' + k + '")'), k));
+      ["lt:r1:nome", "pj:empresa", "mq:m1:marca", "fx:capa.titulo", "cc", "ar:nome", ""].forEach(k=> ok(!R('lpEdMultilinha("' + k + '")'), k));
+    });
+    t("o laudo mostra as quebras de linha e continua escapando o texto", ()=>{
+      ctx.__s = "Linha 1\nLinha 2 <b>"; eq(R("lpTxtQ(__s)"), "Linha 1<br>Linha 2 &lt;b&gt;");
+      ctx.__s = "A\r\nB"; eq(R("lpTxtQ(__s)"), "A<br>B");
+      eq(R("lpTxtQ(null)"), "");
+    });
+    const tx = (v)=> ({ nodeType:3, nodeValue:v });
+    const el = (nome, filhos)=> ({ nodeType:1, nodeName:nome, childNodes:filhos || [] });
+    const ler = (no)=>{ ctx.__no = no; return R("lpEdTextoLinhas(__no)"); };
+    t("le as linhas que o navegador marca com <br> (Shift+Enter)", ()=>{
+      eq(ler(el("DIV", [tx("Instalar protecao fixa."), el("BR"), tx("Conforme NR-12.")])), "Instalar protecao fixa.\nConforme NR-12.");
+      eq(ler(el("DIV", [tx("Fim da linha"), el("BR"), el("BR")])), "Fim da linha", "linha vazia no fim some");
+    });
+    t("le as linhas em <div> (colar) e limpa espacos e linhas em branco repetidas", ()=>{
+      eq(ler(el("DIV", [tx("Primeira"), el("DIV", [tx("Segunda")]), el("DIV", [tx("Terceira")])])), "Primeira\nSegunda\nTerceira");
+      eq(ler(el("DIV", [tx("  A   \u00a0 B  "), el("BR"), el("BR"), el("BR"), el("BR"), tx(" C ")])), "A B\n\nC");
+      eq(ler(el("DIV", [tx("Sem quebra")])), "Sem quebra");
+    });
+    t("montagem, tecla e gravacao usam a regra nova; nome do risco segue numa linha", ()=>{
+      eq((HTML.match(/\$\{lpTxtQ\(/g)||[]).length, 6, "escopo, tarefa, descricao (2x), existente, solucao");
+      ok(HTML.indexOf('":solucao")}>${lpTxtQ(laudoTextoFinal(it, "solucao") || "")}</div>') > 0);
+      ok(HTML.indexOf('":nome")}>${esc(nomeRisco)}</span>') > 0, "nome do risco");
+      ok(HTML.indexOf('(e.shiftKey && (t === "fx" || lpEdMultilinha(el.getAttribute("data-lpe")))))') > 0, "Shift+Enter");
+      ok(HTML.indexOf('lpEdMultilinha(chave) ? lpEdTextoLinhas(el) : soTexto') > 0, "gravar");
+      ok(funcao("lpEdValorTela").indexOf("if(lpEdMultilinha(chave)) return lpTxtQ(valor);") > 0, "valor na tela");
+    });
+  }
+
+  /* t205 — ABA EXPORTAR: PENDENCIAS POR AREA (28/10/2026). */
+  {
+    console.log("\n[t205] Aba Exportar: o que falta, area por area");
+    const ctx = vm.createContext({});
+    vm.runInContext(`var RES = {}; function laudoResumoItem(it){ return RES[it.risco.id]; }
+      function escapeHtml(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+      function ic(){ return ""; }`, ctx);
+    ["laudoPendenciasPorArea", "laudoPendenciasTitulo", "laudoPendenciasPorAreaHtml"].forEach(f=> vm.runInContext(funcao(f), ctx));
+    const it = (rid, aid, anome, oculto)=> ({ proj:{ empresa:"Vylor - Itumbiara - GO" }, area:{ id:aid, nome:anome }, maquina:{}, risco:{ id:rid, ocultoLaudo:!!oculto } });
+    ctx.RES = {
+      r1:{ total:6, ok:6, no:0, pend:0 },          // area A completa
+      r2:{ total:6, ok:5, no:1, pend:0 },          // recusado conta como decidido
+      r3:{ total:6, ok:2, no:0, pend:3 },          // area B: 3 a decidir + 1 sem texto
+      r4:{ total:5, ok:3, no:0, pend:2 },          // area B, risco desmarcado do A4
+    };
+    ctx.__l = [it("r1","a","Despalha"), it("r2","a","Despalha"), it("r3","b","Secador"), it("r4","b","Secador", true)];
+    const R = (s)=> vm.runInContext(s, ctx);
+    t("area completa fica de fora; a outra mostra o que falta e quanto esta fora do A4", ()=>{
+      const l = R("laudoPendenciasPorArea(__l)");
+      eq(l.length, 1); eq(l[0].id, "b"); eq(l[0].nome, "Secador"); eq(l[0].proj, "Vylor - Itumbiara - GO");
+      eq(l[0].pend, 5); eq(l[0].sem, 1); eq(l[0].foraA4, 2);
+    });
+    t("titulo diz o que falta de verdade (nunca '0 textos aguardam')", ()=>{
+      eq(R("laudoPendenciasTitulo(laudoPendenciasPorArea(__l))"), "5 texto(s) aguardam sua decisão e 1 campo(s) ainda sem texto");
+      ctx.RES.r3.pend = 0; ctx.RES.r4.pend = 0;
+      eq(R("laudoPendenciasTitulo(laudoPendenciasPorArea(__l))"), "6 campo(s) ainda sem texto");
+      ctx.RES.r3.pend = 3; ctx.RES.r4.pend = 2;
+    });
+    t("cada area tem nome, projeto, contagem e Revisar filtrado", ()=>{
+      const hh = R("laudoPendenciasPorAreaHtml(laudoPendenciasPorArea(__l))");
+      ok(hh.indexOf("<b>Secador</b>") > 0 && hh.indexOf("Vylor - Itumbiara - GO") > 0, hh);
+      ok(hh.indexOf("5 aguardando decisão · 1 sem texto") > 0, hh);
+      ok(hh.indexOf("2 em risco(s) desmarcado(s) do laudo A4") > 0, hh);
+      ok(hh.indexOf("App.laudoRevisarPendArea('b','pend')") > 0, hh);
+      ok(hh.indexOf("Despalha") < 0, "area completa nao aparece");
+    });
+    t("Revisar da aba Exportar filtra a Revisao sem mexer nas areas marcadas", ()=>{
+      const i0 = HTML.indexOf("  laudoRevisarPendArea(id, f){");
+      const f = HTML.slice(i0, HTML.indexOf("\n  },", i0));
+      ok(f.indexOf("STATE.ui.laudoFiltroArea = id") > 0 && f.indexOf('App.laudoSetAba("revisao")') > 0);
+      ok(f.indexOf("areasSelecionadasExport") < 0);
+      ok(funcao("laudoAbaExportar").indexOf("laudoPendenciasPorArea(itens)") > 0);
+    });
+  }
+
+  /* t206 — NUMERO DO RISCO NO PROJETO: 1.1.1 = EQUIPAMENTO.ATIVIDADE.RISCO (09/11/2026). */
+  {
+    console.log("\n[t206] Numero do risco no projeto (1.1.1)");
+    const cx = vm.createContext({ String, Number });
+    vm.runInContext(`let __numProjMemo = null;
+      function escapeHtml(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }`, cx);
+    ["numeracaoDoProjeto", "numeroDoRisco", "numeroDaTarefa", "numeroDaMaquina", "numeroCardHtml"].forEach(f=> vm.runInContext(funcao(f), cx));
+    const R = (s)=> vm.runInContext(s, cx);
+    const rk = (id)=> ({ id });
+    cx.P = { areas:[
+      { id:"a1", maquinas:[
+        { id:"m1", tarefas:[ { id:"t11", riscos:[rk("r111"), rk("r112")] }, { id:"t12", riscos:[rk("r121")] } ] },
+        { id:"m2", tarefas:[ { id:"t21", riscos:[rk("r211")] } ] } ] },
+      { id:"a2", maquinas:[
+        { id:"m3", tarefas:[ { id:"t31", riscos:[rk("r311"), rk("r312"), rk("r313")] } ] } ] } ] };
+    t("conta no projeto inteiro: equipamento segue de uma area para a outra", ()=>{
+      R("__numProjMemo = null;");
+      const n = R("numeracaoDoProjeto(P)");
+      eq(n.risco.r111, "1.1.1"); eq(n.risco.r112, "1.1.2"); eq(n.risco.r121, "1.2.1");
+      eq(n.risco.r211, "2.1.1"); eq(n.risco.r313, "3.1.3");
+      eq(n.tar.t12, "1.2"); eq(n.maq.m3, "3");
+    });
+    t("atalhos pelo item (proj + maquina/tarefa/risco)", ()=>{
+      R("__numProjMemo = null;");
+      cx.__it = { proj:cx.P, maquina:{id:"m3"}, tarefa:{id:"t31"}, risco:{id:"r312"} };
+      eq(R("numeroDoRisco(__it)"), "3.1.2"); eq(R("numeroDaTarefa(__it)"), "3.1"); eq(R("numeroDaMaquina(__it)"), "3");
+      eq(R("numeroDoRisco({ risco:{id:'r312'} })"), "", "sem projeto, sem numero");
+      eq(R("numeroDoRisco({ proj:P, risco:{id:'nao-existe'} })"), "");
+    });
+    t("segue a ordem: excluir no meio renumera o que vem depois, sem buraco", ()=>{
+      R("__numProjMemo = null; P.areas[0].maquinas.splice(1, 1);");   // tira o equipamento 2
+      R("__numProjMemo = null;");
+      eq(R("numeracaoDoProjeto(P).risco.r311"), "2.1.1");
+      eq(R("numeracaoDoProjeto(P).risco.r211"), undefined);
+    });
+    t("selo do card: so aparece com numero e escapa o texto", ()=>{
+      eq(R("numeroCardHtml('')"), "");
+      eq(R("numeroCardHtml('1.2.3')"), '<span class="num-item">1.2.3</span>');
+    });
+    t("o mesmo numero no laudo A4, nas planilhas, no Word e nos cards", ()=>{
+      ok(HTML.indexOf('<span class="lp-rc-num">${esc(numeroDoRisco(it) || String(i+1))}</span>') > 0, "selo do risco no A4");
+      ok(HTML.indexOf('${esc(numT ? numT + " – " + nomeT : nomeT)}') > 0, "faixa da atividade no A4");
+      ok(HTML.indexOf('<td>${esc(numeroDaMaquina(it) || String(i+1))}</td>') > 0, "inventario do A4");
+      ok(HTML.indexOf('<td class="ds">${numeroDoRisco(it) ?') > 0, "tabela da conclusao do A4");
+      ok(funcao("linhaSimples").indexOf("numeroDoRisco({proj, risco}), proj.empresa") > 0, "CSV/XLS/XLSX");
+      ok(HTML.indexOf('{ nome:"Identificação", colunas:["Nº","Empresa/Unidade"') > 0, "cabecalho Nº");
+      ok(funcao("montarItensInventario").indexOf("Number(numeroDaMaquina(item)) || n") > 0, "inventario das planilhas");
+      ok(funcao("numerarHierarquiaSimples").indexOf("numeroDoRisco(item)") > 0, "Word");
+      ok(funcao("montarDadosMaquinaDocx").indexOf("numero: numeroDoRisco({ proj:projDaArea, risco })") > 0, "Word com modelo");
+      /* 13/12/2026: +1 de proposito -- cartao do quadro da busca por numero na Revisao */
+      eq((HTML.match(/numeroCardHtml\((numP\.(maq|tar|risco)\[|numeroDoRisco\()/g)||[]).length, 5 + (HTML.indexOf("function laudoBuscaForaHtml(") > 0 ? 1 : 0), "cards: equipamento, atividade, risco, Revisao (lista e topo)");
+    });
+    t(".xlsm da Corteva: Nº no FIM (AW na Base Completa, N no Resumo) — nada antes muda de lugar", ()=>{
+      const b = funcao("xlsmLinhaBaseCompleta");
+      ok(b.indexOf("c.push(xlsmCellTexto(`AW${rowNum}`,S.AW, numeroDoRisco(item)));") > 0 && b.indexOf('spans="1:49"') > 0);
+      ok(b.indexOf("c.push(xlsmCellTexto(`AV${rowNum}`,S.AV,") < b.indexOf("`AW${rowNum}`"), "AW vem depois de AV");
+      const r = funcao("xlsmLinhaResumo");
+      ok(r.indexOf("c.push(xlsmCellTexto(`N${rowNum}`,S.N, numeroDoRisco(item)));") > 0 && r.indexOf('spans="1:14"') > 0);
+      ok(HTML.indexOf('s1 = xlsmCabecalhoNoFim(s1, 2, "AV", "AW", "Nº");') > 0 && HTML.indexOf('s2 = xlsmCabecalhoNoFim(s2, 1, "M", "N", "Nº");') > 0);
+      ok(HTML.indexOf("`'Base Completa'!$A$2:$AW$${lastRowBase}`") > 0 && HTML.indexOf("`Resumo!$A$1:$N$${lastRowResumo}`") > 0, "filtros do workbook");
+    });
+    t("cabecalho no fim da linha: estilo da vizinha, nao duplica", ()=>{
+      const c2 = vm.createContext({}); vm.runInContext(funcao("xlsmCabecalhoNoFim"), c2);
+      c2.X = '<row r="1" spans="1:13"><c r="L1" s="9"/><c r="M1" s="12" t="s"><v>3</v></c></row><row r="2"><c r="A2" s="4"/></row>';
+      const y = vm.runInContext('xlsmCabecalhoNoFim(X, 1, "M", "N", "Nº")', c2);
+      ok(y.indexOf('<c r="M1" s="12" t="s"><v>3</v></c><c r="N1" s="12" t="inlineStr"><is><t xml:space="preserve">Nº</t></is></c></row><row r="2">') > 0, y);
+      c2.Y = y;
+      eq(vm.runInContext('xlsmCabecalhoNoFim(Y, 1, "M", "N", "Nº")', c2), y, "segunda vez nao duplica");
+    });
+  }
+
+  /* t207 — REVISAO: MOVER O RISCO PARA OUTRA MAQUINA OU TAREFA (09/11/2026). */
+  {
+    console.log("\n[t207] Revisao: mover risco para outra maquina ou tarefa");
+    const cx = vm.createContext({ String, Number, Array, Object });
+    vm.runInContext(`let __numProjMemo = null; var TOASTS = [], ALT = 0, RENDER = 0, ARQ = false, SEL = ["a1"];
+      var r1 = { id:"r1", laudoIA:{ solucaoFin:"Sol", solucaoSt:"ok" } }, r2 = { id:"r2" }, r3 = { id:"r3" };
+      var t1 = { id:"t1", tarefa:"Operação", riscos:[r1, r2] }, t2 = { id:"t2", tarefa:"Limpeza", riscos:[r3] };
+      var m1 = { id:"m1", nome:"Esteira", tarefas:[t1] }, m2 = { id:"m2", nome:"Shaker", tarefas:[t2] };
+      var P = { id:"p1", areas:[ { id:"a1", maquinas:[m1] }, { id:"a2", maquinas:[m2] } ] };
+      function linhasEscopoSimples(){ const o=[]; [P].forEach(p=>p.areas.forEach(a=>a.maquinas.forEach(m=>m.tarefas.forEach(tf=>tf.riscos.forEach(r=>o.push({proj:p,area:a,maquina:m,tarefa:tf,risco:r})))))); return o; }
+      function laudoItemPorId(id){ return linhasEscopoSimples().find(x=> x.risco.id === id) || null; }
+      function buscarTarefaSimplesPorId(id){ return [t1, t2].find(x=> x.id === id); }
+      function recusarSeArquivado(){ return ARQ; }
+      function agoraSync(){ return 777; }
+      function marcarAlterado(){ ALT++; }
+      function render(){ RENDER++; }
+      function toast(m, okk){ TOASTS.push([m, okk]); }
+      function nomeMaquinaS(m){ return m.nome; }
+      function valOuOutro(a){ return a; }
+      function getAreasSelecionadasExport(){ return SEL; }
+      var App = {};`, cx);
+    ["numeracaoDoProjeto", "numeroDoRisco"].forEach(f=> vm.runInContext(funcao(f), cx));
+    {
+      const i0 = HTML.indexOf("  laudoExecutarMoverRisco(rid, tarefaDestinoId){");
+      const f = HTML.slice(i0, HTML.indexOf("\n  },", i0) + 4).trim().replace(/,$/, "");
+      vm.runInContext("App.laudoExecutarMoverRisco = function" + f.slice("laudoExecutarMoverRisco".length) , cx);
+    }
+    const R = (s)=> vm.runInContext(s, cx);
+    t("move para a tarefa de outra maquina levando os textos do laudo, com carimbo e sem sair da Revisao", ()=>{
+      ok(R('App.laudoExecutarMoverRisco("r1", "t2")'));
+      eq(R("t1.riscos.map(r=>r.id).join()"), "r2"); eq(R("t2.riscos.map(r=>r.id).join()"), "r3,r1");
+      eq(R("r1.atualizadoEm"), 777); eq(R("r1.laudoIA.solucaoFin"), "Sol");
+      ok(R("ALT") === 1 && R("RENDER") === 1);
+      const msg = R("TOASTS[TOASTS.length-1][0]");
+      ok(msg.indexOf("Shaker · Limpeza") > 0 && msg.indexOf("agora 2.1.2") > 0, msg);
+      ok(msg.indexOf("não está marcada na aba Áreas") > 0, "destino fora das areas marcadas avisa");
+    });
+    t("mesma tarefa, destino vazio ou projeto arquivado: nao mexe em nada", ()=>{
+      ok(!R('App.laudoExecutarMoverRisco("r1", "t2")'), "ja esta la");
+      ok(!R('App.laudoExecutarMoverRisco("r2", "")'), "sem destino");
+      R("ARQ = true;"); ok(!R('App.laudoExecutarMoverRisco("r2", "t2")'), "arquivado"); R("ARQ = false;");
+      eq(R("t1.riscos.map(r=>r.id).join()"), "r2"); eq(R("t2.riscos.map(r=>r.id).join()"), "r3,r1");
+      eq(R("ALT"), 1);
+    });
+    t("menu do card e do topo do item oferecem o mover", ()=>{
+      ok(HTML.indexOf('{label:"Mover para outra máquina ou tarefa", icon:"arrowR", onclick:`App.laudoMoverRisco(\'${rid}\')`},') > 0);
+      const i0 = HTML.indexOf("  laudoMoverRisco(rid){");
+      const f = HTML.slice(i0, HTML.indexOf("\n  },", i0));
+      ok(f.indexOf('abrirCascata(["area","maquina","tarefa"]') > 0 && f.indexOf("recusarSeArquivado(it.proj.id)") > 0);
+    });
+  }
+
+  /* t208 — PLANILHAS: PERIGO NO NOME, DESCRICAO E FOTO; Nº NA COLUNA C DO RESUMO (09/11/2026). */
+  {
+    console.log("\n[t208] Planilhas: Perigo no lugar de Risco; Nº na coluna C do Resumo");
+    const cx = vm.createContext({});
+    ["GRUPOS_SIMPLES", "RESUMO_HEADERS_HRN"].forEach(n=> vm.runInContext(constante(n), cx));
+    t("planilhas do app: nome, descricao e foto viram Perigo; Nivel de Risco fica", ()=>{
+      const g = vm.runInContext("GRUPOS_SIMPLES", cx);
+      const cols = g.flatMap(x=> x.colunas);
+      ok(g.some(x=> x.nome === "Perigo") && !g.some(x=> x.nome === "Risco"));
+      ok(cols.indexOf("Nome do Perigo") >= 0 && cols.indexOf("Descrição do Perigo") >= 0 && cols.indexOf("Nome do Risco") < 0);
+      ok(cols.indexOf("Nível de Risco") >= 0, "Nivel de Risco continua");
+      const f = funcao("buildGruposSimplesFotos");
+      ok(f.indexOf('"Foto do Perigo"') > 0 && f.indexOf("`Foto Extra do Perigo ${i}`") > 0 && f.indexOf('"Fotos Extras do Perigo"') > 0);
+      const gx = funcao("gerarBytesXlsxSimples");
+      ok(gx.indexOf('headers.indexOf("Foto do Perigo")') > 0 && gx.indexOf("headers.indexOf(`Foto Extra do Perigo ${i}`)") > 0, "as fotos continuam achando a coluna");
+    });
+    t("Resumo: Nº na coluna C e as colunas de HRN acompanham", ()=>{
+      const h = vm.runInContext("RESUMO_HEADERS_HRN", cx);
+      eq(h[2], "Nº"); eq(h[6], "Perigo"); eq(h[7], "Descrição do Perigo"); eq(h[1], "Foto do Perigo");
+      ok(HTML.indexOf("const RESUMO_COL_PO=10,RESUMO_COL_FE=11,RESUMO_COL_GPD=12,RESUMO_COL_NP=13,RESUMO_COL_HRN=14,RESUMO_COL_NIVEL=15;") > 0);
+      eq(h[9], "Probabilidade"); eq(h[13], "HRN"); eq(h[14], "Nível de Risco");
+      ok(funcao("buildXlsxPackageSimples").indexOf("fotoExportavel(item.risco.foto)||'Sem foto',\n      numeroDoRisco(item),\n      item.area.nome") > 0, "linha com o Nº na 3a posicao");
+    });
+    t(".xlsm Corteva: troca so o texto do cabecalho, com o estilo do modelo, e so se o texto bater", ()=>{
+      const c2 = vm.createContext({ String, Number, RegExp });
+      vm.runInContext("function escapeXml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }", c2);
+      ["xlsmCellTexto", "xlsmTextosCompartilhados", "xlsmTrocarCabecalhos"].forEach(f=> vm.runInContext(funcao(f), c2));
+      vm.runInContext(constante("XLSM_CAB_PERIGO_BASE"), c2);
+      c2.SST = '<sst><si><t>Nome do Risco</t></si><si><r><t>Descrição do </t></r><r><t>Risco</t></r></si><si><t>Risco</t></si><si><t>Nível de Risco</t></si></sst>';
+      c2.X = '<row r="2"><c r="P2" s="7" t="s"><v>0</v></c><c r="Q2" s="8" t="s"><v>1</v></c><c r="R2" s="9" t="inlineStr"><is><t>Foto do Risco</t></is></c><c r="AA2" s="5" t="s"><v>3</v></c><c r="AS2" s="5" t="s"><v>2</v></c></row>';
+      const y = vm.runInContext("xlsmTrocarCabecalhos(X, xlsmTextosCompartilhados(SST), XLSM_CAB_PERIGO_BASE)", c2);
+      ok(y.indexOf('<c r="P2" s="7" t="inlineStr"><is><t xml:space="preserve">Nome do Perigo</t></is></c>') >= 0, y);
+      ok(y.indexOf('<c r="Q2" s="8" t="inlineStr"><is><t xml:space="preserve">Descrição do Perigo</t></is></c>') >= 0, "texto rico tambem");
+      ok(y.indexOf('<c r="R2" s="9" t="inlineStr"><is><t xml:space="preserve">Foto do Perigo</t></is></c>') >= 0);
+      ok(y.indexOf('<c r="AA2" s="5" t="s"><v>3</v></c>') >= 0, "Nivel de Risco intocado");
+      ok(y.indexOf('<c r="AS2" s="5" t="s"><v>2</v></c>') >= 0, "coluna da IA intocada");
+      c2.Z = '<row r="2"><c r="P2" s="7" t="s"><v>2</v></c></row>';
+      eq(vm.runInContext("xlsmTrocarCabecalhos(Z, xlsmTextosCompartilhados(SST), XLSM_CAB_PERIGO_BASE)", c2), c2.Z, "texto diferente do esperado: nao mexe");
+    });
+  }
+
+  /* t209 — LAUDO A4: CABECALHO DA TABELA DA CONCLUSAO ANDA COM A PRIMEIRA LINHA (09/11/2026). */
+  {
+    console.log("\n[t209] Laudo A4: cabecalho da tabela da conclusao junto da primeira linha");
+    const f = funcao("blocosConclusao");
+    t("o bloco do texto da conclusao nao carrega mais o cabecalho", ()=>{
+      ok(f.indexOf('<div class="lp-conc">${texto}</div><div class="lp-esp-concl"></div>` }];') > 0);
+      ok(f.indexOf('<div class="lp-esp-concl"></div>${cab}') < 0);
+    });
+    t("a primeira linha traz o cabecalho no proprio bloco; as outras repetem ao abrir pagina", ()=>{
+      ok(f.indexOf('blocos.push({ cabRepete: cab, cabPrimeiro: i === 0, html:`${i === 0 ? cab : ""}<table class="lp-rt">') > 0);
+      ok(HTML.indexOf("if(b.cabRepete && !b.cabPrimeiro && atual.length === 0){") > 0, "regra do paginador intocada");
+    });
+  }
+
+  /* t210 — PLANILHA DA IA: LINHA PROJETO:, MALHA DE 4 MM E VALOR DA TABELA (10/11/2026). */
+  {
+    console.log("\n[t210] Planilha da IA: linha PROJETO:, malha contra passagem de dedo, valor da tabela");
+    const cx = vm.createContext({ String });
+    ["baseIALinhaProjeto", "baseIAPreencherProjeto"].forEach(n=> vm.runInContext(funcao(n), cx));
+    const R = (s)=> vm.runInContext(s, cx);
+    t("preenche a linha PROJETO: no lugar dos marcadores, sem mexer no resto", ()=>{
+      cx.P = [{ empresa:"Corteva", cidade:"Formosa-GO" }];
+      eq(R('baseIAPreencherProjeto("PROJETO: {cliente} — {unidade}\\nResto do texto", P)'), "PROJETO: Corteva — Formosa-GO\nResto do texto");
+      eq(R('baseIAPreencherProjeto("Titulo\\n  PROJETO: velho\\nfim", P)'), "Titulo\nPROJETO: Corteva — Formosa-GO\nfim", "linha ja preenchida e atualizada");
+    });
+    t("sem a linha, ela entra no topo; sem projeto, o texto sai igual", ()=>{
+      eq(R('baseIAPreencherProjeto("COMO PREENCHER", [{ empresa:"Corteva", cidade:"" }])'), "PROJETO: Corteva\n\nCOMO PREENCHER");
+      eq(R('baseIAPreencherProjeto("COMO PREENCHER", [])'), "COMO PREENCHER");
+      eq(R('baseIAPreencherProjeto("PROJETO: {cliente}", [{ empresa:"", cidade:"" }])'), "PROJETO: {cliente}");
+    });
+    t("dois projetos na mesma planilha: um por um, sem repetir", ()=>{
+      eq(R('baseIALinhaProjeto([{empresa:"Corteva",cidade:"Formosa-GO"},{empresa:"Corteva",cidade:"Itumbiara-GO"},{empresa:"Corteva",cidade:"Formosa-GO"}])'),
+         "PROJETO: Corteva — Formosa-GO; Corteva — Itumbiara-GO");
+    });
+    t("arquivo e botao de copiar usam o texto preenchido; o editor mostra o texto cru", ()=>{
+      ok(funcao("basePlanilhaPromptExportado").indexOf("baseIAPreencherProjeto(basePlanilhaPromptAtual(), baseIAProjetosSelecionados())") > 0);
+      ok(funcao("screenSimplesConfigIA").indexOf("escapeHtml(basePlanilhaPromptAtual())") > 0, "editor sem preencher");
+      const p = funcao("baseIAProjetosSelecionados");
+      ok(p.indexOf("projetoArquivado(proj.id)") > 0 && p.indexOf('baseIAExcluidoPorLapide("projeto", proj)') > 0 && p.indexOf('baseIAExcluidoPorLapide("area", a)') > 0, "mesmos filtros da exportacao");
+    });
+    const cxT = vm.createContext({ String, Object, Array });
+    vm.runInContext(constante("BIBLIOTECA_MEDIDAS"), cxT);
+    ["substituirAlvoNoModelo","medidaReferencia","baseIATabelaMedidasTexto"].forEach(n=> vm.runInContext(funcao(n), cxT));
+    const tab = vm.runInContext("baseIATabelaMedidasTexto()", cxT);
+    t("medida nova: tela ou grade contra passagem de dedo, malha de 4 mm, citacao conferida", ()=>{
+      eq(tab.split("\n").filter(l=> l.indexOf("- Tela ou grade contra passagem de dedo:") === 0).length, 1);
+      ok(tab.indexOf("- Tela ou grade contra passagem de dedo: Instalação de tela ou grade no equipamento com malha de abertura máxima de 4 mm, impedindo a passagem dos dedos até a zona de perigo. CITAÇÃO: conforme NR-12, item 12.5.11 e item 12.5.12; ABNT NBR ISO 13857; ABNT NBR ISO 12100.") >= 0, tab);
+      const m = vm.runInContext('BIBLIOTECA_MEDIDAS.find(x=> x.k === "malha_dedo")', cxT);
+      ok(m && !m.soProposta && !m.pl && m.ex.indexOf("4 mm") < 0, "o que ja existe nao afirma 4 mm (nao foi medido)");
+    });
+    t("valor numerico: so o que vem escrito na linha da tabela", ()=>{
+      ok(tab.indexOf("Valor numérico (abertura, distância, altura) só entra no texto quando vier escrito na própria linha escolhida") > 0);
+      ok(HTML.indexOf("Única exceção: quando a proposta for, sem dúvida, do mesmo tipo de uma linha da TABELA DE MEDIDAS que já traz o valor escrito") > 0);
+    });
+  }
+
+  /* t211 — NOME DO ARQUIVO DA BASE PARA A IA COM EMPRESA E CIDADE (10/11/2026). */
+  {
+    console.log("\n[t211] base para a IA: empresa e cidade do projeto no nome do arquivo");
+    const cxN = vm.createContext({ String, Object, Array, Math, JSON, RegExp });
+    const _iN = HTML.indexOf("function nomeArquivoSeguro(s){"), _fimN = 'return n || "sem-nome";\n}';
+    vm.runInContext(HTML.slice(_iN, HTML.indexOf(_fimN, _iN) + _fimN.length), cxN);
+    vm.runInContext(funcao("baseIANomeArquivo"), cxN);
+    const nome = g => cxN.baseIANomeArquivo(g);
+    const F = { empresa:"Corteva", cidade:"Formosa-GO" }, I = { empresa:"Corteva", cidade:"Itumbiara/GO" };
+    t("um projeto: empresa e cidade antes da area", ()=>{
+      eq(nome([{ proj:F, area:{ nome:"Debulha" } }]), "base_para_ia - Corteva - Formosa-GO - Debulha.xlsx");
+      eq(nome([{ proj:F, area:{ nome:"Debulha" } }, { proj:F, area:{ nome:"Descarga 100" } }]), "base_para_ia - Corteva - Formosa-GO - Debulha e Descarga 100.xlsx");
+    });
+    t("so a empresa, quando falta a cidade; projeto sem nada, nome antigo", ()=>{
+      eq(nome([{ proj:{ empresa:"Corteva", cidade:"" }, area:{ nome:"Debulha" } }]), "base_para_ia - Corteva - Debulha.xlsx");
+      eq(nome([{ proj:{ empresa:"", cidade:"" }, area:{ nome:"Debulha" } }]), "base_para_ia - Debulha.xlsx");
+    });
+    t("dois projetos: o primeiro e quantos mais; barra vira traco", ()=>{
+      eq(nome([{ proj:F, area:{ nome:"Debulha" } }, { proj:I, area:{ nome:"Secador" } }]), "base_para_ia - Corteva - Formosa-GO e mais 1 projeto - Debulha e Secador.xlsx");
+      eq(nome([{ proj:I, area:{ nome:"Secador" } }]), "base_para_ia - Corteva - Itumbiara-GO - Secador.xlsx");
+    });
+  }
+
+  /* t212 — BIBLIOTECA: REVISAO DAS CITACOES CONFERIDA NOS PDFs (10/11/2026). */
+  {
+    console.log("\n[t212] biblioteca: citacoes revisadas e parada de emergencia em transportador");
+    const cxR = vm.createContext({ String, Object, Array, RegExp });
+    vm.runInContext(constante("BIBLIOTECA_MEDIDAS"), cxR);
+    ["substituirAlvoNoModelo","medidaReferencia","baseIATabelaMedidasTexto"].forEach(n=> vm.runInContext(funcao(n), cxR));
+    const ref = k => vm.runInContext("medidaReferencia(BIBLIOTECA_MEDIDAS.find(m=>m.k==="+JSON.stringify(k)+"))", cxR);
+    const por = k => vm.runInContext("BIBLIOTECA_MEDIDAS.find(m=>m.k==="+JSON.stringify(k)+")", cxR);
+    t("a citacao montada de cada medida revisada", ()=>{
+      eq(ref("prot_movel_bloq"), "NR-12, item 12.5.6, item 12.5.8 e item 12.5.9.1; ABNT NBR ISO 14119; ABNT NBR ISO 12100");
+      eq(ref("arestas"), "NR-12, item 12.5.11; ABNT NBR ISO 12100, item 6.2.2.1");
+      eq(ref("cerca"), "NR-12, item 12.5.1, item 12.5.1.1, item 12.5.4 e item 12.5.11; ABNT NBR ISO 14120; ABNT NBR ISO 13857; ABNT NBR ISO 12100");
+      eq(ref("cortina"), "NR-12, Anexo I e item 12.5.13; ABNT NBR IEC 61496; ABNT NBR ISO 13855; ABNT NBR ISO 12100");
+      eq(ref("reset"), "NR-12, item 12.5.3, item 12.5.13 e item 12.5.13.1; ABNT NBR ISO 12100");
+      eq(ref("emerg_cabo"), "NR-12, item 12.6.6 e item 12.6.7; ABNT NBR ISO 12100");
+      eq(ref("bimanual"), "NR-12, item 12.4.3; ABNT NBR 14153; ABNT NBR ISO 13849-1; ABNT NBR ISO 12100");
+      eq(ref("categoria"), "NR-12, item 12.5.2 e item 12.5.17; ABNT NBR 14153; ABNT NBR ISO 13849-1; ABNT NBR ISO 12100");
+      eq(ref("projeto_hab"), "NR-12, item 12.5.17; ABNT NBR 14153; ABNT NBR ISO 13849-1; ABNT NBR ISO 12100");
+      eq(ref("modo_manut"), "NR-12, item 12.11.3.1 e item 12.4.8; ABNT NBR ISO 12100");
+      eq(ref("sinalizacao"), "NR-12, item 12.12.1; NR-26; ABNT NBR ISO 7010; ABNT NBR ISO 12100");
+      eq(ref("capacitacao"), "NR-12, item 12.16.1, item 12.16.2 e item 12.16.8; ABNT NBR ISO 12100");
+      eq(ref("transp_passarela"), "NR-12, item 12.8.2 e item 12.8.6.2; ABNT NBR ISO 14122-2; ABNT NBR ISO 12100");
+      eq(ref("rampa"), "NR-12, Anexo III, itens 5, 6, 6.1 e 10; ABNT NBR ISO 14122-2; ABNT NBR ISO 12100");
+      eq(ref("inscricoes_pt"), "NR-12, item 12.12.4 e item 12.12.4.1; ABNT NBR ISO 12100");
+      eq(ref("transp_emergencia"), "NR-12, item 12.8.7; ABNT NBR ISO 12100");
+    });
+    t("textos e notas revisados", ()=>{
+      ok(por("sinalizacao").prop.indexOf("conforme") < 0, "a frase da sinalizacao nao pode ter dois 'conforme'");
+      ok(por("sinalizacao").obs.indexOf("12.5.16") < 0 && por("sinalizacao").obs.indexOf("item 6.1") > 0);
+      ok(por("prot_movel_bloq").obs.indexOf("item 12.5.6, alínea b") > 0 && por("prot_movel_bloq").obs.indexOf("item 12.5.9.1") > 0);
+      ok(por("capacitacao").prop.indexOf("reciclagem periódica") < 0 && por("capacitacao").prop.indexOf("novos riscos") > 0);
+      ok(/quando requerido pela categoria"?$/.test(por("categoria").prop));
+      ok(por("transp_passarela").obs.indexOf("plataformas móveis ou elevatórias") > 0);
+      ok(vm.runInContext("BIBLIOTECA_MEDIDAS.every(m=> (m.apoio||[]).indexOf('ABNT ISO 13849-1') < 0)", cxR), "nome antigo da 13849-1");
+    });
+    t("medida nova de parada de emergencia em transportador: completa, com PLr e na tabela da planilha", ()=>{
+      const m = por("transp_emergencia");
+      ok(m && m.g === "Dispositivos de segurança" && m.pl === true && m.fs && !m.soProposta);
+      eq(vm.runInContext('substituirAlvoNoModelo(BIBLIOTECA_MEDIDAS.find(m=>m.k==="transp_emergencia").prop, "a esteira")', cxR),
+        "Instalação de dispositivos de parada de emergência ao longo de toda a extensão da esteira, de modo que possam ser acionados em todas as posições de trabalho");
+      eq(vm.runInContext('substituirAlvoNoModelo(BIBLIOTECA_MEDIDAS.find(m=>m.k==="transp_emergencia").ex, "a esteira")', cxR),
+        "Dispositivos de parada de emergência instalados ao longo da esteira, acionáveis em todas as posições de trabalho");
+      ok(vm.runInContext("baseIATabelaMedidasTexto()", cxR).indexOf("Parada de emergência ao longo de transportador contínuo") >= 0);
+    });
+  }
+
+  /* t213 — IMPORTACAO: A REVISAR RECEBE A RESPOSTA NOVA; APLICADO NAO MUDA (10/11/2026). */
+  {
+    console.log("\n[t213] importacao: campo a revisar atualizado, aplicado intocado");
+    const mkq = (id, e) => Object.assign({ id, criadoEm:2000, atualizadoEm:2000 }, e||{});
+    const arv = ()=>{
+      STATE.projetosSimples = [ mkq("pq", { empresa:"X", areas:[
+        mkq("aq", { nome:"A", maquinas:[
+          mkq("mq", { nome:"Maq", fotosOutras:[], tarefas:[
+            mkq("tq", { tarefa:"Tar", tarefaOutro:"", riscos:[
+              mkq("rq", { nome:"R", descricao:"desc de campo", fotosOutras:[] }) ]}) ]}) ]}) ]}) ];
+      STATE.ui.areasSelecionadasExport = ["aq"]; STATE.ui.areasExportConhecidas = ["aq"];
+      return C.linhasEscopoSimples()[0];
+    };
+    const pac = (textos)=>({ formato:"apr-textos-laudo-v1", textos });
+    const ligar = (v)=> vm.runInContext("getIAConfig().iaReavaliarAplicados = " + v + ";", ctx);
+    t("O PEDIDO: na mesma importacao, a revisar e atualizado e aplicado/editado/recusado nao mudam", ()=>{
+      ligar(false);
+      const it = arv();
+      C.laudoSet(it, "escopo",    { sug:"ESCOPO ANTIGO", st:"pend" });
+      C.laudoSet(it, "tarefa",    { fin:"TAREFA APROVADA", st:"ok" });
+      C.laudoSet(it, "risco",     { fin:"RISCO EDITADO", st:"edit" });
+      C.laudoSet(it, "nome",      { fin:"", st:"no" });
+      C.laudoSet(it, "solucao",   { sug:"SOLUCAO ANTIGA", st:"pend" });
+      ctx.__p = pac([ {id:"mq",campo:"escopo",texto:"ESCOPO NOVO"}, {id:"tq",campo:"tarefa",texto:"TAREFA NOVA"},
+        {id:"rq",campo:"risco",texto:"RISCO NOVO"}, {id:"rq",campo:"nome",texto:"NOME NOVO"},
+        {id:"rq",campo:"solucao",texto:"SOLUCAO NOVA",duvida:"D?"}, {id:"rq",campo:"existente",texto:"EXISTENTE NOVO"} ]);
+      ctx.__o = { simular:true };
+      const s = vm.runInContext("importarTextosLaudo(__p, __o)", ctx);
+      eq(s.reavaliados, 0, "sem aviso de reavaliacao: nada aplicado sai do lugar");
+      eq(C.laudoGet(it,"escopo").sug, "ESCOPO ANTIGO", "simulacao nao grava");
+      const r = vm.runInContext("importarTextosLaudo(__p)", ctx);
+      eq(r.atualizados, 2); eq(r.aplicados, 1); eq(r.pulados, 3); eq(r.reavaliados, 0);
+      eq(C.laudoGet(it,"escopo").sug, "ESCOPO NOVO"); eq(C.laudoGet(it,"escopo").st, "pend");
+      eq(C.laudoGet(it,"solucao").sug, "SOLUCAO NOVA"); eq(C.laudoGet(it,"solucao").duv, "D?");
+      eq(C.laudoGet(it,"existente").sug, "EXISTENTE NOVO");
+      eq(C.laudoGet(it,"tarefa").fin, "TAREFA APROVADA"); eq(C.laudoGet(it,"tarefa").st, "ok"); eq(C.laudoGet(it,"tarefa").sug || "", "");
+      eq(C.laudoGet(it,"risco").fin, "RISCO EDITADO"); eq(C.laudoGet(it,"risco").st, "edit");
+      eq(C.laudoGet(it,"nome").st, "no"); eq(C.laudoGet(it,"nome").sug || "", "");
+    });
+    t("a revisar com texto aplicado ao lado (reavaliacao anterior): troca so a sugestao, o texto do laudo fica", ()=>{
+      ligar(false);
+      const it = arv();
+      C.laudoSet(it, "risco", { fin:"NO LAUDO", sug:"SUGESTAO ANTIGA", st:"pend" });
+      ctx.__p = pac([ {id:"rq",campo:"risco",texto:"SUGESTAO NOVA"} ]);
+      const r = vm.runInContext("importarTextosLaudo(__p)", ctx);
+      eq(r.atualizados, 1);
+      eq(C.laudoGet(it,"risco").fin, "NO LAUDO"); eq(C.laudoGet(it,"risco").sug, "SUGESTAO NOVA");
+    });
+    t("a planilha exportada so lista em 'Ja decidido' o que tem decisao (nao o a revisar)", ()=>{
+      const f = funcao("baseIACamposDaLinha");
+      ok(f.indexOf('if(g.st === "ok" || g.st === "edit" || g.st === "no") decid.push(') > 0);
+      ok(f.indexOf("if(g.st) decid.push(") < 0);
+    });
+    t("as mensagens contam os atualizados e a importacao grava quando so houve atualizacao", ()=>{
+      const resumo = { linhasLidas:3, abas:1, semResposta:0, divergentes:0, semId:0 };
+      const msg = C.baseIAMensagemImporte(resumo, { aplicados:0, reavaliados:0, pulados:1, naoAchados:0, arquivados:0, porCampo:{ risco:2 }, atualizados:2, iguais:1 });
+      ok(msg.indexOf("2 texto(s) a revisar atualizado(s) com a resposta nova.") > 0, msg);
+      ok(msg.indexOf("1 já estava(m) com o mesmo texto.") > 0, msg);
+      ok(HTML.indexOf("const trouxeAlgo = r.aplicados > 0 || r.reavaliados > 0 || r.atualizados > 0;") > 0);
+      ok(HTML.indexOf("(r.aplicados > 0 || r.reavaliados > 0 || r.atualizados > 0) ?") > 0);
+    });
+    ligar(false);
+  }
+
+  /* t214 — LAUDO: DATA DA ULTIMA APLICACAO E DA ULTIMA IMPORTACAO POR AREA (11/11/2026). */
+  {
+    console.log("\n[t214] laudo: ultima aplicacao e ultima importacao por area");
+    const mkd = (id, e) => Object.assign({ id, criadoEm:2000, atualizadoEm:2000 }, e||{});
+    const arv = ()=>{
+      STATE.projetosSimples = [ mkd("pd", { empresa:"X", areas:[
+        mkd("ad", { nome:"A", maquinas:[
+          mkd("md", { nome:"Maq", fotosOutras:[], tarefas:[
+            mkd("td", { tarefa:"Tar", tarefaOutro:"", riscos:[
+              mkd("rd", { nome:"R", descricao:"d", fotosOutras:[] }) ]}) ]}) ]}) ]}) ];
+      STATE.ui.areasSelecionadasExport = ["ad"]; STATE.ui.areasExportConhecidas = ["ad"];
+      STATE.logLaudoAplicacoes = [];
+      return C.linhasEscopoSimples()[0];
+    };
+    const area = ()=> STATE.projetosSimples[0].areas[0];
+    const _stubFmt = ctx.formatarDataHoraBR;   // o contexto geral usa um stub que devolve "—"
+    vm.runInContext(funcao("formatarDataHoraBR"), ctx);
+    t("sem nada aplicado nem importado, a linha das datas nao aparece", ()=>{
+      arv();
+      eq(JSON.stringify(C.laudoDatasArea(area())), JSON.stringify({ aplicacao:"", importacao:"" }));
+      eq(C.laudoDatasAreaHtml(area()), "");
+    });
+    t("aplicar e editar carimbam; deixar pendente ou recusar nao", ()=>{
+      const it = arv();
+      C.laudoSet(it, "risco", { sug:"S", st:"pend" });
+      ok(!it.risco.laudoIA.emAplicacao, "pendente nao e aplicacao");
+      C.laudoSet(it, "risco", { st:"no" });
+      ok(!it.risco.laudoIA.emAplicacao, "recusar nao e aplicacao");
+      C.laudoSet(it, "escopo", { fin:"E", st:"ok" });
+      ok(/^\d{4}-\d\d-\d\dT/.test(it.maquina.laudoIA.emAplicacao || ""));
+      C.laudoSet(it, "tarefa", { fin:"T", st:"edit" });
+      ok(it.tarefa.laudoIA.emAplicacao);
+      ok(/^Última aplicação: \d\d\/\d\d\/\d{4} \d\d:\d\d$/.test(C.laudoDatasArea(area()).aplicacao ? "Última aplicação: " + C.laudoDatasArea(area()).aplicacao : ""));
+    });
+    t("vale a mais recente de todas as maquinas, tarefas e riscos da area", ()=>{
+      const it = arv();
+      it.maquina.laudoIA = { emAplicacao:"2026-11-10T12:00:00.000Z", emImportacao:"2026-11-09T12:00:00.000Z" };
+      it.risco.laudoIA = { emAplicacao:"2026-11-10T21:05:00.000Z", emImportacao:"2026-11-10T20:30:00.000Z" };
+      const d = C.laudoDatasArea(area());
+      eq(d.aplicacao, "10/11/2026 18:05"); eq(d.importacao, "10/11/2026 17:30");
+      eq(C.laudoDatasAreaHtml(area()).indexOf("Última aplicação: 10/11/2026 18:05 · Última importação de respostas: 10/11/2026 17:30") > 0, true);
+    });
+    t("aplicacao antiga (sem hora gravada) mostra o dia do registro de progresso", ()=>{
+      arv();
+      STATE.logLaudoAplicacoes = [ { dia:"2026-10-02", areaId:"ad" }, { dia:"2026-10-20", areaId:"ad" }, { dia:"2026-11-01", areaId:"outra" } ];
+      eq(C.laudoDatasArea(area()).aplicacao, "20/10/2026");
+      STATE.logLaudoAplicacoes = [];
+    });
+    t("importar (planilha ou .json) carimba a importacao; simular nao carimba nada", ()=>{
+      const it = arv();
+      ctx.__p = { formato:"apr-textos-laudo-v1", textos:[ {id:"rd",campo:"risco",texto:"R NOVO"} ] };
+      ctx.__o = { simular:true };
+      vm.runInContext("importarTextosLaudo(__p, __o)", ctx);
+      ok(!(it.risco.laudoIA && it.risco.laudoIA.emImportacao), "simulacao nao pode carimbar");
+      vm.runInContext("importarTextosLaudo(__p)", ctx);
+      ok(it.risco.laudoIA.emImportacao, "importacao real carimba");
+      ok(!it.risco.laudoIA.emAplicacao, "importar nao e aplicar");
+      ctx.__p = { formato:"apr-textos-laudo-v1", textos:[ {id:"rd",campo:"risco",texto:"R MAIS NOVO"} ] };
+      const antes = it.risco.laudoIA.emImportacao;
+      vm.runInContext("importarTextosLaudo(__p)", ctx);
+      ok(it.risco.laudoIA.emImportacao >= antes, "campo a revisar atualizado tambem carimba");
+    });
+    t("a linha das datas fica embaixo do resumo de cada area na lista do Laudo", ()=>{
+      ok(HTML.indexOf("${escapeHtml(laudoStatusTextoResumo(stA))}</div>${laudoDatasAreaHtml(a)}</div>") > 0);
+    });
+    ctx.formatarDataHoraBR = _stubFmt;
+  }
+
+  /* 03/12/2026: resumo das areas no cabecalho de cada projeto do Laudo */
+  {
+    console.log("\n[t215] Laudo: resumo das areas no cabecalho do projeto");
+    const cxR = vm.createContext({ String, Object, Array, Math, JSON });
+    vm.runInContext("function escapeHtml(x){ return String(x); }", cxR);
+    vm.runInContext(constante("LAUDO_ST_ROTULO") + constante("LAUDO_ST_COR") + constante("LAUDO_ST_FUNDO") + constante("LAUDO_AREA_COR"), cxR);
+    ["laudoStatusTextosArea","laudoStatusSoma","laudoStatusTextoResumo","laudoStatusSeloHtml","laudoClasseArea","laudoResumoAreasProjeto","laudoResumoAreasProjetoHtml"].forEach(n=> vm.runInContext(funcao(n), cxR));
+    const F = n => cxR[n];
+    const aplicada = () => ({ maquinas:[ { laudoIA:{ escopoFin:"e", escopoSt:"ok" }, tarefas:[ { laudoIA:{ tarefaFin:"t", tarefaSt:"edit" }, riscos:[ { laudoIA:{ nomeFin:"n", nomeSt:"ok", riscoFin:"r", riscoSt:"ok" } } ] } ] } ] });
+    const revisar  = () => ({ maquinas:[ { laudoIA:{ escopoSug:"e", escopoSt:"pend" }, tarefas:[ { laudoIA:{ tarefaFin:"t", tarefaSt:"ok" }, riscos:[ { laudoIA:{ nomeFin:"n", nomeSt:"ok", riscoFin:"r", riscoSt:"ok" } } ] } ] } ] });  // 11/12/2026: com risco (escopo sem risco saiu da conta)
+    const semTexto = () => ({ maquinas:[ { laudoIA:{ escopoFin:"e", escopoSt:"ok" }, tarefas:[ { riscos:[] } ] } ] });
+    const vazia    = () => ({ maquinas:[] });
+    t("cada area cai numa so classe, na mesma regra do selo", ()=>{
+      eq(F("laudoClasseArea")(F("laudoStatusTextosArea")(aplicada())), "ok");
+      eq(F("laudoClasseArea")(F("laudoStatusTextosArea")(revisar())), "rev");
+      eq(F("laudoClasseArea")(F("laudoStatusTextosArea")(semTexto())), "sem");
+      eq(F("laudoClasseArea")(F("laudoStatusTextosArea")(vazia())), "sem");
+      eq(F("laudoClasseArea")({ total:10, ok:5, rev:1, sem:4 }), "rev", "revisar vence sem texto, como no selo");
+      [aplicada(), revisar(), semTexto()].forEach(a=>{
+        const st = F("laudoStatusTextosArea")(a), selo = F("laudoStatusSeloHtml")(st), c = F("laudoClasseArea")(st);
+        ok((c==="ok") === (selo.indexOf(">Aplicado<") > 0) && (c==="rev") === (selo.indexOf(" a revisar</span>") > 0), "classe e selo discordam");
+      });
+    });
+    t("as contas fecham com o total e o dado nao e alterado", ()=>{
+      const areas = [aplicada(), revisar(), revisar(), semTexto(), vazia()];
+      const antes = JSON.stringify(areas);
+      const r = F("laudoResumoAreasProjeto")(areas);
+      eq(r.total, 5); eq(r.ok, 1); eq(r.rev, 2); eq(r.sem, 2);
+      eq(r.ok + r.rev + r.sem, r.total);
+      eq(JSON.stringify(areas), antes);
+      eq(F("laudoResumoAreasProjeto")([]).total, 0);
+      eq(F("laudoResumoAreasProjeto")(null).total, 0);
+    });
+    t("o cabecalho mostra total, aplicadas, a revisar e sem texto; projeto sem areas nao mostra nada", ()=>{
+      const h = F("laudoResumoAreasProjetoHtml")([aplicada(), revisar(), revisar(), semTexto()]);
+      ["4 áreas<", "1 aplicada<", "2 a revisar<", "1 sem texto<"].forEach(x=> ok(h.indexOf(x) > 0, "faltou: " + x + " em " + h));
+      ok(h.indexOf("4 áreas") < h.indexOf("1 aplicada") && h.indexOf("1 aplicada") < h.indexOf("2 a revisar"), "ordem");
+      ok(h.indexOf("#2E7D32") > 0 && h.indexOf("#B26A00") > 0, "cores dos selos");
+      const z = F("laudoResumoAreasProjetoHtml")([revisar()]);
+      ok(z.indexOf("1 área<") > 0 && z.indexOf("0 aplicadas<") > 0 && z.indexOf("0 sem texto<") > 0, "zeros aparecem: " + z);
+      eq(F("laudoResumoAreasProjetoHtml")([]), "");
+    });
+    t("a linha fica logo abaixo do nome do projeto, antes dos botoes", ()=>{
+      ok(HTML.indexOf('<span class="stat-pill">${nSel}/${areas.length}</span>\n        </div>\n        ${laudoResumoAreasProjetoHtml(areas)}\n        ${areas.length>0? `<div style="display:flex;gap:8px;margin-bottom:8px">') > 0);
+    });
+  }
+
+  /* 03/12/2026: novo risco pela Revisao e foto do equipamento com recorte */
+  {
+    console.log("\n[t216] foto do risco a partir do equipamento, com recorte na proporcao original");
+    const cxF = vm.createContext({ String, Object, Array, Math, JSON, Number, Set });
+    vm.runInContext('const FOTO_REF_PREFIXO = "idbfoto:"; function ehFotoDataUrlPersist(v){ return typeof v === "string" && v.startsWith("data:image"); } function ehFotoRefPersist(v){ return typeof v === "string" && v.startsWith(FOTO_REF_PREFIXO); } function nomeRiscoNaTela(r){ return r.nome || ""; }', cxF);
+    vm.runInContext(constante("RECORTE_ZOOM_MAX"), cxF);
+    ["__ehFotoOuRef","laudoFotoValida","fotosDoEquipamentoParaRisco","recorteLimitar","recorteRetangulo"].forEach(n=> vm.runInContext(funcao(n), cxF));
+    const F = n => cxF[n];
+    const maq = () => ({ fotoGeral:"idbfoto:g", fotoPlaqueta:null, fotosOutras:["data:image/jpeg;base64,AAA", "lixo"], tarefas:[
+      { riscos:[ { id:"r1", nome:"Esmagamento", foto:"idbfoto:r1", fotosOutras:["idbfoto:g"] }, { id:"r2", nome:"", foto:"idbfoto:r2", fotosOutras:[] } ] },
+      { riscos:[ { id:"r3", nome:"Corte", foto:null, fotosOutras:["idbfoto:r3x"] } ] } ] });
+    t("junta geral, plaqueta, extras e fotos dos outros riscos; sem repetir e sem foto invalida", ()=>{
+      const l = F("fotosDoEquipamentoParaRisco")(maq(), "nenhum");
+      eq(l.map(x=>x.src).join(","), "idbfoto:g,data:image/jpeg;base64,AAA,idbfoto:r1,idbfoto:r2,idbfoto:r3x");
+      eq(l[0].rot, "Equipamento · geral");
+      eq(l[2].rot, "Esmagamento");
+      eq(l[3].rot, "Risco sem nome");
+      eq(l[4].rot, "Corte · extra");
+    });
+    t("as fotos do proprio risco em edicao ficam de fora; equipamento sem foto da lista vazia", ()=>{
+      const l = F("fotosDoEquipamentoParaRisco")(maq(), "r1");
+      ok(l.every(x=> x.src !== "idbfoto:r1"), "a foto do proprio risco nao pode aparecer");
+      eq(F("fotosDoEquipamentoParaRisco")(null, "x").length, 0);
+      eq(F("fotosDoEquipamentoParaRisco")({ tarefas:[] }, "x").length, 0);
+    });
+    t("e so leitura: a maquina nao muda", ()=>{
+      const m = maq(), antes = JSON.stringify(m);
+      F("fotosDoEquipamentoParaRisco")(m, "r2");
+      eq(JSON.stringify(m), antes);
+    });
+    t("o recorte tem SEMPRE a proporcao da foto original", ()=>{
+      [[1920,1440],[1440,1920],[1600,900]].forEach(([w,h])=>{
+        [1, 1.37, 2, 3.9, 5, 9].forEach(z=>{
+          const q = F("recorteRetangulo")(w, h, z, 0.3, 0.8);
+          ok(Math.abs(q.sw/q.sh - w/h) < 1e-9, "proporcao " + w + "x" + h + " z=" + z);
+        });
+      });
+    });
+    t("o recorte nunca sai da foto, e o zoom fica entre 1 e o maximo", ()=>{
+      [[0,0],[1,1],[0.5,0.5],[-3,7],[0.99,0.01]].forEach(([cx,cy])=>{
+        [1, 2, 5].forEach(z=>{
+          const q = F("recorteRetangulo")(1000, 750, z, cx, cy);
+          ok(q.sx >= -1e-9 && q.sy >= -1e-9 && q.sx + q.sw <= 1000 + 1e-9 && q.sy + q.sh <= 750 + 1e-9, "fora da foto: " + JSON.stringify(q));
+        });
+      });
+      eq(F("recorteLimitar")(0.2, 0.5, 0.5).z, 1);
+      eq(F("recorteLimitar")(99, 0.5, 0.5).z, 5);
+      const q1 = F("recorteRetangulo")(1000, 750, 1, 0.1, 0.9);
+      eq(q1.sx, 0); eq(q1.sy, 0); eq(q1.sw, 1000); eq(q1.sh, 750);
+      const q2 = F("recorteRetangulo")(1000, 750, 2, 0.5, 0.5);
+      eq(q2.sx, 250); eq(q2.sy, 187.5); eq(q2.sw, 500); eq(q2.sh, 375);
+    });
+    t("o recorte grava so no rascunho do risco; a foto de origem e lida num objeto a parte", ()=>{
+      const i = HTML.indexOf("  async recorteUsar(){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+      ok(corpo.indexOf("__draftEntity.foto = data;") > 0 && corpo.indexOf("gravarDraftPersistente();") > 0);
+      ok(corpo.indexOf("STATE") < 0 && corpo.indexOf("marcarAlterado") < 0, "nao pode gravar no projeto antes do Salvar");
+      ok(corpo.indexOf('if(r.z > 1.001){') > 0, "sem zoom reaproveita a propria foto");
+      ok(corpo.indexOf("c.width = r.w; c.height = r.h;") > 0, "a foto nova tem as medidas da original");
+      ok(HTML.indexOf("try{ if(ehFotoRefPersist(src)){ const tmp = { f: src }; await garantirFotosDe(tmp); src = tmp.f; } }catch(e){}") > 0);
+    });
+    t("entradas: botao no cadastro do risco, item no menu do cartao e botao Novo risco na Revisao", ()=>{
+      ok(HTML.indexOf("      ${checklistFotoHtml('foto', 'Foto do risco', r.foto)}\n      ${fotosEquipBotaoHtml()}\n") > 0);
+      ok(HTML.indexOf('{label:"Novo risco nesta tarefa", icon:"plus", onclick:`App.laudoNovoRisco(\'${rid}\')`},') > 0);
+      const iR = HTML.indexOf("function laudoAbaRevisao(){");
+      ok(HTML.slice(iR, HTML.indexOf("\nfunction ", iR + 10)).indexOf("App.laudoNovoRiscoEscolher()") > 0);
+    });
+  }
+
+  /* 03/12/2026: seletor de tarefas da Revisao agrupado pelo nome */
+  {
+    console.log("\n[t217] Revisao: seletor de tarefas sem nome repetido");
+    const cxT = vm.createContext({ String, Object, Array, Math, JSON, Set, Map, STATE:{ ui:{} } });
+    vm.runInContext('const OUTRO = "Outro"; function valOuOutro(v, o){ return v === OUTRO ? o : v; }', cxT);
+    ["laudoTarefaChave","laudoOpcoesTarefa","laudoItensFiltradosPorEscolha"].forEach(n=> vm.runInContext(funcao(n), cxT));
+    const it = (a, m, tid, nome, rid)=> ({ area:{id:a}, maquina:{id:m}, tarefa:{ id:tid, tarefa:nome, tarefaOutro:"" }, risco:{ id:rid } });
+    const itens = [
+      it("a1","m1","t1","Limpeza e higienização","r1"), it("a1","m1","t1","Limpeza e higienização","r2"),
+      it("a1","m2","t2","Limpeza e higienização","r3"), it("a1","m3","t3","limpeza  e Higienização ","r4"),
+      it("a2","m4","t4","Manutenção","r5"), it("a1","m2","t5","Operação normal","r6"),
+    ];
+    const ui = cxT.STATE.ui;
+    t("cada nome aparece uma vez, com o numero de equipamentos", ()=>{
+      ui.laudoFiltroArea = ""; ui.laudoFiltroMaq = "";
+      const op = cxT.laudoOpcoesTarefa(itens);
+      eq(op.map(o=>o.nome).join("|"), "Limpeza e higienização|Manutenção|Operação normal");
+      eq(op[0].nEquip, 3, "mesmo nome com espaco e maiuscula diferente e a mesma tarefa");
+      eq(op[1].nEquip, 1);
+    });
+    t("escolher o nome filtra a tarefa em todos os equipamentos", ()=>{
+      ui.laudoFiltroTar = cxT.laudoOpcoesTarefa(itens)[0].id;
+      eq(cxT.laudoItensFiltradosPorEscolha(itens).map(x=>x.risco.id).join(","), "r1,r2,r3,r4");
+      ui.laudoFiltroMaq = "m2";
+      eq(cxT.laudoItensFiltradosPorEscolha(itens).map(x=>x.risco.id).join(","), "r3");
+      ui.laudoFiltroMaq = ""; ui.laudoFiltroTar = "";
+    });
+    t("com equipamento escolhido, so as tarefas dele; area tambem limita", ()=>{
+      ui.laudoFiltroMaq = "m2";
+      eq(cxT.laudoOpcoesTarefa(itens).map(o=>o.nome+":"+o.nEquip).join("|"), "Limpeza e higienização:1|Operação normal:1");
+      ui.laudoFiltroMaq = ""; ui.laudoFiltroArea = "a2";
+      eq(cxT.laudoOpcoesTarefa(itens).map(o=>o.nome).join("|"), "Manutenção");
+      ui.laudoFiltroArea = "";
+    });
+    t("id de tarefa salvo antes desta versao continua filtrando", ()=>{
+      ui.laudoFiltroTar = "t2";
+      eq(cxT.laudoItensFiltradosPorEscolha(itens).map(x=>x.risco.id).join(","), "r3");
+      ui.laudoFiltroTar = "";
+    });
+    t("o seletor mostra o numero de equipamentos so quando ha mais de um", ()=>{
+      ok(HTML.indexOf('${escapeHtml(o.nome)}${o.nEquip>1? " ("+o.nEquip+" equipamentos)" : ""}</option>') > 0);
+    });
+  }
+
+  /* 03/12/2026: visualizador de fotos com download e setas do teclado */
+  {
+    console.log("\n[t218] visualizador de fotos: baixar e setas do teclado");
+    t("o visualizador guarda a posicao da foto e tem o botao de baixar", ()=>{
+      ok(HTML.indexOf('<div class="laudo-viewer" id="laudoViewer" data-idx="${idx}">') > 0);
+      ok(HTML.indexOf('onclick="App.laudoBaixarFoto(${idx})" title="Baixar a foto"') > 0);
+    });
+    t("setas trocam de foto dentro dos limites e Esc fecha", ()=>{
+      const i = HTML.indexOf('const v = document.getElementById("laudoViewer"); if(!v) return;');
+      const corpo = HTML.slice(i, HTML.indexOf("\n});", i));
+      ok(corpo.indexOf('const alvo = idx + (e.key==="ArrowRight" ? 1 : -1);') > 0);
+      ok(corpo.indexOf("alvo >= 0 && alvo < __laudoGaleria.length") > 0);
+      ok(corpo.indexOf('e.key==="Escape"') > 0 && corpo.indexOf("App.laudoFecharViewer()") > 0);
+      ok(corpo.indexOf("if(e.ctrlKey || e.metaKey || e.altKey) return;") > 0);
+    });
+    t("o atalho da revisao (setas = linha) continua calado com o visualizador aberto", ()=>{
+      ok(HTML.indexOf('if(document.getElementById("overlayInner") || document.getElementById("laudoViewer")) return;') > 0);
+    });
+    t("baixar le a foto a parte e entrega pelo caminho das exportacoes", ()=>{
+      const i = HTML.indexOf("  async laudoBaixarFoto(idx){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+      ok(corpo.indexOf("const tmp = { f: src }; await garantirFotosDe(tmp);") > 0);
+      ok(corpo.indexOf("compartilharOuBaixarBlob(") > 0);
+      ok(corpo.indexOf("marcarAlterado") < 0 && corpo.indexOf("STATE") < 0, "baixar nao grava nada");
+    });
+  }
+
+  /* 03/12/2026: 2 fotos do risco no cabecalho e foto direto em tela cheia */
+  {
+    console.log("\n[t219] laudo: 2 fotos do risco e foto direto em tela cheia");
+    /* item montado a parte: nao depende do estado deixado pelos blocos anteriores */
+    const it = { maquina:{ id:"mX", fotoGeral:"data:image/jpeg;base64,GGGG" }, tarefa:{ id:"tX" }, area:{ id:"aX" },
+                 risco:{ id:"r1", foto:"data:image/jpeg;base64,RRRR", fotosOutras:[] } };
+    t("risco2 some quando o risco tem uma foto so", ()=>{
+      it.risco.fotosOutras = [];
+      eq(C.laudoMiniatura(it, "risco2"), "");
+    });
+    t("risco2 mostra a segunda foto e abre no indice certo", ()=>{
+      it.risco.fotosOutras = ["data:image/jpeg;base64,BBBB"];
+      const lista = C.laudoFotosDoItem(it);
+      const i2 = lista.findIndex(f=> f.src === "data:image/jpeg;base64,BBBB");
+      ok(i2 > 0, "segunda foto fora da lista");
+      const h = C.laudoMiniatura(it, "risco2");
+      ok(h.indexOf("RISCO 2") > 0, "sem rotulo");
+      ok(h.indexOf("laudoAbrirFotoNoIndice('r1'," + i2 + ")") > 0, "indice errado");
+      const h1 = C.laudoMiniatura(it, "risco");
+      const i1 = lista.findIndex(f=> f.src === it.risco.foto);
+      ok(h1.indexOf("laudoAbrirFotoNoIndice('r1'," + i1 + ")") > 0, "risco principal no indice errado");
+    });
+    t("visualizador traz a faixa de miniaturas com a atual destacada", ()=>{
+      C.laudoSheetGaleriaHtml(it);
+      const n = C.laudoFotosDoItem(it).length;
+      const h = C.laudoViewerHtml(1);
+      ok(h.indexOf("laudo-viewer-tira") > 0, "sem faixa");
+      eq((h.match(/<button class="ativa"/g)||[]).length, 1, "destaque errado");
+      ok(h.indexOf('<button class="ativa" onclick="App.laudoVerFotoGaleria(1)"') > 0, "destacou a foto errada");
+      for(let i=0;i<n;i++) ok(h.indexOf("App.laudoVerFotoGaleria(" + i + ")") > 0, "falta a miniatura " + i);
+    });
+    t("abrir direto nao grava nada no projeto", ()=>{
+      const i = HTML.indexOf("  laudoAbrirFotoNoIndice(rid, i){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+      ok(corpo.indexOf("__laudoGaleria = laudoFotosDoItem(item);") > 0);
+      ok(corpo.indexOf("marcarAlterado") < 0 && corpo.indexOf("STATE") < 0);
+    });
+  }
+
+  /* 03/12/2026: Novo risco do laudo so com as areas em questao */
+  {
+    console.log("\n[t220] laudo: Novo risco so com as areas em questao");
+    const i = HTML.indexOf("  laudoNovoRiscoEscolher(){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+    t("usa a area do filtro ou as areas do laudo no projeto", ()=>{
+      ok(corpo.indexOf("preset.areasIds = fA ? [STATE.ui.laudoFiltroArea] : ref.proj.areas.filter(a=> idsEscopo.includes(a.id)).map(a=> a.id);") > 0);
+      ok(corpo.indexOf("if(!preset.areaId && preset.areasIds.length === 1) preset.areaId = preset.areasIds[0];") > 0);
+    });
+    t("a janela de escolha filtra as areas so quando recebe a lista", ()=>{
+      const j = HTML.indexOf("function renderCascataModal(){"), r = HTML.slice(j, HTML.indexOf("\n}", j));
+      ok(r.indexOf("const areas = c.areasIds ? proj.areas.filter(a=> c.areasIds.includes(a.id) || a.id===c.areaId) : proj.areas;") > 0);
+      const k = HTML.indexOf("function abrirCascata("), a = HTML.slice(k, HTML.indexOf("\n}", k));
+      ok(a.indexOf("if(Array.isArray(preset.areasIds))") > 0);
+    });
+  }
+
+  /* 03/12/2026: copiar o risco para varios equipamentos */
+  {
+    console.log("\n[t221] laudo: copiar o risco para varios equipamentos");
+    [ "uid", "agoraSync", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "__laudoCopiaViraSugestao", "__prepararItemCopiado", "prepararCopiaDuplicada" ]
+      .forEach(n=>{ if(typeof C[n] !== "function") vm.runInContext(funcao(n), C); });
+    if(typeof C.CAMPOS_MARCA_LOCAL_COPIA === "undefined") { try{ vm.runInContext(constante("CAMPOS_MARCA_LOCAL_COPIA"), C); }catch(e){} }
+    const FOTO = "data:image/jpeg;base64,FFFF";
+    const tarefaOrig = { id:"tO", tarefa:"Limpeza", laudoIA:{ tarefaSug:"x", tarefaFin:"Texto aprovado", tarefaSt:"ok" }, riscos:[] };
+    const riscoOrig = { id:"rO", nome:"Aprisionamento", foto:FOTO, fotosOutras:[FOTO], laudoIA:{ riscoSug:"a", riscoFin:"Aprovado", riscoSt:"ok" } };
+    tarefaOrig.riscos.push(riscoOrig);
+    const mO = { id:"mO", nome:"Origem", tarefas:[tarefaOrig] };
+    const mA = { id:"mA", nome:"Com tarefa", tarefas:[{ id:"tA", tarefa:"  limpeza ", riscos:[{ id:"rA", nome:"Outro" }] }] };
+    const mB = { id:"mB", nome:"Sem tarefa", tarefas:[] };
+    const mC = { id:"mC", nome:"Nao marcada", tarefas:[] };
+    const proj = { id:"pX", areas:[ { id:"a1", maquinas:[mO, mA] }, { id:"a2", maquinas:[mB, mC] } ] };
+    const item = { proj, area:proj.areas[0], maquina:mO, tarefa:tarefaOrig, risco:riscoOrig };
+    const res = C.laudoCopiarRiscoParaMaquinas(item, ["mA", "mB", "mO"]);
+    t("copia so para os marcados e nunca para o proprio equipamento", ()=>{
+      eq(res.riscos, 2); eq(mO.tarefas.length, 1); eq(tarefaOrig.riscos.length, 1); eq(mC.tarefas.length, 0);
+    });
+    t("tarefa de mesmo nome e reaproveitada; sem ela, a tarefa e copiada so com o risco", ()=>{
+      eq(mA.tarefas.length, 1); eq(mA.tarefas[0].riscos.length, 2);
+      eq(res.tarefasNovas, 1); eq(mB.tarefas.length, 1); eq(mB.tarefas[0].riscos.length, 1);
+      ok(mB.tarefas[0].id !== "tO", "tarefa com id repetido");
+      eq(mB.tarefas[0].tarefa, "Limpeza");
+    });
+    t("copia tem id novo, mesmas fotos e textos voltam para sugestao", ()=>{
+      const c1 = mA.tarefas[0].riscos[1], c2 = mB.tarefas[0].riscos[0];
+      ok(c1.id !== "rO" && c2.id !== "rO" && c1.id !== c2.id, "ids repetidos");
+      eq(c1.foto, FOTO); eq(c1.fotosOutras[0], FOTO);
+      eq(c1.laudoIA.riscoSt, "pend"); eq(c1.laudoIA.riscoFin, "");
+      eq(mB.tarefas[0].laudoIA.tarefaSt, "pend");
+      ok(c1 !== riscoOrig && c1.fotosOutras !== riscoOrig.fotosOutras, "copia presa ao original");
+    });
+    t("original intacto", ()=>{
+      eq(riscoOrig.laudoIA.riscoSt, "ok"); eq(riscoOrig.laudoIA.riscoFin, "Aprovado"); eq(tarefaOrig.laudoIA.tarefaSt, "ok");
+    });
+  }
+
+  /* 03/12/2026: tela de IA em sub-abas */
+  {
+    console.log("\n[t222] laudo: tela de IA em sub-abas");
+    const tela = funcao("screenSimplesConfigIA");
+    t("quatro sub-abas, com Textos do laudo como padrao", ()=>{
+      ok(HTML.indexOf('let __iaSubAba = "textos";') > 0);
+      ok(funcao("iaSubAbaAtual").indexOf(': "textos"') > 0, "valor estranho deveria cair em Textos do laudo");
+      ["textos","plaqueta","instrucoes","avancado"].forEach(k=> ok(tela.indexOf('${aba==="' + k + '" ? `') > 0, "falta a sub-aba " + k));
+    });
+    t("explicacoes longas atras de Como funciona", ()=>{
+      ok(tela.indexOf("${__iaComoAberto.textos ? `") > 0 && tela.indexOf("${__iaComoAberto.plaqueta ? `") > 0);
+      ok(HTML.indexOf("iaToggleComoFunciona(k){ __iaComoAberto[k] = !__iaComoAberto[k]; render(); },") > 0);
+    });
+    t("trocar de sub-aba nao grava nada no projeto", ()=>{
+      ok(HTML.indexOf("iaSetSubAba(k){ __iaSubAba = k; render(); },") > 0);
+      ok(tela.indexOf("STATE") < 0);
+    });
+  }
+
+  /* 04/12/2026: escolher as duas fotos do risco do laudo */
+  {
+    console.log("\n[t223] laudo: escolher as duas fotos do risco do laudo");
+    const P = "data:image/jpeg;base64,PPPP", A = "data:image/jpeg;base64,AAAA", B = "data:image/jpeg;base64,BBBB", Cc = "data:image/jpeg;base64,CCCC";
+    t("sem escolha: regra de sempre (principal + 1a extra)", ()=>{
+      eq(JSON.stringify(C.laudoPosicoesFotosLaudo({ foto:P, fotosOutras:[A,B] })), "[0,1]");
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo({ foto:P, fotosOutras:[A,B] })), JSON.stringify([P,A]));
+    });
+    t("sem foto principal: so a 1a extra, igual ao laudo impresso antigo", ()=>{
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo({ foto:null, fotosOutras:[A,B] })), JSON.stringify([A]));
+    });
+    t("escolha vale, na ordem escolhida", ()=>{
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo({ foto:P, fotosOutras:[A,B,Cc], fotosLaudoIdx:[3,1] })), JSON.stringify([Cc,A]));
+    });
+    t("posicao sem foto e ignorada e completada pela regra de sempre", ()=>{
+      eq(JSON.stringify(C.laudoPosicoesFotosLaudo({ foto:P, fotosOutras:[A], fotosLaudoIdx:[5,1] })), "[1,0]");
+      eq(JSON.stringify(C.laudoPosicoesFotosLaudo({ foto:P, fotosOutras:[null,B], fotosLaudoIdx:[1,2] })), "[2,0]");
+    });
+    t("apagar extra desloca a escolha; a apagada sai", ()=>{
+      eq(JSON.stringify(C.laudoAjustarFotosLaudoAposRemover([3,1], 2)), "[2,1]");
+      eq(JSON.stringify(C.laudoAjustarFotosLaudoAposRemover([2,0], 2)), "[0]");
+    });
+    t("vaga de cada foto da galeria", ()=>{
+      const r = { foto:P, fotosOutras:[A,B], fotosLaudoIdx:[2,0] };
+      eq(C.laudoSlotFotoNoLaudo(r, { onde:"risco", campo:"fotosOutras", idx:1 }), 0);
+      eq(C.laudoSlotFotoNoLaudo(r, { onde:"risco", campo:"foto", idx:-1 }), 1);
+      eq(C.laudoSlotFotoNoLaudo(r, { onde:"risco", campo:"fotosOutras", idx:0 }), -1);
+      eq(C.laudoSlotFotoNoLaudo(r, { onde:"maquina", campo:"fotoGeral", idx:-1 }), -1);
+    });
+    t("laudo impresso usa a mesma regra", ()=>{
+      ok(HTML.indexOf('const fotos = (typeof laudoFotosDoRiscoNoLaudo === "function" ? laudoFotosDoRiscoNoLaudo(r, it.maquina) : [r.foto, (r.fotosOutras||[])[0]]).filter(Boolean);') > 0);
+    });
+  }
+
+  /* 06/12/2026: girar corrigido, recorte com zoom, visualizador em coluna */
+  {
+    console.log("\n[t224] laudo: girar, recorte com zoom e visualizador em coluna");
+    t("zoom maximo: recorte nunca abaixo de ~400 px no lado maior", ()=>{
+      eq(C.lvRecorteZoomMax(1920, 1440), 4.8);
+      eq(C.lvRecorteZoomMax(300, 200), 1);
+      eq(C.lvRecorteZoomMax(8000, 6000), 8);
+    });
+    t("zoom no centro e no canto mantem o ponto parado", ()=>{
+      const s = { w:1000, h:750, z:1, u:0, v:0, zMax:4 };
+      C.lvRecorteZoomEm(s, 2, 0.5, 0.5);
+      eq(s.z, 2); eq(s.u, 0.25); eq(s.v, 0.25);
+      C.lvRecorteZoomEm(s, 4, 0, 0);
+      eq(s.z, 4); eq(s.u, 0.25); eq(s.v, 0.25);
+    });
+    t("o quadro nunca sai da foto e o zoom respeita os limites", ()=>{
+      const s = { w:1000, h:750, z:2, u:0.9, v:-1, zMax:3 };
+      C.lvRecorteLimitar(s);
+      eq(s.u, 0.5); eq(s.v, 0);
+      C.lvRecorteZoomEm(s, 10, 0.5, 0.5); eq(s.z, 3);
+      C.lvRecorteZoomEm(s, 0.2, 0.5, 0.5); eq(s.z, 1); eq(s.u, 0); eq(s.v, 0);
+    });
+    t("recorte sai na mesma proporcao da foto", ()=>{
+      const reg = C.lvRecorteRegiao({ w:1000, h:750, z:2, u:0.25, v:0.25 });
+      eq(reg.sw, 500); eq(reg.sh, 375); eq(reg.sx, 250); eq(reg.sy, 188);
+      ok(Math.abs(reg.sw / reg.sh - 1000 / 750) < 0.01, "proporcao mudou");
+      const reg2 = C.lvRecorteRegiao({ w:1440, h:1920, z:3, u:2/3, v:2/3 });
+      ok(reg2.sx + reg2.sw <= 1440 && reg2.sy + reg2.sh <= 1920, "saiu da foto");
+      ok(Math.abs(reg2.sw / reg2.sh - 1440 / 1920) < 0.01, "proporcao mudou (retrato)");
+    });
+    t("texto do zoom", ()=>{ eq(C.lvZoomTexto(2), "2,0×"); eq(C.lvZoomTexto(1.25), "1,3×"); });
+    const P = "data:image/jpeg;base64,PPPP", A = "data:image/jpeg;base64,AAAA", B = "data:image/jpeg;base64,BBBB", N = "data:image/jpeg;base64,NOVA";
+    t("recorte da foto do laudo vira foto nova e assume a vaga dela", ()=>{
+      const it = { maquina:{ id:"m", fotosOutras:[] }, risco:{ id:"rr", foto:P, fotosOutras:[A] } };
+      const r = C.laudoGravarRecorte(it, { onde:"risco", campo:"foto", idx:-1 }, N);
+      eq(JSON.stringify(r), JSON.stringify({ idx:1, slot:0 }));
+      eq(it.risco.foto, P, "a original foi tocada");
+      eq(JSON.stringify(it.risco.fotosOutras), JSON.stringify([A, N]));
+      eq(JSON.stringify(it.risco.fotosLaudoIdx), "[2,1]");
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco)), JSON.stringify([N, A]));
+      ok(it.risco.atualizadoEm, "sem carimbo de alteracao");
+    });
+    t("recorte de foto fora do laudo nao mexe na escolha", ()=>{
+      const it = { maquina:{ id:"m" }, risco:{ id:"rr", foto:P, fotosOutras:[A, B] } };
+      const r = C.laudoGravarRecorte(it, { onde:"risco", campo:"fotosOutras", idx:1 }, N);
+      eq(r.slot, -1); eq(r.idx, 2);
+      eq(it.risco.fotosLaudoIdx, undefined);
+      eq(JSON.stringify(it.risco.fotosOutras), JSON.stringify([A, B, N]));
+    });
+    t("recorte de foto do equipamento fica no equipamento", ()=>{
+      const it = { maquina:{ id:"m", fotoGeral:P }, risco:{ id:"rr", foto:A, fotosOutras:[] } };
+      const r = C.laudoGravarRecorte(it, { onde:"maquina", campo:"fotoGeral", idx:-1 }, N);
+      eq(r.slot, -1);
+      eq(it.maquina.fotoGeral, P);
+      eq(JSON.stringify(it.maquina.fotosOutras), JSON.stringify([N]));
+      eq(JSON.stringify(it.risco.fotosOutras), "[]");
+    });
+    t("sem foto ou sem origem nada e gravado", ()=>{
+      const it = { maquina:{}, risco:{ fotosOutras:[] } };
+      eq(C.laudoGravarRecorte(it, { onde:"risco" }, N), null);
+      eq(C.laudoGravarRecorte(it, { onde:"risco", campo:"foto" }, ""), null);
+      eq(it.risco.fotosOutras.length, 0);
+    });
+    t("visualizador: botao de recortar e controles numa coluna", ()=>{
+      const it = { maquina:{ id:"mX", fotoGeral:P }, tarefa:{ id:"tX" }, area:{ id:"aX" }, risco:{ id:"r1", foto:A, fotosOutras:[B] } };
+      C.laudoSheetGaleriaHtml(it);
+      const h = C.laudoViewerHtml(1);
+      ok(h.indexOf("App.laudoRecortarFoto(1)") > 0, "sem recortar");
+      ok(h.indexOf('<div class="laudo-viewer-lado">') > 0, "sem coluna");
+      ok(h.indexOf('class="lv-passo"') > 0, "setas sem classe");
+      ok(h.indexOf("lv-recorte-quadro") < 0, "recorte aberto sem pedir");
+    });
+    t("modo recorte troca a tela e Esc cancela", ()=>{
+      vm.runInContext('__lvRecorte = { idx:1, src:"data:image/jpeg;base64,AAAA", w:1000, h:750, z:2, u:0.25, v:0.25, fw:1, fh:1, zMax:2.5 };', ctx);
+      const h = C.laudoViewerHtml(1);
+      ok(h.indexOf("lv-recorte-quadro") > 0, "sem quadro");
+      ok(h.indexOf("App.laudoSalvarRecorte()") > 0 && h.indexOf("App.laudoCancelarRecorte()") > 0);
+      ok(h.indexOf('max="250"') > 0 && h.indexOf('value="200"') > 0, "zoom errado");
+      ok(h.indexOf("laudo-viewer-tira") < 0, "faixa nao some no recorte");
+      const h0 = C.laudoViewerHtml(0);
+      ok(h0.indexOf("lv-recorte-quadro") < 0, "recorte vazou para outra foto");
+      vm.runInContext("__lvRecorte = null;", ctx);
+      const i = HTML.indexOf('const v = document.getElementById("laudoViewer"); if(!v) return;');
+      const corpo = HTML.slice(i, HTML.indexOf("\n});", i));
+      ok(corpo.indexOf("App.laudoCancelarRecorte()") > 0);
+    });
+    t("girar le a foto real (referencia do banco) antes de girar", ()=>{
+      const i = HTML.indexOf("  async laudoRotacionarFoto(idx, graus){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i));
+      ok(corpo.indexOf("const src = await laudoFotoEmMaos(f.src);") > 0);
+      ok(corpo.indexOf("rotacionarDataUrl(src, graus)") > 0 && corpo.indexOf("rotacionarDataUrl(f.src") < 0);
+    });
+  }
+
+  /* 06/12/2026: zoom de visualizacao com a rolagem do mouse */
+  {
+    console.log("\n[t225] laudo: zoom de visualizacao na foto");
+    const novaArea = ()=> ({ cw:1000, ch:800, bx:100, by:0, dw:800, dh:800, X:100, Y:0, z:1, zMax:4 });
+    t("no zoom 1 a foto fica onde estava", ()=>{
+      const s = C.lvZoomLimitar(novaArea());
+      eq(s.X, 100); eq(s.Y, 0);
+    });
+    t("rolagem aproxima mantendo parado o ponto sob o mouse", ()=>{
+      const s = novaArea();
+      C.lvZoomEm(s, 2, 500, 400);
+      eq(s.z, 2); eq(s.X, -300); eq(s.Y, -400);
+      eq((500 - s.X) / (s.dw * s.z), 0.5, "o ponto sob o cursor andou");
+    });
+    t("arrastar alcanca qualquer regiao, sem sair da foto", ()=>{
+      const s = novaArea(); C.lvZoomEm(s, 2, 500, 400);
+      s.X = 50; s.Y = 90; C.lvZoomLimitar(s); eq(s.X, 0); eq(s.Y, 0);
+      s.X = -900; s.Y = -2000; C.lvZoomLimitar(s); eq(s.X, -600); eq(s.Y, -800);
+    });
+    t("zoom respeita o maximo e volta a foto inteira", ()=>{
+      const s = novaArea();
+      C.lvZoomEm(s, 50, 500, 400); eq(s.z, 4);
+      C.lvZoomEm(s, 0.1, 10, 10); eq(s.z, 1); eq(s.X, 100); eq(s.Y, 0);
+    });
+    t("recortar com zoom comeca no trecho da tela", ()=>{
+      const s = novaArea(); C.lvZoomEm(s, 2, 500, 400);
+      const r = C.lvZoomParaRecorte(s, 4.8);
+      eq(r.z, 1.6); eq(r.u, 0.1875); eq(r.v, 0.1875);
+      const r1 = C.lvZoomParaRecorte(C.lvZoomLimitar(novaArea()), 4.8);
+      eq(r1.z, 1); eq(r1.u, 0); eq(r1.v, 0);
+    });
+    t("rolagem do Firefox (em linhas) vira pixels", ()=>{
+      eq(C.lvRodaDelta({ deltaMode:1, deltaY:3 }), 99);
+      eq(C.lvRodaDelta({ deltaMode:0, deltaY:100 }), 100);
+    });
+    t("visualizador traz o indicador de zoom e foto sem arrastar nativo", ()=>{
+      const it = { maquina:{ id:"mX", fotoGeral:"data:image/jpeg;base64,GGGG" }, tarefa:{ id:"tX" }, area:{ id:"aX" }, risco:{ id:"r1", foto:"data:image/jpeg;base64,AAAA", fotosOutras:[] } };
+      C.laudoSheetGaleriaHtml(it);
+      const h = C.laudoViewerHtml(1);
+      ok(h.indexOf("App.laudoZoomAjustar()") > 0, "sem Ajustar a tela");
+      ok(h.indexOf('draggable="false"') > 0);
+    });
+    t("Esc com zoom volta a foto inteira antes de fechar", ()=>{
+      const i = HTML.indexOf('const v = document.getElementById("laudoViewer"); if(!v) return;');
+      const corpo = HTML.slice(i, HTML.indexOf("\n});", i));
+      ok(corpo.indexOf('if(e.key==="Escape" && __lvZoom && __lvZoom.z > 1.001){ e.preventDefault(); App.laudoZoomAjustar(); return; }') > 0);
+      ok(corpo.indexOf('if(e.key==="Escape" && __lvZoom') < corpo.indexOf('}else if(e.key==="Escape"){'), "ordem errada");
+    });
+  }
+
+  /* 06/12/2026: foto do equipamento como foto do risco, sem copiar */
+  {
+    console.log("\n[t226] laudo: foto do equipamento como foto do risco");
+    const RP = "idbfoto:rp", RA = "idbfoto:ra", MG = "idbfoto:mg", MP = "idbfoto:mp", ME = "idbfoto:me";
+    const novo = ()=>({ maquina:{ id:"mq", fotoGeral:MG, fotoPlaqueta:MP, fotosOutras:[ME], tarefas:[] },
+                       risco:{ id:"rq", foto:RP, fotosOutras:[RA] } });
+    t("posicao de foto do equipamento e a identidade dela", ()=>{
+      eq(C.laudoPosDaFoto({ onde:"maquina", campo:"fotosOutras", idx:0, src:ME }), "m:me");
+      eq(C.laudoPosDaFoto({ onde:"maquina", campo:"fotoGeral", idx:-1 }), -1);
+      eq(C.laudoPosDaFoto({ onde:"risco", campo:"fotosOutras", idx:0, src:RA }), 1);
+    });
+    t("foto do equipamento escolhida sai no laudo do risco", ()=>{
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:me", 0];
+      eq(JSON.stringify(C.laudoPosicoesFotosLaudo(it.risco, it.maquina)), JSON.stringify(["m:me", 0]));
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco, it.maquina)), JSON.stringify([ME, RP]));
+      eq(C.laudoSlotFotoNoLaudo(it.risco, { onde:"maquina", campo:"fotosOutras", idx:0, src:ME }, it.maquina), 0);
+      eq(C.laudoSlotFotoNoLaudo(it.risco, { onde:"maquina", campo:"fotoGeral", idx:-1, src:MG }, it.maquina), -1);
+    });
+    t("nada foi copiado para o risco", ()=>{
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:mg"];
+      C.laudoFotosDoRiscoNoLaudo(it.risco, it.maquina);
+      eq(it.risco.foto, RP); eq(JSON.stringify(it.risco.fotosOutras), JSON.stringify([RA]));
+    });
+    t("reordenar ou apagar foto do equipamento nunca troca a foto do laudo por outra", ()=>{
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:me", 1];
+      it.maquina.fotosOutras = ["idbfoto:outra", ME];          // reordenou
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco, it.maquina)), JSON.stringify([ME, RA]));
+      it.maquina.fotosOutras = ["idbfoto:outra"];              // apagou
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco, it.maquina)), JSON.stringify([RA, RP]));
+    });
+    t("sem o equipamento (versao antiga / chamada antiga) cai na regra de sempre", ()=>{
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:me", 1];
+      eq(JSON.stringify(C.laudoFotosDoRiscoNoLaudo(it.risco)), JSON.stringify([RA, RP]));
+    });
+    t("girar a foto do equipamento mantem a escolha nos riscos que a usam", ()=>{
+      const it = novo();
+      const r2 = { id:"r2", fotosLaudoIdx:[0, "m:me"] }, r3 = { id:"r3", fotosLaudoIdx:[0, 1] };
+      it.maquina.tarefas = [{ riscos:[r2, r3] }];
+      eq(C.laudoTrocarFotoMaquinaNosRiscos(it.maquina, "me", "me2"), 1);
+      eq(JSON.stringify(r2.fotosLaudoIdx), JSON.stringify([0, "m:me2"]));
+      ok(r2.atualizadoEm, "sem carimbo");
+      eq(JSON.stringify(r3.fotosLaudoIdx), "[0,1]"); eq(r3.atualizadoEm, undefined);
+    });
+    t("recorte de foto do equipamento que estava no laudo assume a vaga", ()=>{
+      if(typeof C.fotoCalcularId !== "function") vm.runInContext('function fotoCalcularId(s){ return "h" + s.length; }', ctx);
+      const it = novo(); it.risco.fotosLaudoIdx = ["m:mg", 0];
+      const N = "data:image/jpeg;base64,RECORTE";
+      const r = C.laudoGravarRecorte(it, { onde:"maquina", campo:"fotoGeral", idx:-1, src:MG }, N);
+      eq(r.slot, 0);
+      eq(it.maquina.fotoGeral, MG, "original tocada");
+      eq(it.maquina.fotosOutras[it.maquina.fotosOutras.length - 1], N);
+      eq(it.risco.fotosLaudoIdx[0], "m:" + C.laudoIdDaFoto(N));
+      eq(JSON.stringify(it.risco.fotosOutras), JSON.stringify([RA]), "recorte foi parar no risco");
+    });
+    t("visualizador oferece a escolha tambem na foto do equipamento", ()=>{
+      ok(HTML.indexOf('${(f.onde==="risco" || f.onde==="maquina") && itemV ?') > 0);
+      ok(HTML.indexOf('"Usar no laudo deste risco como"') > 0);
+    });
+  }
+
+  /* 08/12/2026: copia irma mais nova (projeto com duas pastas na nuvem) */
+  {
+    console.log("\n[t227] sincronizacao: o laudo aplicado na pasta antiga do projeto chega aos outros aparelhos");
+    const ctx = vm.createContext({ console, JSON, Math, Date, Map, Set, Promise, Object, Array, String, Number, RegExp, Buffer });
+    vm.runInContext(`
+      const OUTRO = "Outro (especificar)";
+      var STATE = { projetosSimples: [], ui:{}, oneDriveAssinaturasSimples:{}, oneDrivePendentes:[] };
+      var ONEDRIVE_PASTA_APP="APR-Campo", SUBPASTA_BACKUP="Backup", ONEDRIVE_LIMITE_AUTO_BYTES=300000;
+      var CAMPO_FOTOS_LISTA = "fotosOutras";
+      function nomeMaquinaS(m){ return m&&(m.nome||m.descricao||""); }
+      function valOuOutro(v,o){ return v===OUTRO ? (o||"") : (v||""); }
+      class Blob{ constructor(a){ this.size = Buffer.byteLength(a.join(""),"utf8"); } }
+      function marcarAlterado(){}
+      function registrarCarimboVisto(){}
+      function lapideVenceDadosRemotos(){ return false; }
+      function onedrivePrecisaBaixarFotos(){ return false; }
+      function nomeArquivoSeguro(s){ let n=String(s||"sem-nome").trim().slice(0,48)
+        .replace(/[\\\\\\/:*?"<>|]/g,"-").replace(/\\s+/g," ").replace(/^\\.+/,"").replace(/[. ]+$/,"");
+        if(/^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$/i.test(n)) n=n+"_"; return n||"sem-nome"; }
+      var __arvoreSimplesCache = null;
+      async function fotosCarregarIndice(){ return new Set(); }
+      var __assinaturasOneDriveSimples = { mapa:null, chaveEstado:"oneDriveAssinaturasSimples" };
+      var __projArquivados = new Set();   // arquivamento por aparelho (03/09/2026)
+    `, ctx);
+    ["CAMPOS_FILHOS_SYNC","CAMPO_FILHOS_POR_TIPO","CAMPOS_FOTO_UNICA"].forEach(n=>vm.runInContext(constante(n), ctx));
+    vm.runInContext("var FOTO_REF_PREFIXO = " + /\sconst FOTO_REF_PREFIXO = ("[^"]*");/.exec(HTML)[1] + ";", ctx);
+    ["projetoArquivado","projetoArquivadoPeloSufixo","segmentoPastaComId","extrairSufixoDoNome","idBateComSufixo","separarFotosDoItem","__ehFotoEmbutida",
+     "__ehFotoOuRef","ehFotoRefPersist","ehFotoDataUrlPersist",
+     "tamanhoTextoLocalDoItem","onedriveCarregarAssinaturas","onedriveAssinaturaDe","onedriveAnotarTamanho",
+     "onedriveArquivoMudouNaNuvem","onedriveMesmaVersaoPeloTamanho","aplicarAtualizacaoRemota",
+     "__listasIrmasDe","__moverItemEntrePais","__onedriveMesclarItemNovoInterno","onedriveMesclarItemNovo",
+     "onedriveItemLocalNoLugarDoDescritor","onedriveItemJaConvergido","onedriveRegistrarAssinaturaDeDownload",
+     "arquivoJaExistente","arquivoEstaEmQuarentena","onedriveDuplicatasParaIgnorar","__arquivosNoNo",
+     "__fundirFilhosDeNos","onedriveFundirDuplicatas",
+     "__itemExisteAlgumLugar","riscoOrfaoConhecido","marcarRiscoOrfaoConhecido","onedriveClassificarNovosSimples",
+     "copiaIrmaJaConferida","marcarCopiaIrmaConferida","onedriveMesclarCopiaIrma"]
+      .forEach(n=> vm.runInContext(funcao(n), ctx));
+
+    const P = "APR-Campo/Backup/Simplificado/";
+    const segs = (proj)=> [proj, "Area (a00001)", "Maquina (m00001)", "Limpeza (t00001)"];
+    const risco = (ts, st, fin)=> ({ id:"r_irma1", nome:"Incendio", descricao:"Acumulo de residuos", foto:null, fotosOutras:[], criadoEm:1, atualizadoEm:ts,
+                                     laudoIA:{ riscoSt:st, riscoFin:fin } });
+    const pasta = (nome, caminho, filhos)=>({ nome, pasta:true, caminho, filhos });
+    const montar = (copias)=> Object.keys(copias).map(proj=>{
+      const c0 = P + proj, c1 = c0 + "/Area (a00001)", c2 = c1 + "/Maquina (m00001)", c3 = P + segs(proj).join("/");
+      const txt = JSON.stringify(copias[proj]);
+      const arqR = { nome:"risco_r_irma1.json", pasta:false, caminho: c3 + "/risco_r_irma1.json", tamanho: Buffer.byteLength(txt, "utf8"), __conteudo: txt };
+      return pasta(proj, c0, [ pasta("Area (a00001)", c1, [ pasta("Maquina (m00001)", c2, [ pasta("Limpeza (t00001)", c3, [arqR]) ]) ]) ]);
+    });
+    const buscar = (nos, caminho)=>{ for(const n of nos){ if(n.caminho === caminho && n.__conteudo) return n.__conteudo; const r = buscar(n.filhos||[], caminho); if(r) return r; } return null; };
+    const localR = ()=> ctx.STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0];
+    const preparar = (local)=>{
+      ctx.STATE = { projetosSimples:[ { id:"p00001", empresa:"Vylor", areas:[ { id:"a00001", nome:"Area", maquinas:[ { id:"m00001", nome:"Maquina",
+                      tarefas:[ { id:"t00001", tarefa:"Limpeza", tarefaOutro:"", riscos:[ local ] } ] } ] } ] } ],
+                    ui:{}, oneDriveAssinaturasSimples:{}, oneDrivePendentes:[] };
+      vm.runInContext("__assinaturasOneDriveSimples.mapa = null;", ctx);
+      const tam = vm.runInContext("tamanhoTextoLocalDoItem('risco', STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0])", ctx);
+      ctx.STATE.oneDriveAssinaturasSimples["risco:r_irma1"] = { atualizadoEm: local.atualizadoEm, pasta: segs("Vylor (p00001)"), arquivo:"risco_r_irma1.json", tamanho: tam };
+      return tam;
+    };
+    const ciclo = (arvore)=>{
+      ctx.__arv = arvore;
+      const lista = vm.runInContext("onedriveClassificarNovosSimples(__arv)", ctx).pequenos.filter(d=>d.tipo === "risco");
+      for(const d of lista){ ctx.__d = d; ctx.__dados = JSON.parse(buscar(arvore, d.caminho)); vm.runInContext("onedriveMesclarItemNovo(__d, __dados)", ctx); }
+      return lista;
+    };
+
+    t("laudo aplicado no aparelho que grava na pasta antiga chega, mesmo a pasta do nome atual tendo a copia velha", ()=>{
+      const tam = preparar(risco(100, "pend", ""));
+      const arvore = montar({ "Vylor (p00001)": risco(100, "pend", ""), "Corteva Agriscience (p00001)": risco(200, "ok", "Texto aplicado no computador") });
+      const l1 = ciclo(arvore);
+      eq(l1.length, 1, "deveria baixar so a copia da pasta antiga");
+      ok(l1[0].copiaIrma && /Corteva Agriscience/.test(l1[0].caminho), "baixou a copia errada");
+      eq(localR().laudoIA.riscoSt, "ok"); eq(localR().laudoIA.riscoFin, "Texto aplicado no computador"); eq(localR().atualizadoEm, 200);
+      const sig = ctx.STATE.oneDriveAssinaturasSimples["risco:r_irma1"];
+      eq(sig.pasta[0], "Vylor (p00001)", "o endereco de envio deste aparelho mudou");
+      eq(sig.atualizadoEm, 100, "assinatura tocada: o aparelho nao regravaria a versao nova na pasta principal");
+      eq(sig.tamanho, tam, "tamanho de referencia trocado: vaivem entre as duas copias");
+      eq(ciclo(arvore).length, 0, "baixou de novo no ciclo seguinte");
+      eq(ciclo(arvore).length, 0, "baixou de novo no terceiro ciclo");
+    });
+    t("copia da pasta antiga mais velha nunca passa por cima da mais nova e nao volta a ser baixada", ()=>{
+      preparar(risco(300, "ok", "Revisado"));
+      const arvore = montar({ "Vylor (p00001)": risco(300, "ok", "Revisado"), "Corteva Agriscience (p00001)": risco(200, "pend", ""),
+                              "Corteva (p00001)": risco(50, "", "") });
+      eq(ciclo(arvore).length, 2, "deveria conferir as duas copias antigas uma vez");
+      eq(localR().atualizadoEm, 300); eq(localR().laudoIA.riscoFin, "Revisado");
+      eq(ciclo(arvore).length, 0, "conferiu de novo");
+    });
+    t("a pasta antiga mudou de novo (nova edicao la): confere outra vez", ()=>{
+      preparar(risco(100, "pend", ""));
+      ciclo(montar({ "Vylor (p00001)": risco(100, "pend", ""), "Corteva Agriscience (p00001)": risco(200, "ok", "Primeira") }));
+      const l = ciclo(montar({ "Vylor (p00001)": risco(100, "pend", ""), "Corteva Agriscience (p00001)": risco(250, "edit", "Segunda versao do texto") }));
+      eq(l.length, 1); eq(localR().laudoIA.riscoFin, "Segunda versao do texto"); eq(localR().atualizadoEm, 250);
+    });
+    t("sem pasta irma nada muda: nenhuma copia extra proposta", ()=>{
+      preparar(risco(100, "pend", ""));
+      eq(ciclo(montar({ "Vylor (p00001)": risco(100, "pend", "") })).length, 0);
+      eq(ctx.STATE.oneDriveIrmasConferidas, undefined, "memoria criada sem precisar");
+    });
+    t("fusao: anota a irma so para texto de tamanho diferente; pacote de fotos e tamanho igual ficam fora; arvore original intacta", ()=>{
+      const cx = vm.createContext({ Map, String });
+      vm.runInContext(funcao("__fundirFilhosDeNos"), cx);
+      const f = (nome, tam, cam)=>({ nome, pasta:false, tamanho:tam, caminho:cam });
+      cx.p = [f("_maquina.json", 100, "A/_maquina.json"), f("fotos_risco_x.json", 10, "A/fotos_risco_x.json"), f("risco_y.json", 50, "A/risco_y.json")];
+      cx.e = [f("_maquina.json", 120, "B/_maquina.json"), f("fotos_risco_x.json", 11, "B/fotos_risco_x.json"), f("risco_y.json", 50, "B/risco_y.json")];
+      const r = vm.runInContext("__fundirFilhosDeNos(p, e)", cx);
+      const m = r.find(x=>x.nome === "_maquina.json");
+      eq(m.tamanho, 100, "deixou de valer a pasta escolhida"); eq(m.caminho, "A/_maquina.json");
+      eq(JSON.stringify(m.irmas), JSON.stringify([{ caminho:"B/_maquina.json", tamanho:120 }]));
+      eq(r.find(x=>x.nome === "fotos_risco_x.json").irmas, undefined, "pacote de fotos anotado");
+      eq(r.find(x=>x.nome === "risco_y.json").irmas, undefined, "tamanho igual anotado");
+      eq(cx.p[0].irmas, undefined, "a arvore original foi alterada");
+    });
+    t("travas no codigo entregue", ()=>{
+      ok(HTML.indexOf("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados);") > 0);
+      ok(HTML.indexOf('"oneDriveRiscosOrfaosConhecidos","oneDriveIrmasConferidas"]);') > 0, "memoria entrou no backup");
+    });
+  }
+
+  /* 08/12/2026: concordancia dos textos antigos da biblioteca e frase da funcao de seguranca */
+  {
+    console.log("\n[t228] concordancia: texto antigo 'em o eixo' e frase da funcao de seguranca");
+    const f = (x, a)=> C.corrigirContracaoDoAlvo(x, a);
+    t("O PONTO: o texto antigo do modelo ganha a contracao certa, so no pedaco do alvo", ()=>{
+      eq(f("Proteção fixa instalada em o eixo, impedindo o acesso à zona de perigo", "o eixo"), "Proteção fixa instalada no eixo, impedindo o acesso à zona de perigo");
+      eq(f("Adequação da proteção existente de a esteira transportadora, eliminando", "a esteira transportadora"), "Adequação da proteção existente da esteira transportadora, eliminando");
+      eq(f("Cortina de luz instalada no acesso a o sensor, com", "o sensor"), "Cortina de luz instalada no acesso ao sensor, com");
+      eq(f("ao longo de a correia e acesso a a correia", "a correia"), "ao longo da correia e acesso à correia");
+      eq(f("Tela instalada em os roletes; proteção de as correntes", "os roletes"), "Tela instalada nos roletes; proteção de as correntes", "so o alvo do risco");
+      eq(f("Em o eixo há proteção", "o eixo"), "No eixo há proteção", "maiuscula no comeco da frase");
+    });
+    t("nao mexe no que nao e o alvo do risco nem em texto ja certo; repetir nao muda nada", ()=>{
+      eq(f("instalada no eixo; em o caso de parada", "o eixo"), "instalada no eixo; em o caso de parada");
+      eq(f("instalada em o eixos", "o eixo"), "instalada em o eixos", "palavra maior que o alvo nao casa");
+      eq(f("instalada em o eixo", "zona sem artigo"), "instalada em o eixo", "alvo sem artigo: nao arrisca");
+      eq(f("", "o eixo"), "");
+      const uma = f("instalada em o eixo e de o eixo", "o eixo");
+      eq(uma, "instalada no eixo e do eixo"); eq(f(uma, "o eixo"), uma);
+    });
+    t("correcao unica: campo, sugestao e texto ja aplicado corrigidos; decisao mantida; arquivado intocado; carimbo uma vez", ()=>{
+      const guardado = C.STATE.projetosSimples;
+      const mk = id=>({ id, nome:"Eixo exposto", componente:"Eixo", local:"", atualizadoEm:1,
+        descMedida:"Proteção fixa instalada em o eixo, impedindo o acesso.", descMedidaAuto:"Proteção fixa instalada em o eixo, impedindo o acesso.",
+        sugestaoMitigacao:"Adequação da proteção existente de o eixo, eliminando a abertura", sugestaoMitigacaoAuto:"Adequação da proteção existente de o eixo, eliminando a abertura",
+        laudoIA:{ existenteSug:"Proteção fixa instalada em o eixo.", existenteSt:"pend",
+                  solucaoFin:"Adequação da proteção existente de o eixo.", solucaoEd:"Adequação da proteção existente de o eixo.", solucaoSt:"edit" } });
+      const r1 = mk("r1"), r2 = mk("r2");
+      const proj = (id, r)=>({ id, empresa:"X", areas:[{ id:"a"+id, nome:"A", maquinas:[{ id:"m"+id, nome:"M", atualizadoEm:1, tarefas:[{ id:"t"+id, tarefa:"T", atualizadoEm:1, riscos:[r] }] }] }] });
+      C.STATE.projetosSimples = [proj("p1", r1), proj("p2", r2)];
+      vm.runInContext("__projArquivados.add('p2')", C);
+      try{
+        const ach = C.concordanciaTextosAntigos();
+        eq(ach.filter(x=> x.r === r2).length, 0, "projeto arquivado entrou na varredura");
+        eq(ach.length, 7, "4 de campo, 1 sugestao, texto aplicado e rascunho");
+        const a1 = C.aplicarCorrecaoTextosAntigos();
+        eq(r1.descMedida, "Proteção fixa instalada no eixo, impedindo o acesso.");
+        eq(r1.descMedida === r1.descMedidaAuto, true, "o texto automatico deixou de ser reconhecido como automatico");
+        eq(r1.sugestaoMitigacao, "Adequação da proteção existente do eixo, eliminando a abertura");
+        eq(r1.laudoIA.existenteSug, "Proteção fixa instalada no eixo.");
+        eq(r1.laudoIA.solucaoFin, "Adequação da proteção existente do eixo.", "o texto ja aplicado ficou com o erro");
+        eq(r1.laudoIA.solucaoEd, r1.laudoIA.solucaoFin);
+        eq(r1.laudoIA.solucaoSt, "edit", "a decisao mudou"); eq(r1.laudoIA.existenteSt, "pend");
+        ok(r1.atualizadoEm > 1, "sem carimbo a correcao nao chega aos outros aparelhos");
+        eq(C.STATE.projetosSimples[0].areas[0].maquinas[0].atualizadoEm, 1, "carimbou a maquina sem mudar nada nela");
+        eq(a1.concordancia, 7); eq(a1.acentos, 0); eq(a1.textos, 7); eq(a1.itens, 1);
+        eq(C.concordanciaTextosAntigos().length, 0, "sobrou texto para corrigir");
+        eq(C.aplicarCorrecaoTextosAntigos().textos, 0, "segunda passada mudou algo");
+        ok(r2.descMedida.indexOf("em o eixo") > 0, "mexeu em projeto arquivado");
+        eq(r2.atualizadoEm, 1, "carimbou projeto arquivado");
+      } finally {
+        C.STATE.projetosSimples = guardado;
+        vm.runInContext("__projArquivados.delete('p2')", C);
+      }
+    });
+    t("frase da funcao de seguranca: preposicao certa antes do alvo nas 12 medidas com PLr", ()=>{
+      const ks = vm.runInContext("BIBLIOTECA_MEDIDAS.filter(m=> m.fs && m.fs.indexOf('{alvo}') >= 0).map(m=> m.k)", C);
+      eq(ks.length, 12);
+      ks.forEach(k=>{
+        [["Correia", /(à|da) correia/], ["Eixo", /(ao|do) eixo/]].forEach(([comp, certo])=>{
+          const fr = C.plrFraseFuncao({ medidaPropostaTipo:k, componente:comp });
+          ok(certo.test(fr), k + ": " + fr);
+          ok(!/\b(acesso|perigoso|longo|proteção|entrada|acionamento|manutenção|segurança)\s+(o|a|os|as)\s/.test(fr), k + ": " + fr);
+        });
+      });
+      eq(C.plrFraseFuncao({ medidaPropostaTipo:"emergencia", componente:"Correia" }), "Ao se acionar o dispositivo de parada de emergência, o movimento perigoso da correia deve parar.");
+    });
+  }
+
+  /* 08/12/2026: aplicar em varios mostra primeiro os compativeis */
+  {
+    console.log("\n[t229] aplicar em varios: mesmo dado de campo primeiro, parecidos depois, demais escondidos");
+    const guardado = C.STATE.projetosSimples;
+    const R = (id, x)=> Object.assign({ id, nome:"Esmagamento", local:"Frente", componente:"Eixo", evento:"Esmagamento", parteCorpo:"Mãos",
+      descricao:"Mão no eixo em movimento", sugestaoMitigacao:"Proteção fixa", medidaPropostaTipo:"prot_fixa", atualizadoEm:1 }, x || {});
+    const M = (id, nome, desc, riscos, tarefa)=> ({ id, nome, descricao:desc, tipoEquip:"Transportador", tarefas:[{ id:"t"+id, tarefa: tarefa || "Operação", descricao:"Operação normal", riscos }] });
+    const A = (id, nome, maqs)=> ({ id, nome, maquinas:maqs });
+    const r1 = R("r1"), r3 = R("r3", { descricao:"mão no eixo em movimento." }), r4 = R("r4", { descricao:"Mão na corrente" }),
+          r5 = R("r5"), r6 = R("r6"), r7 = R("r7"),
+          r8 = R("r8", { local:"", componente:"", evento:"", parteCorpo:"", descricao:"", sugestaoMitigacao:"", medidaPropostaTipo:"" }),
+          r9 = R("r9", { nome:"Queda do carrinho", componente:"Carrinho", evento:"Queda", parteCorpo:"Corpo inteiro" });
+    const m1 = M("m1", "Controlador de fluxo", "Carrinho sobre rodinhas", [r1]);
+    const m3 = M("m3", "Controlador de fluxo 2", "Carrinho sobre rodinhas", [r3]);
+    const m4 = M("m4", "Controlador de fluxo", "Carrinho sobre trilho", [r4]);
+    const m5 = M("m5", "Debulhador", "Cilindro debulhador", [r5]);
+    const m6 = M("m6", "Controlador de fluxo", "Carrinho sobre rodinhas", [r6]);
+    const m7 = M("m7", "Controlador de fluxo", "Carrinho sobre rodinhas", [r7], "Limpeza");
+    const m8 = M("m8", "Controlador de fluxo ", "", [r8, r9]); delete m8.tipoEquip;
+    m7.tipoEquip = vm.runInContext("OUTRO", C); m7.tipoEquipOutro = "Carinho de regulagem";
+    m5.tipoEquip = "Debulhador";
+    C.STATE.projetosSimples = [{ id:"p1", empresa:"X", nome:"X", areas:[
+      A("a1", "Secador 100", [m1]), A("a3", "Secador 300", [m3, m6, m7]), A("a4", "Secador 400", [m4, m8]), A("a5", "Debulha", [m5]) ] }];
+    try{
+      const linhas = C.linhasEscopoSimples();
+      const L = id=> linhas.find(o=> o.risco.id === id);
+      const it = L("r1");
+      C.laudoSet(it, "solucao", { fin:"Instalar proteção fixa no eixo.", st:"ok" });
+      C.laudoSet(L("r6"), "solucao", { fin:"instalar proteção fixa no eixo", st:"ok" });
+      t("O PONTO: risco igual vai para 'mesmo dado de campo'; diferente so na descricao vai para parecidos; outro equipamento fica nos demais", ()=>{
+        const cls = C.laudoClassificarReplica(it, "solucao", C.laudoAlvosReplicar(it, "solucao"));
+        eq(cls.exatos.map(a=> a.chave).join(","), "r3", "TAG no nome, maiuscula e ponto final nao separam o mesmo dado");
+        eq(cls.parecidos.map(a=> a.chave).join(","), "r7,r4,r8", "o mais parecido primeiro (r7 e r4 empatam: vale a ordem do cadastro); r8 so coincide no nome do risco e o equipamento ficou sem tipo");
+        eq(L("r4") && cls.parecidos.find(a=> a.chave === "r4").difere.join(","), "descrição do risco");
+        eq(cls.parecidos.find(a=> a.chave === "r7").difere.join(","), "tarefa");
+        eq(cls.demais.map(a=> a.chave).sort().join(","), "r5,r6,r9", "outro equipamento, mesmo texto, e outro risco do mesmo equipamento");
+        eq(cls.jaTem, 1, "r6 ja tem o mesmo texto");
+      });
+      t("a tela: faixas na ordem, demais desenhados porem escondidos, cada destino com sua caixa", ()=>{
+        vm.runInContext("__laudoReplicaVerTodos = false; __laudoReplicaSel = new Set(); __laudoReplicaAgrupar = 'area'; __laudoReplicaTodasAreas = true;", C);
+        const h = C.laudoSheetReplicarHtml(it, "solucao");
+        const iE = h.indexOf("Mesmo dado de campo (1)"), iP = h.indexOf("Parecidos — confira (3)"), iD = h.indexOf('id="laudoReplicaDemais" style="display:none"');
+        ok(iE > 0 && iP > iE && iD > iP, "ordem das faixas: " + [iE, iP, iD]);
+        ok(h.indexOf("Mostrar os demais (3)") > 0);
+        ok(h.indexOf("Já tem este mesmo texto") > 0);
+        eq((h.match(/type="checkbox"/g) || []).length, C.laudoAlvosReplicar(it, "solucao").length, "algum destino ficou sem caixa: a marcacao dele se perderia");
+        eq((h.match(/Marcar todos/g) || []).length - (h.match(/class="rep-grupo"/g) || []).length, 1, "Marcar todos da faixa so nos de mesmo dado de campo");
+        vm.runInContext("__laudoReplicaVerTodos = true;", C);
+        ok(C.laudoSheetReplicarHtml(it, "solucao").indexOf('id="laudoReplicaDemais" style=""') > 0, "o botao nao mostra os demais");
+        vm.runInContext("__laudoReplicaVerTodos = false;", C);
+      });
+      t("texto que cita a area ou TAG da origem nao entra como certeza", ()=>{
+        C.laudoSet(it, "escopo", { fin:"Controlador de fluxo do Secador 100: carrinho sobre rodinhas.", st:"ok" });
+        const cls = C.laudoClassificarReplica(it, "escopo", C.laudoAlvosReplicar(it, "escopo"));
+        eq(cls.exatos.length, 0, "levaria 'Secador 100' para o Secador 300");
+        const m3c = cls.parecidos.find(a=> a.chave === "m3");
+        ok(m3c && m3c.cita.join(",") === "Secador 100", "sem o aviso da citacao: " + JSON.stringify(m3c && m3c.cita));
+        eq(cls.parecidos.find(a=> a.chave === "m4").difere.join(","), "descrição do equipamento");
+        ok(cls.demais.some(a=> a.chave === "m5"));
+        C.laudoSet(it, "escopo", { fin:"Controlador de fluxo: carrinho sobre rodinhas que posiciona as espigas.", st:"ok" });
+        const cls2 = C.laudoClassificarReplica(it, "escopo", C.laudoAlvosReplicar(it, "escopo"));
+        eq(cls2.exatos.map(a=> a.chave).sort().join(","), "m3,m6,m7", "texto generico: mesmo equipamento e mesma descricao sao certeza");
+      });
+      t("nada e gravado ao abrir e classificar", ()=>{
+        const antes = JSON.stringify(C.STATE.projetosSimples, (k, v)=> k === "linha" ? undefined : v);
+        C.laudoSheetReplicarHtml(it, "solucao"); C.laudoSheetReplicarHtml(it, "escopo"); C.laudoSheetReplicarHtml(it, "existente");
+        eq(JSON.stringify(C.STATE.projetosSimples, (k, v)=> k === "linha" ? undefined : v), antes);
+      });
+      t("normalizacao: TAG, acento, caixa e ponto final", ()=>{
+        eq(C.replicaSemTag("Silo 2102"), "silo");
+        eq(C.replicaNorm("  Proteção  Fixa. "), "protecao fixa");
+        eq(C.replicaNorm(["b", "A", ""]), "a | b");
+      });
+    } finally { C.STATE.projetosSimples = guardado; }
+  }
+
+  /* 09/12/2026: correcao unica dos textos antigos (concordancia e acentos), sem botao */
+  {
+    console.log("\n[t230] correcao unica: acentos que faltavam e rotina que roda uma vez so, quando e seguro");
+    const g = x=> C.corrigirAcentosConhecidos(x);
+    t("O PONTO: palavra que nao existe sem acento ganha o acento, com a caixa certa", ()=>{
+      eq(g("Proteção nao prevista; valvula sem protecao"), "Proteção não prevista; válvula sem proteção");
+      eq(g("Nao há acesso"), "Não há acesso");
+      eq(g("Risco Ergonomico"), "Risco Ergonômico");
+      eq(g("nao nao"), "não não");
+      eq(g("acesso pos-operacao (residuos)"), "acesso pos-operação (resíduos)");
+      eq(g("Valvulas, maquinas e areas"), "Válvulas, máquinas e áreas");
+    });
+    t("nao mexe em sigla, em palavra que existe sem acento, nem dentro de palavra maior; repetir nao muda nada", ()=>{
+      ["NAO", "VALVULA 2", "esta e a inicio continua ate numero varias pratica critico", "naoconformidade", "valvulamento",
+       "Proteção já instalada", "", "VaLvula"].forEach(x=> eq(g(x), x, x));
+      eq(g(null), "");
+      const uma = g("nao e possivel; minimo de frequencia");
+      eq(uma, "não e possível; mínimo de frequência"); eq(g(uma), uma);
+    });
+    t("o dicionario so tem palavra sem acento que vira a mesma com acento, e nenhuma das que existem dos dois jeitos", ()=>{
+      const M = vm.runInContext("ACENTOS_CORRECAO", C);
+      const chaves = Object.keys(M);
+      ok(chaves.length > 100, "dicionario curto demais: " + chaves.length);
+      chaves.forEach(k=>{
+        ok(/^[a-z]+$/.test(k), "chave com acento ou maiuscula: " + k);
+        ok(M[k] !== k && M[k].normalize("NFD").replace(/[̀-ͯ]/g, "") === k, "par errado: " + k + " -> " + M[k]);
+      });
+      ["e","a","as","da","por","esta","tem","vem","ha","ate","inicio","continua","pratica","publico","numero","critico",
+       "especifico","valido","varias","forca","distancia","centrifuga","acumulo","pos","po","ma","la","so","fixa","trava","gira"]
+        .forEach(k=> ok(!(k in M), "palavra que existe sem acento entrou na lista: " + k));
+    });
+    t("varredura e aplicacao: laudo de maquina, tarefa e risco; nome de maquina e tarefa intocados; decisao mantida; carimbo uma vez", ()=>{
+      const guardado = C.STATE.projetosSimples;
+      const r = { id:"ra", nome:"Risco Ergonomico", componente:"Valvula", local:"", atualizadoEm:1, descricao:"Acesso as valvulas",
+        descMedida:"Proteção instalada em a valvula", descMedidaAuto:"Proteção instalada em a valvula",
+        laudoIA:{ solucaoFin:"Nao e possivel remover a protecao.", solucaoEd:"Nao e possivel remover a protecao.", solucaoSt:"ok", duvSolucao:"nao sei" } };
+      const rOk = { id:"rb", nome:"Queda", componente:"", local:"", atualizadoEm:1, laudoIA:{ solucaoFin:"Texto certo.", solucaoSt:"ok" } };
+      const tar = { id:"ta", tarefa:"Limpeza da maquina", descricao:"Limpeza da maquina parada", atualizadoEm:1, laudoIA:{ tarefaSug:"Limpeza manual da maquina.", tarefaSt:"pend" }, riscos:[r, rOk] };
+      const maq = { id:"ma", nome:"Mesa de selecao", descricao:"Valvula de descarga", atualizadoEm:1,
+        laudoIA:{ escopoFin:"Conjunto de valvulas pneumaticas.", escopoSt:"edit" }, tarefas:[tar] };
+      const rArq = { id:"rc", nome:"Risco Ergonomico", atualizadoEm:1 };
+      const semNome = { id:"mb", nome:"", descricao:"Valvula sem nome", atualizadoEm:1, tarefas:[] };
+      C.STATE.projetosSimples = [
+        { id:"pa", empresa:"X", areas:[{ id:"aa", nome:"Area de selecao", maquinas:[maq, semNome] }] },
+        { id:"pz", empresa:"Y", areas:[{ id:"az", nome:"Z", maquinas:[{ id:"mz", nome:"M", tarefas:[{ id:"tz", tarefa:"T", riscos:[rArq] }] }] }] }
+      ];
+      vm.runInContext("__projArquivados.add('pz')", C);
+      try{
+        const a = C.aplicarCorrecaoTextosAntigos();
+        eq(r.descMedida, "Proteção instalada na válvula", "concordancia antes do acento: o alvo gravado e 'a valvula'");
+        eq(r.descMedida === r.descMedidaAuto, true);
+        eq(r.nome, "Risco Ergonômico"); eq(r.descricao, "Acesso as válvulas");
+        eq(r.laudoIA.solucaoFin, "Não e possível remover a proteção."); eq(r.laudoIA.solucaoEd, r.laudoIA.solucaoFin);
+        eq(r.laudoIA.solucaoSt, "ok", "a decisao mudou");
+        eq(r.laudoIA.duvSolucao, "nao sei", "mexeu na duvida");
+        eq(tar.laudoIA.tarefaSug, "Limpeza manual da máquina."); eq(tar.laudoIA.tarefaSt, "pend");
+        eq(maq.laudoIA.escopoFin, "Conjunto de válvulas pneumáticas."); eq(maq.laudoIA.escopoSt, "edit");
+        eq(maq.nome, "Mesa de selecao", "nome de maquina muda a pasta na nuvem");
+        eq(maq.descricao, "Válvula de descarga", "descricao de maquina com nome tambem vai para o laudo");
+        eq(semNome.descricao, "Valvula sem nome", "maquina sem nome: a descricao faz as vezes de nome da pasta na nuvem"); eq(semNome.atualizadoEm, 1);
+        eq(tar.descricao, "Limpeza da máquina parada");
+        eq(tar.tarefa, "Limpeza da maquina", "nome de tarefa muda a pasta na nuvem");
+        eq(C.STATE.projetosSimples[0].areas[0].nome, "Area de selecao");
+        eq(r.componente, "Valvula", "componente e o alvo dos modelos: nao mexe");
+        ok(r.atualizadoEm > 1 && tar.atualizadoEm > 1 && maq.atualizadoEm > 1, "faltou carimbo");
+        eq(rOk.atualizadoEm, 1, "carimbou risco que nao mudou");
+        eq(rArq.nome, "Risco Ergonomico", "mexeu em projeto arquivado"); eq(rArq.atualizadoEm, 1);
+        eq(a.itens, 3); eq(a.concordancia, 2); eq(a.textos, a.concordancia + a.acentos);
+        eq(C.acentosTextosAntigos().length, 0, "sobrou texto");
+        eq(C.aplicarCorrecaoTextosAntigos().textos, 0, "segunda passada mudou algo");
+      } finally {
+        C.STATE.projetosSimples = guardado;
+        vm.runInContext("__projArquivados.delete('pz')", C);
+      }
+    });
+    /* a rotina que decide QUANDO rodar: contexto proprio, com o resto simulado */
+    const cg = vm.createContext({ console, JSON, Object, Date, Array, String });
+    vm.runInContext(`
+      var __sincronizandoAgora = false, __uploadAutoRodando = false, __downloadAutoRodando = false, __downloadJaVarreuNestaSessao = false;
+      var STATE = { projetosSimples:[{ id:"p" }], oneDriveDeltaFila:[] };
+      var __conta = { nome:"x" }; function getOneDriveConta(){ return __conta; }
+      var __ls = {}, __lsQuebrado = false;
+      var localStorage = { getItem(k){ if(__lsQuebrado) throw new Error("x"); return (k in __ls) ? __ls[k] : null; }, setItem(k, v){ if(__lsQuebrado) throw new Error("x"); __ls[k] = String(v); } };
+      var __pontos = 0, __pontoOk = true, __durantePonto = null;
+      async function salvarPontoDeRestauracao(){ __pontos++; if(__durantePonto) __durantePonto(); return __pontoOk; }
+      var __pendentes = 2, __aplicou = 0;
+      function concordanciaTextosAntigos(){ return new Array(__pendentes).fill(1); }
+      function acentosTextosAntigos(){ return []; }
+      function aplicarCorrecaoTextosAntigos(){ __aplicou++; const n = __pendentes; __pendentes = 0; return { textos:n, concordancia:n, acentos:0, itens:1 }; }
+      var __toasts = []; function toast(m){ __toasts.push(m); } function renderAdiavelSeDigitando(){}
+    `, cg);
+    vm.runInContext((/\nconst CORRECAO_TEXTOS_CHAVE\s*=\s*"[^"]*";/.exec(HTML) || [""])[0], cg);
+    vm.runInContext((/\nlet __correcaoTextosEstadoPronto = false;\nlet __correcaoTextosRodando = false;\nlet __correcaoTextosFalhas = 0;/.exec(HTML) || [""])[0], cg);
+    ["correcaoTextosAntigosJaFeita", "correcaoTextosAntigosMarcarFeita", "correcaoTextosAntigosPodeRodar", "correcaoTextosAntigosTalvez"]
+      .forEach(n=> vm.runInContext(funcao(n), cg));
+    const R = s=> vm.runInContext(s, cg);
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }
+      catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    await ta("O PONTO: nao roda antes de abrir o estado salvo, antes de receber da nuvem, com fila ou durante sincronizacao", async ()=>{
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou antes do estado salvo abrir");
+      R("__correcaoTextosEstadoPronto = true");
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou sem ter recebido as novidades da nuvem");
+      R("__downloadJaVarreuNestaSessao = true; STATE.oneDriveDeltaFila = [{ caminho:'x' }]");
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou com item anunciado ainda por receber");
+      R("STATE.oneDriveDeltaFila = []");
+      for(const f of ["__sincronizandoAgora", "__uploadAutoRodando", "__downloadAutoRodando"]){
+        R(f + " = true");
+        eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou durante " + f);
+        R(f + " = false");
+      }
+      R("STATE = { projetosSimples:[] }");
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou sobre o STATE vazio");
+      R("STATE = { projetosSimples:[{ id:'p' }], oneDriveDeltaFila:[] }");
+      eq(R("__aplicou"), 0); eq(R("__pontos"), 0);
+    });
+    await ta("sem ponto de restauracao nao mexe; com ele corrige uma vez, avisa e nao roda de novo", async ()=>{
+      R("__pontoOk = false");
+      eq(await R("correcaoTextosAntigosTalvez()"), null);
+      eq(R("__aplicou"), 0, "corrigiu sem ponto de restauracao"); eq(R("__pontos"), 1); eq(R("correcaoTextosAntigosJaFeita()"), false);
+      R("__pontoOk = true");
+      const res = await R("correcaoTextosAntigosTalvez()");
+      eq(res.textos, 2); eq(R("__aplicou"), 1); eq(R("__pontos"), 2);
+      eq(R("correcaoTextosAntigosJaFeita()"), true, "nao ficou marcado como feito");
+      eq(JSON.parse(R("__ls[CORRECAO_TEXTOS_CHAVE]")).textos, 2);
+      eq(R("__toasts.length"), 1);
+      R("__pendentes = 5");
+      eq(await R("correcaoTextosAntigosTalvez()"), null, "rodou duas vezes no mesmo aparelho");
+      eq(R("__aplicou"), 1);
+    });
+    await ta("se a sincronizacao comeca durante o ponto de restauracao, desiste e tenta depois", async ()=>{
+      R("__ls = {}; __pendentes = 3; __durantePonto = ()=>{ __uploadAutoRodando = true; }");
+      eq(await R("correcaoTextosAntigosTalvez()"), null);
+      eq(R("__aplicou"), 1, "corrigiu no meio da sincronizacao"); eq(R("correcaoTextosAntigosJaFeita()"), false);
+      R("__durantePonto = null; __uploadAutoRodando = false");
+      eq((await R("correcaoTextosAntigosTalvez()")).textos, 3); eq(R("__aplicou"), 2);
+    });
+    await ta("nada para corrigir: so marca como feito, sem ponto de restauracao; sem OneDrive nao espera a nuvem", async ()=>{
+      R("__ls = {}; __pendentes = 0; __conta = null; __downloadJaVarreuNestaSessao = false");
+      const p = R("__pontos");
+      eq((await R("correcaoTextosAntigosTalvez()")).textos, 0);
+      eq(R("__pontos"), p, "ponto de restauracao a toa"); eq(R("correcaoTextosAntigosJaFeita()"), true);
+    });
+    await ta("sem localStorage nao ha como lembrar: nao roda; tres falhas do ponto de restauracao e para", async ()=>{
+      R("__ls = {}; __pendentes = 4; __lsQuebrado = true");
+      eq(await R("correcaoTextosAntigosTalvez()"), null); eq(R("__aplicou"), 2);
+      R("__lsQuebrado = false; __pontoOk = false");
+      for(let i = 0; i < 4; i++) await R("correcaoTextosAntigosTalvez()");
+      eq(R("__correcaoTextosFalhas"), 3, "continuou tentando");
+      R("__pontoOk = true");
+      eq(await R("correcaoTextosAntigosTalvez()"), null); eq(R("__aplicou"), 2);
+    });
+  }
+  /* 09/12/2026: aplicar em varios ganha icone de ajuda */
+  {
+    console.log("\n[t231] aplicar em varios: icone de ajuda com orientacao e exemplos");
+    t("a ajuda explica as tres faixas da tela com exemplo, sem nada que grave", ()=>{
+      const h = C.laudoReplicaAjudaHtml();
+      ["Mesmo dado de campo", "Parecidos — confira", "Mostrar os demais", "Aplicar nos marcados"].forEach(x=> ok(h.indexOf(x) >= 0, "faltou: " + x));
+      eq((h.match(/Ex\.:/g) || []).length, 3, "exemplos");
+      ok(!/onclick|<button|<input/.test(h), "a ajuda e so texto");
+    });
+    t("o icone fica no titulo e a ajuda comeca escondida", ()=>{
+      const src = funcao("laudoSheetReplicarHtml");
+      ok(src.indexOf('onclick="App.laudoReplicaAjuda()"') > 0 && src.indexOf('title="Como funciona esta tela?"') > 0);
+      ok(src.indexOf('${__laudoReplicaAjuda ? "" : "display:none"}') > 0);
+      eq(vm.runInContext("typeof __laudoReplicaAjuda", C) === "undefined" ? false : vm.runInContext("__laudoReplicaAjuda", C), false);
+    });
+  }
+  /* 10/12/2026: substituir foto em campo */
+  {
+    console.log("\n[t232] substituir foto em campo: no mesmo lugar, e a troca chega aos outros aparelhos");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Date, Math });
+    vm.runInContext('var CAMPO_FOTOS_LISTA = "fotosOutras"; var FOTO_REF_PREFIXO = "idbfoto:"; var __fotoIdCache = new Map();'
+      + ' var __carimbo = 0; function agoraSync(){ return 1000 + (++__carimbo); }'
+      + ' var __draftEntity = null; var __fotoTroca = null; var __ajudaTrocaFotoDraft = null; var FOTOS_TROCADAS_MAX = 30;'
+      + ' var __reg = []; function imgReg(s){ __reg.push(s); return __reg.length - 1; } function ic(n){ return "<i>" + n + "</i>"; } function escapeHtml(s){ return String(s); }', X);
+    ["__ehFotoEmbutida","fotoCalcularId","fotoIdParaTroca","aplicarFotosTrocadas","completarFotosDeItem",
+     "fotoTrocaSelIdx","fotoTrocaAjudaAberta","fotoTrocaAindaNaMaquina","fotoTrocaRegistrar","laudoTrocarFotoMaquinaNosRiscos","fotoTrocaAjudaHtml"].forEach(n=> vm.runInContext(funcao(n), X));
+    const ini232 = HTML.indexOf("\nfunction outrasFotosHtml(");
+    vm.runInContext(HTML.slice(ini232, HTML.indexOf("\nfunction checklistFotoHtml(", ini232)), X);
+    const F1 = "data:image/jpeg;base64,AAAA111", F2 = "data:image/jpeg;base64,BBBB222", F3 = "data:image/jpeg;base64,CCCC333";
+    const N = "data:image/jpeg;base64,NNNN444", M = "data:image/jpeg;base64,MMMM555";
+    X.__s = null; const id = s=>{ X.__s = s; return vm.runInContext("fotoIdParaTroca(__s)", X); };
+    const chegada = (local, pacote)=>{ X.__l = local; X.__p = pacote;
+      /* exatamente a ordem do caminho real: o encaixe de sempre, depois as trocas */
+      const r = vm.runInContext("(function(){ const a = completarFotosDeItem(__l, __p); const b = aplicarFotosTrocadas(__l, __p); return a || b; })()", X);
+      return { mudou:r, local:X.__l }; };
+    const troca = (de, para)=> ({ de:id(de), para:id(para), em:1 });
+
+    t("o caminho real chama a troca logo depois do encaixe de sempre, sem mexer nele", ()=>{
+      const src = funcao("__onedriveMesclarItemNovoInterno");
+      ok(src.indexOf("const encaixou = completarFotosDeItem(alvo, dados);\n    const trocou = aplicarFotosTrocadas(alvo, dados);\n    return encaixou || trocou;") > 0);
+      eq(src.split("completarFotosDeItem(").length - 1, 1);
+    });
+    t("ANTES: so com o encaixe de sempre, a foto trocada nao chegava (mesma quantidade de fotos)", ()=>{
+      X.__l = { id:"r1", fotosOutras:[F1,F2,F3], __fotosAtualizar:true }; X.__p = { id:"r1", fotosOutras:[F1,N,F3] };
+      vm.runInContext("completarFotosDeItem(__l, __p)", X);
+      eq(X.__l.fotosOutras[1], F2, "a regra de sempre mudou");
+    });
+    t("AGORA: a troca anotada chega e entra exatamente no mesmo lugar", ()=>{
+      const r = chegada({ id:"r1", fotosOutras:[F1,F2,F3], fotosTrocadas:[troca(F2,N)], __fotosAtualizar:true }, { id:"r1", fotosOutras:[F1,N,F3] });
+      eq(r.mudou, true); eq(r.local.fotosOutras.length, 3);
+      eq(r.local.fotosOutras[0], F1); eq(r.local.fotosOutras[1], N); eq(r.local.fotosOutras[2], F3);
+    });
+    t("foto guardada so como referencia ao banco (idbfoto:) tambem e reconhecida pela troca", ()=>{
+      /* direto na troca: com so referencias, o encaixe de sempre ja troca a lista inteira (conta zero fotos reais aqui) */
+      X.__l = { id:"r1", fotosOutras:["idbfoto:" + id(F1), "idbfoto:" + id(F2)], fotosTrocadas:[troca(F2,N)] }; X.__p = { id:"r1", fotosOutras:[F1,N] };
+      eq(vm.runInContext("aplicarFotosTrocadas(__l, __p)", X), true);
+      eq(X.__l.fotosOutras[0], "idbfoto:" + id(F1)); eq(X.__l.fotosOutras[1], N);
+    });
+    t("aparelho danificado (vazios) ou pacote sem a foto nova: nada e trocado", ()=>{
+      let r = chegada({ id:"r1", fotosOutras:[F1,F2], fotosTrocadas:[troca(F2,N)], __fotosAtualizar:true }, { id:"r1", fotosOutras:[null,null] });
+      eq(r.local.fotosOutras[0], F1); eq(r.local.fotosOutras[1], F2);
+      r = chegada({ id:"r1", fotosOutras:[F1,F2], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[F1,F3] });
+      eq(r.local.fotosOutras[1], F2); eq(r.mudou, false);
+    });
+    t("lista que divergiu: troca pela identidade da foto, nunca pela posicao; sem a foto velha, nada", ()=>{
+      let r = chegada({ id:"r1", fotosOutras:[F3,F2], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[N,F3] });
+      eq(r.local.fotosOutras[0], F3); eq(r.local.fotosOutras[1], N);
+      r = chegada({ id:"r1", fotosOutras:[F1,F3], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[F1,N] });
+      eq(r.local.fotosOutras[0], F1); eq(r.local.fotosOutras[1], F3); eq(r.mudou, false);
+    });
+    t("troca de troca segue a cadeia ate a mais nova que chegou; anotacao em ciclo nao trava", ()=>{
+      let r = chegada({ id:"r1", fotosOutras:[F1,F2], fotosTrocadas:[troca(F2,N), troca(N,M)] }, { id:"r1", fotosOutras:[F1,M] });
+      eq(r.local.fotosOutras[1], M);
+      r = chegada({ id:"r1", fotosOutras:[F1,N], fotosTrocadas:[troca(F2,N), troca(N,M)] }, { id:"r1", fotosOutras:[F1,M] });
+      eq(r.local.fotosOutras[1], M, "quem ja tinha a intermediaria");
+      r = chegada({ id:"r1", fotosOutras:[F1,F2], fotosTrocadas:[troca(F2,N), troca(N,F2)] }, { id:"r1", fotosOutras:[F1,N] });
+      eq(r.local.fotosOutras[1], N);
+    });
+    t("nunca duplica: se a foto nova ja esta na lista, nao troca", ()=>{
+      const r = chegada({ id:"r1", fotosOutras:[F2,N], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[N,N] });
+      eq(r.local.fotosOutras[0], F2); eq(r.local.fotosOutras[1], N);
+    });
+    t("sem anotacao, tudo exatamente como era (inclusive quando o pacote traz mais fotos)", ()=>{
+      let r = chegada({ id:"r1", fotosOutras:[F1,F2] }, { id:"r1", fotosOutras:[F1,N] });
+      eq(r.local.fotosOutras[1], F2); eq(r.mudou, false);
+      r = chegada({ id:"r1", fotosOutras:[F1], fotosTrocadas:[troca(F2,N)] }, { id:"r1", fotosOutras:[F1,N,F3] });
+      eq(r.local.fotosOutras.length, 3, "pacote maior entra como sempre"); eq(r.local.fotosOutras[1], N);
+    });
+
+    const maquina = ()=> ({ id:"m1", fotoGeral:F1, fotoPlaqueta:null, fotosOutras:[N, F3], atualizadoEm:1,
+      tarefas:[{ id:"t1", riscos:[ { id:"ra", fotosLaudoIdx:[0, "m:" + id(F2)], atualizadoEm:1 }, { id:"rb", fotosLaudoIdx:[1], atualizadoEm:1 } ] }] });
+    const registrar = (ent, tipo, velha, nova, naLista)=>{ X.__e = ent; X.__a = [tipo, velha, nova, naLista];
+      return vm.runInContext("fotoTrocaRegistrar(__e, __a[0], __a[1], __a[2], __a[3])", X); };
+    t("maquina: risco que usava a foto velha no laudo passa a usar a nova; os outros riscos nao mudam", ()=>{
+      const m = maquina();
+      eq(registrar(m, "maquinaS", F2, N, true), true);
+      const ra = m.tarefas[0].riscos[0], rb = m.tarefas[0].riscos[1];
+      eq(ra.fotosLaudoIdx[0], 0); eq(ra.fotosLaudoIdx[1], "m:" + id(N)); ok(ra.atualizadoEm > 1, "sem carimbo o risco nao sobe");
+      eq(rb.fotosLaudoIdx[0], 1); eq(rb.atualizadoEm, 1);
+      eq(m.fotosTrocadas.length, 1); eq(m.fotosTrocadas[0].de, id(F2)); eq(m.fotosTrocadas[0].para, id(N));
+    });
+    t("se a foto velha continua em outro lugar da maquina, a escolha do laudo fica como estava", ()=>{
+      const m = maquina(); m.fotoPlaqueta = F2;
+      registrar(m, "maquinaS", F2, N, true);
+      eq(m.tarefas[0].riscos[0].fotosLaudoIdx[1], "m:" + id(F2)); eq(m.tarefas[0].riscos[0].atualizadoEm, 1);
+    });
+    t("foto unica nao anota (o pacote ja a substitui); risco nao remapeia; mesma foto nao faz nada", ()=>{
+      const m = maquina();
+      registrar(m, "maquinaS", F2, N, false);
+      eq(m.fotosTrocadas, undefined); eq(m.tarefas[0].riscos[0].fotosLaudoIdx[1], "m:" + id(N));
+      const r = { id:"r9", foto:N, fotosOutras:[], fotosLaudoIdx:[0] };
+      registrar(r, "riscoS", F2, N, false); eq(r.fotosTrocadas, undefined); eq(r.fotosLaudoIdx[0], 0);
+      eq(registrar({ id:"x" }, "riscoS", N, N, true), false);
+      eq(registrar({ id:"x" }, "riscoS", null, N, true), false);
+    });
+    t("a anotacao guarda so as 30 trocas mais recentes", ()=>{
+      const r = { id:"r9", fotosOutras:[] };
+      for(let i = 0; i < 35; i++) registrar(r, "riscoS", "data:image/jpeg;base64,V" + i, "data:image/jpeg;base64,W" + i, true);
+      eq(r.fotosTrocadas.length, 30); eq(r.fotosTrocadas[29].para, id("data:image/jpeg;base64,W34"));
+    });
+
+    const tela = (draft, sel)=>{ X.__d = draft; vm.runInContext("__draftEntity = __d", X); X.__sel = sel;
+      vm.runInContext("__fotoTroca = __sel", X); return vm.runInContext("outrasFotosHtml('Outras fotos do risco', __draftEntity.fotosOutras)", X); };
+    t("cada foto tem o botao de troca; escolhida uma, aparece a barra Camera / Galeria / Cancelar", ()=>{
+      const d = { id:"r1", fotosOutras:[F1,F2,F3] };
+      let h = tela(d, null);
+      [0,1,2].forEach(i=> ok(h.indexOf('onclick="App.selecionarTrocaFotoOutra(' + i + ')" title="Substituir esta foto"') > 0, "botao da foto " + i));
+      ok(h.indexOf("troca-sel") < 0 && h.indexOf("troca-barra") < 0);
+      h = tela(d, { draft:d, idx:1 });
+      eq((h.match(/troca-sel/g) || []).length, 1); ok(h.indexOf("Substituir a foto 2 por:") > 0);
+      ["App.trocarFotoOutraDraft(false)", "App.trocarFotoOutraDraft(true)", "App.cancelarTrocaFotoOutra()"].forEach(x=> ok(h.indexOf(x) > 0, x));
+    });
+    t("escolha presa ao rascunho aberto: outro rascunho (ou o mesmo reaberto) nao herda", ()=>{
+      const d = { id:"r1", fotosOutras:[F1,F2] };
+      const h = tela(d, { draft:{ id:"r1", fotosOutras:[F1,F2] }, idx:1 });
+      ok(h.indexOf("troca-barra") < 0 && h.indexOf("troca-sel") < 0);
+    });
+    t("icone de ajuda no titulo, ajuda escondida por padrao, so texto e com exemplo", ()=>{
+      const h = tela({ id:"r1", fotosOutras:[] }, null);
+      ok(h.indexOf('onclick="App.ajudaTrocaFoto()" title="Como substituir uma foto"') > 0);
+      ok(h.indexOf('id="ajudaTrocaFoto" class="info-box rep-ajuda" style="display:none"') > 0);
+      const a = vm.runInContext("fotoTrocaAjudaHtml()", X);
+      ok(a.indexOf("Ex.:") > 0 && a.indexOf("CV-2535") > 0 && a.indexOf("mesmo lugar") > 0);
+      ok(!/onclick|<button|<input/.test(a), "a ajuda e so texto");
+      const d2 = { id:"r1", fotosOutras:[] }; X.__d2 = d2;
+      vm.runInContext("__ajudaTrocaFotoDraft = __d2", X);
+      ok(tela(d2, null).indexOf('id="ajudaTrocaFoto" class="info-box rep-ajuda" style=""') > 0, "aberta no rascunho em que foi aberta");
+      ok(tela({ id:"r1", fotosOutras:[] }, null).indexOf('style="display:none"') > 0, "outro rascunho (ou o mesmo reaberto) abre com a ajuda fechada");
+    });
+    t("a troca no rascunho usa lista nova e a foto unica ja existente passa a manter o laudo", ()=>{
+      const met = HTML.slice(HTML.indexOf("  trocarFotoOutraDraft(galeria){"), HTML.indexOf("  removerDraftRisco(){"));
+      ok(met.indexOf("const nova = draft.fotosOutras.slice();") > 0 && met.indexOf("draft.fotosOutras = nova;") > 0);
+      ok(met.indexOf("fotoTrocaRegistrar(draft, __draftTipo, velha, data, true);") > 0 && met.indexOf("__fotoTroca = null;") > 0);
+      ok(met.indexOf("STATE") < 0 && met.indexOf("marcarAlterado") < 0, "a troca so pode mexer no rascunho");
+      eq(HTML.split("if(velha) fotoTrocaRegistrar(__draftEntity, __draftTipo, velha, data, false);").length - 1, 2);
+    });
+  }
+
+  /* 10/12/2026: ajudas da revisao do laudo */
+  {
+    console.log("\n[t233] ajudas da revisao do laudo: icone discreto, texto simples com exemplo, nada gravado");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Date, Math, RegExp });
+    vm.runInContext('function ic(n){ return "<i>" + n + "</i>"; }'
+      + ' function escapeHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }'
+      + ' var __els = {}; var document = { getElementById: function(id){ return __els[id] || null; } };', X);
+    const ini233 = HTML.indexOf("const LAUDO_EXISTENTE_NAO_HA = ");
+    vm.runInContext(HTML.slice(ini233, HTML.indexOf("\n", ini233)).replace("const ", "var "), X);
+    const bl233 = HTML.slice(HTML.indexOf("/* AJUDAS DA REVISÃO DO LAUDO (10/12/2026)"), HTML.indexOf("/* ---------- Bloco HRN (Probabilidade"));
+    vm.runInContext(bl233.replace("let __laudoAjuda", "var __laudoAjuda"), X);
+    const met233 = HTML.slice(HTML.indexOf("  laudoAjuda(chave, rid){"), HTML.indexOf("  laudoReplicaVerTodos(){"));
+    vm.runInContext("var App = {" + met233 + "};", X);
+    const TIPOS = ["cartoes","copiar","naoExiste","checklistExistente","sugestaoApp","plr","plaqueta","duvida","baseada"];
+    const aj = (tp)=>{ X.__tp = tp; return vm.runInContext("laudoAjudaHtml(__tp)", X); };
+
+    t("as nove ajudas existem, cada uma com titulo e exemplo, e sao so texto", ()=>{
+      TIPOS.forEach(tp=>{
+        const a = aj(tp);
+        ok(a.indexOf('class="rep-ajuda-tit"') >= 0, tp + ": sem titulo");
+        ok(a.indexOf("Ex.:") > 0, tp + ": sem exemplo");
+        ok(!/onclick|<button|<input|<select/.test(a), tp + ": a ajuda tem que ser so texto");
+      });
+      eq(aj("inexistente"), "");
+    });
+    t("Nao existente mostra exatamente a frase que vai para o laudo", ()=>{
+      ok(aj("naoExiste").indexOf(vm.runInContext("escapeHtml(LAUDO_EXISTENTE_NAO_HA)", X)) > 0);
+    });
+    t("os nomes citados nas ajudas existem de verdade no app (medidas, ressalva, campos da plaqueta, chave da IA)", ()=>{
+      ok(HTML.indexOf('rot:"Proteção fixa"') > 0 && HTML.indexOf('rot:"Proteção móvel com intertravamento"') > 0);
+      ok(HTML.indexOf('"com abertura que ainda permite o acesso à zona de perigo",') > 0);
+      ["Modelo","Marca / Fabricante","Nº de série","Ano de fabricação","Capacidade","Tensão"].forEach(r=>{
+        ok(HTML.indexOf('rot:"' + r + '" }') > 0, r); ok(aj("plaqueta").indexOf(r) > 0, r);
+      });
+      ok(HTML.indexOf(">Usar casos anteriores como referência</div>") > 0 && aj("baseada").indexOf("Usar casos anteriores como referência") > 0);
+      ok(aj("copiar").indexOf("Aplicar em vários itens") > 0 && HTML.indexOf(" Aplicar em vários itens</button>") > 0);
+    });
+    t("o exemplo da Sugestao do app e o que o app sugere de verdade", ()=>{
+      const Y = vm.createContext({ Array, Object, String });
+      const a = HTML.indexOf("const BIBLIOTECA_MEDIDAS"), b = HTML.indexOf("\n];", a) + 3;
+      vm.runInContext(HTML.slice(a, b).replace("const BIBLIOTECA_MEDIDAS", "var BIBLIOTECA_MEDIDAS"), Y);
+      vm.runInContext(funcao("sugerirMedidaPorRisco"), Y);
+      eq(vm.runInContext('sugerirMedidaPorRisco({ componente:"Correia", local:"Transmissão de potência", evento:"" })', Y), "prot_fixa");
+      ok(aj("sugestaoApp").indexOf("“Correia”, local “Transmissão de potência” — o app sugere “Proteção fixa”") > 0);
+    });
+    t("caixa de ajuda comeca fechada e abre so na linha em que foi aberta", ()=>{
+      const cx = (ch, rid, tp)=>{ X.__a = [ch, rid, tp]; return vm.runInContext("laudoAjudaCaixa(__a[0], __a[1], __a[2])", X); };
+      ok(cx("cartoes_escopo", "r1", "cartoes").indexOf('<div id="laudoAjuda_cartoes_escopo" class="info-box rep-ajuda" style="display:none">') === 0);
+      X.__els = {}; vm.runInContext('__els["laudoAjuda_cartoes_escopo"] = { style:{ display:"none" } };', X);
+      vm.runInContext('App.laudoAjuda("cartoes_escopo", "r1")', X);
+      eq(vm.runInContext('__els["laudoAjuda_cartoes_escopo"].style.display', X), "", "abriu na tela sem redesenhar");
+      ok(cx("cartoes_escopo", "r1", "cartoes").indexOf('style=""') > 0, "continua aberta ao redesenhar a mesma linha");
+      ok(cx("cartoes_tarefa", "r1", "cartoes").indexOf('style="display:none"') > 0, "outro campo da mesma linha continua fechado");
+      ok(cx("cartoes_escopo", "r2", "cartoes").indexOf('style="display:none"') > 0, "outra linha comeca fechada");
+      vm.runInContext('App.laudoAjuda("cartoes_escopo", "r1")', X);
+      eq(vm.runInContext('__els["laudoAjuda_cartoes_escopo"].style.display', X), "none", "segundo toque fecha");
+      vm.runInContext('App.laudoAjuda("plr", "r2")', X);
+      ok(cx("cartoes_escopo", "r1", "cartoes").indexOf('style="display:none"') > 0 && cx("plr", "r2").indexOf('style=""') > 0, "abrir em outra linha zera a anterior");
+    });
+    t("icone discreto: botao de informacao que nao dispara o clique do cartao", ()=>{
+      X.__a = ["naoExiste", "r9", "O que é Não existente"];
+      const b = vm.runInContext("laudoAjudaBtn(__a[0], __a[1], __a[2])", X);
+      ok(b.indexOf('class="info-btn"') > 0 && b.indexOf("event.stopPropagation();App.laudoAjuda('naoExiste','r9')") > 0 && b.indexOf("<i>info</i>") > 0);
+      ok(b.indexOf("style=") < 0);
+      X.__a = ["plr", "r9", "x", "margin-left:auto"];
+      ok(vm.runInContext("laudoAjudaBtn(__a[0], __a[1], __a[2], __a[3])", X).indexOf('style="margin-left:auto"') > 0);
+    });
+    t("os nove pontos da tela tem icone e caixa; o metodo nao grava nada", ()=>{
+      ["cartoes_","baseada_","duvida_","naoExiste","checklistExistente","sugestaoApp","plr","plaqueta","copiar"].forEach(c=>{
+        eq(HTML.split('laudoAjudaBtn("' + c).length - 1, 1, c + " icone");
+        eq(HTML.split('laudoAjudaCaixa("' + c).length - 1, 1, c + " caixa");
+      });
+      ok(met233.indexOf("STATE") < 0 && met233.indexOf("marcarAlterado") < 0 && met233.indexOf("render(") < 0);
+      ok(bl233.indexOf("STATE") < 0 && bl233.indexOf("marcarAlterado") < 0 && bl233.indexOf("laudoSet(") < 0);
+    });
+  }
+
+  /* 10/12/2026: Aplicar em varios - sugestao da IA igual, sem decisao, nao esconde o item */
+  {
+    console.log("\n[t234] aplicar em varios: sugestao da IA igual ainda sem aplicar continua em 'mesmo dado de campo'");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Math, RegExp });
+    vm.runInContext('var OUTRO = "Outro"; function valOuOutro(v, o){ return v === OUTRO ? (o || "") : (v || ""); }'
+      + ' function nomeMaquinaS(m){ return String((m && (m.nome || m.descricao)) || "").trim(); }'
+      + ' function laudoNivelDoCampo(c){ return c === "escopo" ? "maquina" : c === "tarefa" ? "tarefa" : "risco"; }'
+      + ' function laudoTextoFinal(o, c){ const l = o.maquina.laudoIA || {}; return l.escopoFin || l.escopoSug || ""; }'
+      + ' function laudoGet(o, c){ const l = o.maquina.laudoIA || {}; return { st: l.escopoSt || "", sug: l.escopoSug || "", fin: l.escopoFin || "" }; }'
+      + ' var __linhas = []; function linhasEscopoSimples(){ return __linhas; }', X);
+    ["replicaNorm","replicaSemTag","replicaNomeQuaseIgual","laudoReplicaDados","laudoReplicaParecido","replicaTokensNumero","replicaContexto",
+     "laudoReplicaCitacoesDaOrigem","laudoClassificarReplica","laudoAlvosReplicar"].forEach(n=> vm.runInContext(funcao(n), X));
+    const TXT = "Misturador centrífugo do tratamento químico, onde a semente de milho recebe os produtos químicos.";
+    const maq = (id, nome, laudo)=> ({ id, nome, descricao:"O misturador centrífugo recebe os grãos da balança", tipoEquip:"Misturador", laudoIA: laudo, tarefas:[] });
+    const linha = (m)=> ({ proj:{ nome:"Vylor" }, area:{ nome:"Tratamento Químico" }, maquina:m, tarefa:{ id:"t" + m.id }, risco:{ id:"r" + m.id } });
+    const roda = (destLaudo)=>{
+      const o = linha(maq("m1", "Centrífuga TRT100", { escopoSug:TXT, escopoFin:TXT, escopoSt:"ok" }));
+      const d = linha(maq("m2", "Centrífuga TRT200", destLaudo));
+      X.__linhas = [o, d]; X.__o = o;
+      return vm.runInContext("(function(){ const al = laudoAlvosReplicar(__o, 'escopo'); return { al, cls: laudoClassificarReplica(__o, 'escopo', al) }; })()", X);
+    };
+    t("O CASO REAL: TRT200 com a mesma sugestao da IA aguardando aparece em 'mesmo dado de campo'", ()=>{
+      const r = roda({ escopoSug:TXT, escopoFin:"", escopoSt:"pend" });
+      eq(r.cls.exatos.length, 1); eq(r.cls.jaTem, 0); eq(r.cls.demais.length, 0);
+      eq(r.cls.exatos[0].sugIgual, true); eq(r.cls.exatos[0].mesmoTexto, false);
+    });
+    t("com o texto ja aplicado (ou editado, ou recusado), continua em 'ja tem este mesmo texto'", ()=>{
+      ["ok", "edit", "no"].forEach(st=>{
+        const r = roda({ escopoSug:TXT, escopoFin:TXT, escopoSt:st });
+        eq(r.cls.jaTem, 1, st); eq(r.cls.exatos.length, 0, st); eq(r.cls.demais[0].mesmoTexto, true, st);
+      });
+    });
+    t("sugestao diferente aguardando: continua como antes (lista do mesmo dado, sera substituido)", ()=>{
+      const r = roda({ escopoSug:"Outro texto qualquer.", escopoFin:"", escopoSt:"pend" });
+      eq(r.cls.exatos.length, 1); eq(r.cls.exatos[0].sugIgual, false); eq(r.cls.exatos[0].mesmoTexto, false);
+    });
+    t("a linha mostra o aviso proprio e a ajuda explica a regra", ()=>{
+      ok(HTML.indexOf("A sugestão da IA dele já é este texto — falta aplicar") > 0);
+      ok(HTML.indexOf("quem só tem a sugestão da IA igual, ainda sem aplicar, continua na lista") > 0);
+    });
+  }
+
+  /* 10/12/2026: risco fora do laudo */
+  {
+    console.log("\n[t235] risco fora do laudo: marca com confirmacao, cartao apagado, fora do Excel/Word/impressao");
+    const X = vm.createContext({ Array, Object, String, JSON, Math });
+    vm.runInContext('var __conf = true, __confs = 0, __toasts = [], __render = 0, __alt = 0, __carimbo = 5000, __itens = {};'
+      + ' function confirm(m){ __confs++; return __conf; } function toast(m){ __toasts.push(m); } function render(){ __render++; } function marcarAlterado(){ __alt++; }'
+      + ' function agoraSync(){ return ++__carimbo; } function recusarSeArquivado(p){ return p === "arq"; } function laudoItemPorId(id){ return __itens[id] || null; }'
+      + ' function numeroDoRisco(it){ return "333.1.1"; } function nomeRiscoNaTela(r){ return r.nome; }', X);
+    vm.runInContext(funcao("riscoForaDoLaudo"), X);
+    const met = HTML.slice(HTML.indexOf("  laudoForaDoLaudo(rid, fora){"), HTML.indexOf("  /* Atalhos do laudo para o cadastro."));
+    vm.runInContext("var App = {" + met + "};", X);
+    const novoIt = (proj)=>{ const r = { id:"r1", nome:"Queda de objeto", foto:"idbfoto:abc", fotosOutras:["idbfoto:x"], laudoIA:{ riscoFin:"texto" }, atualizadoEm:1 };
+      X.__itens = { r1:{ proj:{ id: proj || "p1" }, risco:r } }; return r; };
+    t("so o true conta como fora (vazio, false e outros valores ficam no laudo)", ()=>{
+      [undefined, null, false, "true", 1].forEach(v=>{ X.__v = v; eq(vm.runInContext("riscoForaDoLaudo({ foraDoLaudo: __v })", X), false, String(v)); });
+      eq(vm.runInContext("riscoForaDoLaudo({ foraDoLaudo: true })", X), true);
+      eq(vm.runInContext("riscoForaDoLaudo(null)", X), false);
+    });
+    t("tirar pede confirmacao; cancelar nao muda nada", ()=>{
+      const r = novoIt(); X.__conf = false; X.__confs = 0;
+      vm.runInContext('App.laudoForaDoLaudo("r1", true)', X);
+      eq(X.__confs, 1); eq(r.foraDoLaudo, undefined); eq(r.atualizadoEm, 1);
+    });
+    t("confirmar marca, carimba para sincronizar e nao apaga nada do risco", ()=>{
+      const r = novoIt(); X.__conf = true;
+      const antes = JSON.stringify(Object.assign({}, r));
+      vm.runInContext('App.laudoForaDoLaudo("r1", true)', X);
+      eq(r.foraDoLaudo, true); ok(r.atualizadoEm > 1, "sem carimbo nao sincroniza");
+      const depois = Object.assign({}, r); delete depois.foraDoLaudo; delete depois.atualizadoEm;
+      const a = JSON.parse(antes); delete a.atualizadoEm;
+      eq(JSON.stringify(depois), JSON.stringify(a), "nada do risco pode mudar alem da marca");
+    });
+    t("voltar nao pede confirmacao e grava false (para a volta tambem sincronizar)", ()=>{
+      const r = novoIt(); r.foraDoLaudo = true; X.__confs = 0; const c = r.atualizadoEm;
+      vm.runInContext('App.laudoForaDoLaudo("r1", false)', X);
+      eq(X.__confs, 0); eq(r.foraDoLaudo, false); ok(r.atualizadoEm > c);
+    });
+    t("projeto arquivado: nada acontece", ()=>{
+      const r = novoIt("arq"); X.__confs = 0;
+      vm.runInContext('App.laudoForaDoLaudo("r1", true)', X);
+      eq(X.__confs, 0); eq(r.foraDoLaudo, undefined);
+    });
+    t("Excel e Word deixam o risco de fora; a impressao tambem; a lista do Laudo continua mostrando", ()=>{
+      eq(HTML.split("filter(item=>idsSelecionados.includes(item.area.id) && !riscoForaDoLaudo(item.risco));").length - 1, 2);
+      ok(HTML.indexOf("const itens = laudoItensDoEscopo().filter(it=> !riscoForaDoLaudo(it.risco));") > 0);
+      ok(funcao("laudoItensDoEscopo").indexOf("riscoForaDoLaudo") < 0);
+    });
+    t("cartao apagado com faixa, etiqueta, menu com as duas opcoes e aviso com ajuda na tela do risco", ()=>{
+      ok(HTML.indexOf('<div class="card laudo-card${riscoForaDoLaudo(it.risco) ? " laudo-card-fora" : ""}"') > 0);
+      ok(HTML.indexOf(".laudo-card.laudo-card-fora::after{") > 0 && HTML.indexOf(".laudo-card.laudo-card-fora .laudo-card-in{opacity:.45;}") > 0);
+      ok(HTML.indexOf('{label:"Tirar do laudo (desativar)", icon:"close", onclick:`App.laudoForaDoLaudo(\'${rid}\', true)`}') > 0);
+      ok(HTML.indexOf('{label:"Voltar para o laudo", icon:"check", onclick:`App.laudoForaDoLaudo(\'${rid}\', false)`}') > 0);
+      ok(HTML.indexOf('laudoAjudaBtn("foraDoLaudo", item.risco.id') > 0 && HTML.indexOf('laudoAjudaCaixa("foraDoLaudo", item.risco.id)') > 0);
+    });
+  }
+
+  /* 11/12/2026: Aplicar em varios - nome do equipamento quase igual */
+  {
+    console.log("\n[t236] aplicar em varios: nome do equipamento com erro de digitacao vai para 'parecidos'");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Math, RegExp });
+    vm.runInContext('var OUTRO = "Outro"; function valOuOutro(v, o){ return v === OUTRO ? (o || "") : (v || ""); }'
+      + ' function nomeMaquinaS(m){ return String((m && (m.nome || m.descricao)) || "").trim(); }'
+      + ' function laudoNivelDoCampo(c){ return c === "escopo" ? "maquina" : c === "tarefa" ? "tarefa" : "risco"; }'
+      + ' function laudoTextoFinal(o, c){ return (o.risco.laudo || {}).fin || ""; }'
+      + ' function laudoGet(o, c){ const l = o.risco.laudo || {}; return { st: l.st || "", fin: l.fin || "" }; }'
+      + ' var __linhas = []; function linhasEscopoSimples(){ return __linhas; }', X);
+    ["replicaNorm","replicaSemTag","replicaNomeQuaseIgual","laudoReplicaDados","laudoReplicaParecido","replicaTokensNumero","replicaContexto",
+     "laudoReplicaCitacoesDaOrigem","laudoClassificarReplica","laudoAlvosReplicar"].forEach(n=> vm.runInContext(funcao(n), X));
+    const q = (a, b)=>{ X.__a = [a, b]; return vm.runInContext("replicaNomeQuaseIgual(__a[0], __a[1])", X); };
+    t("tolerancia: 1 letra em nome curto, 2 em nome longo; nome muito curto precisa ser identico", ()=>{
+      eq(q("cuba lumialza", "cuba lumiaza"), true, "o caso real");
+      eq(q("esteira", "esteria"), false, "troca de posicao = 2 edicoes em nome curto");
+      eq(q("esteira", "estera"), true);
+      eq(q("silo", "rolo"), false); eq(q("silo", "silos"), false, "menos de 5 letras: so identico");
+      eq(q("cuba poncho", "cuba calda"), false); eq(q("cuba dermacor", "cuba lumialza"), false);
+      eq(q("secador fornalha", "secador fornaha"), true); eq(q("secador fornalha", "secador forna"), false, "3 letras");
+      eq(q("", ""), true); eq(q("cuba", "cuba"), true);
+    });
+    const risco = { nome:"Aprisionamento no pistão, na tampa superior, com lesão nos dedos", local:"Tampa superior", componente:"Pistão", evento:"Aprisionamento", parteCorpo:"Dedos", descricao:"" };
+    const linha = (id, nome, laudo)=> ({ proj:{ nome:"Vylor" }, area:{ nome:"Tratamento Químico" }, maquina:{ id:"m"+id, nome, descricao:"Misturador" },
+      tarefa:{ id:"t"+id, tarefa:"Limpeza e higienização" }, risco: Object.assign({ id:"r"+id, laudo }, risco) });
+    const roda = (nomeDest)=>{
+      const o = linha("1", "Cuba Lumialza 100", { fin:"Aprisionamento dos dedos no pistão da tampa", st:"ok" });
+      X.__linhas = [o, linha("2", nomeDest, { st:"pend" })]; X.__o = o;
+      return vm.runInContext("(function(){ const al = laudoAlvosReplicar(__o, 'nome'); return laudoClassificarReplica(__o, 'nome', al); })()", X);
+    };
+    t("O CASO REAL: Cuba Lumiaza 200 aparece em 'parecidos', com o aviso do nome", ()=>{
+      const c = roda("Cuba Lumiaza 200");
+      eq(c.exatos.length, 0); eq(c.parecidos.length, 1); eq(c.demais.length, 0);
+      ok(c.parecidos[0].difere.indexOf("nome do equipamento (quase igual — confira a grafia)") >= 0);
+    });
+    t("nome igual (so a TAG muda) continua em 'mesmo dado de campo'; nome bem diferente continua nos demais", ()=>{
+      let c = roda("Cuba Lumialza 200"); eq(c.exatos.length, 1); eq(c.exatos[0].difere.length, 0);
+      c = roda("Cuba Poncho 200"); eq(c.exatos.length + c.parecidos.length, 0); eq(c.demais.length, 1);
+    });
+  }
+
+  /* 11/12/2026: Aplicar em varios - area, filtro que limpa a tela, miniaturas */
+  {
+    console.log("\n[t237] aplicar em varios: comeca pela area, filtro esconde grupos vazios, miniaturas");
+    const ini = HTML.indexOf("function laudoReplicaMiniaturasHtml(");
+    const fim = HTML.indexOf("\n/* Revisa o texto aplicado e, no campo do risco");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Set, Math, RegExp });
+    vm.runInContext('var OUTRO = "Outro"; var __laudoReplicaSel = new Set(), __laudoReplicaAgrupar = "maquina", __laudoReplicaVerTodos = false, __laudoReplicaAjuda = false, __laudoReplicaTodasAreas = false, __laudoReplicaQ = "";'
+      + ' var LAUDO_AGRUPAR_POR = { risco:[{k:"area",rot:"Área"},{k:"maquina",rot:"Máquina"}], maquina:[{k:"area",rot:"Área"}], tarefa:[{k:"area",rot:"Área"}] };'
+      + ' var LAUDO_NIVEL_ROTULO = { risco:"risco", maquina:"máquina", tarefa:"tarefa" };'
+      + ' function valOuOutro(v, o){ return v === OUTRO ? (o || "") : (v || ""); } function nomeMaquinaS(m){ return String((m && (m.nome || m.descricao)) || "").trim(); }'
+      + ' function laudoNivelDoCampo(c){ return c === "escopo" ? "maquina" : c === "tarefa" ? "tarefa" : "risco"; } function laudoCampoDef(c){ return { rot:"Nome do risco" }; }'
+      + ' function laudoTextoFinal(o, c){ return (o.risco.laudo || {}).fin || ""; } function laudoGet(o, c){ const l = o.risco.laudo || {}; return { st: l.st || "", fin: l.fin || "" }; }'
+      + ' var __linhas = []; function linhasEscopoSimples(){ return __linhas; } function ic(n){ return "<i>" + n + "</i>"; }'
+      + ' function escapeHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }'
+      + ' var __reg = []; function imgReg(s){ __reg.push(s); return __reg.length - 1; } function laudoFotoValida(f){ return f || ""; }'
+      + ' function laudoFotosDoRiscoNoLaudo(r, m){ return r.foto ? [r.foto] : []; } function laudoReplicaAjudaHtml(){ return ""; }'
+      + ' function laudoAgruparAlvos(l, por){ return [{ nome:"G", itens:l }]; }', X);
+    ["replicaNorm","replicaSemTag","replicaNomeQuaseIgual","laudoReplicaDados","laudoReplicaParecido","replicaTokensNumero","replicaContexto",
+     "laudoReplicaCitacoesDaOrigem","laudoClassificarReplica","laudoAlvosReplicar"].forEach(n=> vm.runInContext(funcao(n), X));
+    vm.runInContext(HTML.slice(ini, fim), X);
+    const rk = { nome:"Aprisionamento", local:"Tampa", componente:"Pistão", evento:"Aprisionamento", parteCorpo:"Dedos", descricao:"" };
+    const L = (id, area, maq, laudo, foto)=> ({ proj:{ nome:"P" }, area:{ id:area, nome: area === "a1" ? "Tratamento Químico" : "Debulha" },
+      maquina:{ id:"m"+id, nome:maq, fotoGeral: foto || null }, tarefa:{ id:"t"+id, tarefa:"Limpeza" }, risco: Object.assign({ id:"r"+id, laudo, foto: foto ? foto + "r" : null }, rk) });
+    const o = L("1", "a1", "Cuba Lumialza 100", { fin:"Aprisionamento dos dedos", st:"ok" }, "data:image/jpeg;base64,EQ");
+    X.__linhas = [o, L("2", "a1", "Cuba Lumialza 200", {}, "data:image/jpeg;base64,E2"), L("3", "a1", "Esteira", {}), L("4", "a2", "Cuba Lumialza 300", {}), L("5", "a2", "Silo", {})];
+    X.__o = o;
+    const folha = ()=> vm.runInContext('laudoSheetReplicarHtml(__o, "nome")', X);
+    t("comeca so com a area do item; o botao diz quantos ha nas outras", ()=>{
+      vm.runInContext("__laudoReplicaTodasAreas = false", X);
+      const h = folha();
+      ok(h.indexOf('value="r2"') > 0 && h.indexOf('value="r3"') > 0, "itens da area");
+      ok(h.indexOf('value="r4"') < 0 && h.indexOf('value="r5"') < 0, "outra area nao entra de inicio");
+      ok(h.indexOf("Mostrar outras áreas (2)") > 0 && h.indexOf("Só a área <b>Tratamento Químico</b>") > 0);
+    });
+    t("mostrar outras areas traz todos, com o botao de voltar", ()=>{
+      vm.runInContext("__laudoReplicaTodasAreas = true", X);
+      const h = folha();
+      ok(h.indexOf('value="r4"') > 0 && h.indexOf('value="r5"') > 0);
+      ok(h.indexOf("Só a área Tratamento Químico</button>") > 0);
+      vm.runInContext("__laudoReplicaTodasAreas = false", X);
+    });
+    t("miniaturas do equipamento e do risco na linha; sem foto mostra o quadro vazio; nada clicavel", ()=>{
+      const h = folha();
+      const lin = h.slice(h.indexOf('value="r2"'), h.indexOf("</label>", h.indexOf('value="r2"')));
+      ok(lin.indexOf('class="rep-ths"') > 0 && lin.split('class="rep-th"').length - 1 === 2 && lin.indexOf("<em>EQUIP.</em>") > 0 && lin.indexOf("<em>RISCO</em>") > 0);
+      ok(lin.split("data-imgref=").length - 1 === 2, "duas fotos");
+      const l3 = h.slice(h.indexOf('value="r3"'), h.indexOf("</label>", h.indexOf('value="r3"')));
+      ok(l3.indexOf('title="Sem foto"') > 0);
+      ok(vm.runInContext('laudoReplicaMiniaturasHtml(__o, "maquina")', X).split('class="rep-th"').length - 1 === 1, "escopo: so o equipamento");
+    });
+    t("nos demais de todas as areas nao ha miniatura (folha leve); nos iguais e parecidos sempre ha", ()=>{
+      vm.runInContext("__laudoReplicaTodasAreas = true", X);
+      const h = folha();
+      const l5 = h.slice(h.indexOf('value="r5"'), h.indexOf("</label>", h.indexOf('value="r5"')));
+      ok(l5.indexOf("rep-ths") < 0);
+      const l4 = h.slice(h.indexOf('value="r4"'), h.indexOf("</label>", h.indexOf('value="r4"')));
+      ok(l4.indexOf("rep-ths") > 0, "Lumialza 300 e parecido/igual: tem miniatura");
+      vm.runInContext("__laudoReplicaTodasAreas = false", X);
+    });
+    t("cada secao numa caixa (o filtro esconde a secao vazia) e mensagem de nada encontrado", ()=>{
+      const h = folha();
+      ok(h.indexOf('<div class="rep-secao-caixa">') > 0 && h.indexOf('id="laudoReplicaNada"') > 0);
+    });
+    t("metodos: filtro esconde grupo e secao vazios; marcar todos so o visivel; voltar para a area limpa a marcacao", ()=>{
+      const f = HTML.slice(HTML.indexOf("  laudoFiltrarReplica(q){"), HTML.indexOf("  laudoReplicaAjuda(){"));
+      ok(f.indexOf('querySelectorAll("#laudoReplicaLista .rep-grupo")') > 0 && f.indexOf('querySelectorAll("#laudoReplicaLista .rep-secao-caixa")') > 0);
+      const m = HTML.slice(HTML.indexOf("  laudoMarcarGrupoReplica(ev, indice){"), HTML.indexOf("  laudoFiltrarReplica(q){"));
+      ok(m.indexOf('return !it || it.style.display !== "none";') > 0);
+      const a = HTML.slice(HTML.indexOf("  laudoReplicaAreas(rid, campo, todas){"), HTML.indexOf("  laudoReplicaAjuda(){"));
+      ok(a.indexOf("__laudoReplicaSel = new Set([...__laudoReplicaSel].filter(k=> ficam.has(k)));") > 0 && a.indexOf("laudoSet(") < 0);
+    });
+  }
+
+  /* 11/12/2026: Aplicar em varios usa a largura da tela */
+  {
+    console.log("\n[t238] aplicar em varios: grupos e linhas em colunas na tela larga");
+    const src = funcao("laudoSheetReplicarHtml");
+    t("a folha tem a classe propria e os recipientes de grupos e de linhas tambem", ()=>{
+      ok(src.indexOf('<div class="sheet sheet-col" id="laudoReplicaFolha"') > 0);
+      ok(src.indexOf('<div class="rep-grupos" data-grupo="${id}">') > 0);
+      eq(src.split('<div class="rep-itens" data-grupo="${pre}${i}">').length - 1, 2, "linhas com e sem grupo");
+    });
+    t("o filtro e o marcar todos continuam achando as linhas pelo data-grupo", ()=>{
+      ok(src.indexOf('data-grupo="${id}"') > 0 && src.indexOf('data-grupo="${pre}${i}"') > 0);
+    });
+    t("CSS: colunas so em tela larga; dentro do grupo as linhas ficam uma embaixo da outra", ()=>{
+      const css = HTML.slice(0, HTML.indexOf("</style>"));
+      const m = css.indexOf("@media (min-width:900px){\n  #laudoReplicaFolha.sheet{");
+      ok(m > 0 && css.indexOf(".rep-grupo .rep-itens{display:block;}") > m);
+      ok(css.indexOf("@media (min-width:1300px){\n  .rep-grupos,.rep-itens{grid-template-columns:repeat(3,minmax(0,1fr));}") > m);
+    });
+  }
+
+  /* 11/12/2026: risco desativado (fora do laudo) fora das contas de revisao */
+  {
+    console.log("\n[t239] risco desativado sai das contas e vira metrica propria");
+    const X = vm.createContext({ Array, Object, String, Math });
+    vm.runInContext(funcao("riscoForaDoLaudo") + "\n" + funcao("laudoStatusTextosArea") + "\n" + funcao("laudoStatusSoma") + "\n" + funcao("laudoStatusTextoResumo"), X);
+    const L = (st)=> ({ nomeSt:st, nomeFin:"x", riscoSt:st, riscoFin:"x", solucaoSt:st, solucaoFin:"x", existenteSt:st, existenteFin:"x" });
+    const area = { maquinas:[{ laudoIA:{ escopoSt:"ok", escopoFin:"e" }, tarefas:[{ laudoIA:{ tarefaSt:"ok", tarefaFin:"t" }, riscos:[
+      { id:"r1", laudoIA:L("ok") }, { id:"r2", laudoIA:L("pend"), foraDoLaudo:true }, { id:"r3", laudoIA:{} } ] }] }] };
+    X.__a = area;
+    t("os 4 textos do risco desativado saem de total/aplicados/revisar/sem e entram na metrica", ()=>{
+      const r = vm.runInContext("laudoStatusTextosArea(__a)", X);
+      eq(r.total, 2 + 4 + 2, "escopo + tarefa + r1 (4) + r3 (nome, risco)");
+      eq(r.ok, 6); eq(r.rev, 0); eq(r.sem, 2);
+      eq(r.foraRiscos, 1); eq(r.foraTextos, 4);
+    });
+    t("sem desativado, a conta e a mesma de antes", ()=>{
+      area.maquinas[0].tarefas[0].riscos[1].foraDoLaudo = false;
+      const r = vm.runInContext("laudoStatusTextosArea(__a)", X);
+      eq(r.total, 12); eq(r.rev, 4); eq(r.foraRiscos, 0);
+      eq(vm.runInContext("laudoStatusTextoResumo(laudoStatusTextosArea(__a))", X), "6 de 12 textos aplicados (50%) · 4 a revisar · 2 sem texto");
+      area.maquinas[0].tarefas[0].riscos[1].foraDoLaudo = true;
+    });
+    t("a linha de resumo mostra os desativados; a soma junta as metricas", ()=>{
+      const s = vm.runInContext("laudoStatusTextoResumo(laudoStatusSoma([laudoStatusTextosArea(__a), laudoStatusTextosArea(__a)]))", X);
+      eq(s, "12 de 16 textos aplicados (75%) · 0 a revisar · 4 sem texto · 2 riscos desativados (8 textos fora da conta)");
+      eq(vm.runInContext("laudoStatusTextoResumo({total:0,ok:0,rev:0,sem:0,foraRiscos:1,foraTextos:1})", X), "Sem textos · 1 risco desativado (1 texto fora da conta)");
+    });
+    t("Revisao: lista, filtros e proximo pendente ignoram o desativado", ()=>{
+      const Y = vm.createContext({ Array, Object, String, Math });
+      vm.runInContext(funcao("riscoForaDoLaudo") + "\n" + funcao("laudoResumoLista") + "\n" + funcao("laudoFiltrar") + "\n" + funcao("laudoLinhaPendente") + "\n" + funcao("laudoPosProximaPendente")
+        + "\nfunction laudoResumoItem(it){ return it.r; } function laudoCamposAguardandoDaLinha(it){ return it.aguardando || []; }", Y);
+      const pend = { total:6, gerados:6, pend:2, ok:4, no:0, duv:1 };
+      Y.__l = [ { risco:{ id:"a" }, r:pend }, { risco:{ id:"b", foraDoLaudo:true }, r:pend }, { risco:{ id:"c" }, r:{ total:6, gerados:6, pend:0, ok:6, no:0, duv:0 } } ];
+      const t2 = vm.runInContext("laudoResumoLista(__l)", Y);
+      eq(t2.linhas, 2); eq(t2.pend, 2); eq(t2.duv, 1); eq(t2.fora, 1); eq(t2.foraCampos, 6);
+      eq(vm.runInContext('laudoFiltrar(__l, "pend").map(x=>x.risco.id).join()', Y), "a");
+      eq(vm.runInContext('laudoFiltrar(__l, "todos").length', Y), 3, "no Todos ele continua visivel");
+      eq(vm.runInContext("laudoPosProximaPendente(__l, 2)", Y), 0, "pula o desativado");
+      eq(vm.runInContext("laudoPosProximaPendente(__l, 0)", Y), -1);
+    });
+  }
+
+  /* 11/12/2026: escopo e tarefa sem risco no laudo fora da conta das areas */
+  {
+    console.log("\n[t240] escopo e tarefa sem risco saem da conta da area");
+    const X = vm.createContext({ Array, Object, String, Math });
+    vm.runInContext(funcao("laudoStatusTextosArea") + "\n" + funcao("laudoStatusSoma") + "\n" + funcao("laudoStatusTextoResumo"), X);
+    const R = (fora)=> ({ foraDoLaudo: fora || undefined, laudoIA:{ nomeSt:"ok", nomeFin:"n", riscoSt:"ok", riscoFin:"r" } });
+    X.__a = { maquinas:[
+      { nome:"Centrifuga", laudoIA:{ escopoSt:"ok", escopoFin:"e" }, tarefas:[ { laudoIA:{ tarefaSt:"ok", tarefaFin:"t" }, riscos:[ R() ] },
+                                                                               { laudoIA:{}, riscos:[] } ] },
+      { nome:"Tanque TNK-016 (sem risco)", laudoIA:{}, tarefas:[ { laudoIA:{}, riscos:[] } ] },
+      { nome:"Distribuidor (so desativado)", laudoIA:{ escopoSug:"e" }, tarefas:[ { laudoIA:{ tarefaSug:"t" }, riscos:[ R(true) ] } ] } ] };
+    t("caso TNK-016: escopo e tarefa sem risco nao viram 'sem texto'", ()=>{
+      const r = vm.runInContext("laudoStatusTextosArea(__a)", X);
+      eq(r.total, 4, "Centrifuga: escopo, tarefa com risco, nome, risco");
+      eq(r.ok, 4); eq(r.sem, 0); eq(r.rev, 0);
+      eq(r.semRiscoTextos, 3, "tarefa vazia da Centrifuga + escopo e tarefa do Tanque");
+      eq(r.foraRiscos, 1); eq(r.foraTextos, 4, "escopo e tarefa do Distribuidor + nome e risco do risco desativado");
+    });
+    t("a linha mostra as duas metricas e a soma junta tudo", ()=>{
+      eq(vm.runInContext("laudoStatusTextoResumo(laudoStatusSoma([laudoStatusTextosArea(__a)]))", X),
+        "4 de 4 textos aplicados (100%) · 0 a revisar · 0 sem texto · 1 risco desativado (4 textos fora da conta) · 3 textos de equipamento/tarefa sem risco (fora da conta)");
+    });
+  }
+
+  /* 11/12/2026: retrato da sincronizacao, so texto */
+  {
+    console.log("\n[t241] retrato da sincronizacao: so leitura, sem foto e sem texto do laudo");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Date, navigator:{ userAgent:"Teste" } });
+    vm.runInContext('var APP_BUILD = "x"; var __assinaturasOneDriveSimples = { mapa:null, chaveEstado:"oneDriveAssinaturasSimples" };'
+      + ' function nomeMaquinaS(m){ return m.nome || ""; } function onedriveDeltaLerLink(){ return "link"; }', X);
+    vm.runInContext(funcao("onedriveCarregarAssinaturas") + "\n" + funcao("retratoSyncSimples"), X);
+    X.STATE = { projetosSimples:[ { id:"p1", empresa:"Vylor", atualizadoEm:5, areas:[ { id:"a1", nome:"Area", maquinas:[ { id:"m1", nome:"Cuba", fotoGeral:"data:image/jpeg;base64,AAAA",
+      laudoIA:{ escopoSt:"ok", escopoFin:"TEXTO SECRETO", escopoSug:"SUG" }, tarefas:[ { id:"t1", riscos:[ { id:"r1", atualizadoEm:9, foto:"data:image/jpeg;base64,BBBB", foraDoLaudo:true, laudoIA:{ nomeSt:"pend", nomeSug:"N" } } ] } ] } ] } ] } ],
+      oneDriveAssinaturasSimples:{ "risco:r1":{ atualizadoEm:7, tamanho:120 } }, ultimoFullScanSegurancaEm:42 };
+    const antes = JSON.stringify(X.STATE);
+    const r = vm.runInContext("retratoSyncSimples()", X);
+    t("um registro por item, com data, situacao do laudo e assinatura", ()=>{
+      eq(r.formato, "apr-retrato-sync-v1"); eq(r.itens.length, 5); eq(r.ultimoFullScanSegurancaEm, 42); eq(r.temMarcadorDelta, true);
+      const rk = r.itens.find(x=> x.id === "r1");
+      eq(rk.em, 9); eq(rk.laudo, "nome:pend"); eq(rk.assT.tamanho, 120); eq(rk.fora, true);
+      eq(r.itens.find(x=> x.id === "m1").laudo, "escopo:ok");
+    });
+    t("sem foto e sem texto do laudo; o STATE nao muda", ()=>{
+      const s = JSON.stringify(r);
+      ok(s.indexOf("base64") < 0 && s.indexOf("TEXTO SECRETO") < 0 && s.indexOf("SUG") < 0);
+      eq(JSON.stringify(X.STATE), antes);
+    });
+    t("o botao fica no diagnostico, com a explicacao, e envia para a pasta Diagnostico", ()=>{
+      ok(HTML.indexOf('onclick="App.enviarRetratoSync()"') > 0 && HTML.indexOf("na pasta Diagnostico, só as datas e a situação de cada item") > 0);
+      ok(HTML.indexOf('await onedriveEnviarBlob("Diagnostico", blob, nome);') > 0);
+    });
+  }
+
+  /* 11/12/2026: falha da verificacao da nuvem registrada */
+  {
+    console.log("\n[t242] falha da verificacao da nuvem: registrada no diagnostico e no retrato");
+    const X = vm.createContext({ Array, Object, String, JSON, Map, Date, navigator:{ userAgent:"Teste" } });
+    vm.runInContext('var APP_BUILD = "x"; var __assinaturasOneDriveSimples = { mapa:null, chaveEstado:"oneDriveAssinaturasSimples" }; var __arvoreNuvemIncompleta = true; var __pastasNuvemFalhadas = new Set(["A/B"]);'
+      + ' function nomeMaquinaS(m){ return m.nome || ""; } function onedriveDeltaLerLink(){ return null; }', X);
+    vm.runInContext(funcao("onedriveCarregarAssinaturas") + "\n" + funcao("fmtQuandoSync") + "\n" + funcao("registrarFalhaVarredura") + "\n" + funcao("textoFalhaVarredura") + "\n" + funcao("retratoSyncSimples"), X);
+    X.STATE = { projetosSimples:[], oneDriveAssinaturasSimples:{} };
+    t("sem falha: diz nenhuma registrada", ()=>{ eq(vm.runInContext("textoFalhaVarredura()", X), "nenhuma registrada"); });
+    t("com falha: guarda onde e a mensagem, e o retrato leva junto", ()=>{
+      vm.runInContext('registrarFalhaVarredura("receber (varredura completa)", new TypeError("x is undefined"))', X);
+      ok(/ — receber \(varredura completa\) — x is undefined$/.test(vm.runInContext("textoFalhaVarredura()", X)));
+      const r = vm.runInContext("retratoSyncSimples()", X);
+      eq(r.ultimaFalhaVarredura.msg, "x is undefined"); eq(r.arvoreIncompleta, true); eq(r.pastasFalhadas[0], "A/B");
+      ok(r.ultimaFalhaVarredura.pilha.length > 0);
+    });
+    t("registrar nunca quebra, mesmo com erro estranho", ()=>{
+      vm.runInContext('registrarFalhaVarredura("x", null); registrarFalhaVarredura("y", "texto")', X);
+      eq(X.STATE.ultimaFalhaVarredura.msg, "texto");
+    });
+    t("as duas varreduras e o diagnostico usam o registro", ()=>{
+      ok(funcao("sincronizarDownloadOneDriveUmaPassada").indexOf('registrarFalhaVarredura("receber (varredura completa)", e);') > 0);
+      ok(funcao("onedriveEstimarPendentesDownload").indexOf('registrarFalhaVarredura("verificar o que há de novo", e);') > 0);
+      ok(HTML.indexOf('l.push("ULTIMA FALHA DA VERIFICACAO: " + textoFalhaVarredura());') > 0);
+      ok(HTML.indexOf("\nfunction fmtQuandoSync(") > 0, "o formatador de data precisa ser global (fmtQuando e local do diagnostico)");
+    });
+  }
+
+  /* 11/12/2026: sincronizacao automatica que nao para */
+  {
+    console.log("\n[t243] vigia da sincronizacao automatica: solta so a rodada parada");
+    const X = vm.createContext({ Date, Math, String });
+    vm.runInContext('var __uploadAutoRodando = false, __downloadAutoRodando = false, __syncUltimoProgressoEm = null; var LOG = [];'
+      + ' function registrarFalhaLocalSync(n, t, m){ LOG.push(n + " | " + m); }'
+      + ' var AGORA = 1000000000; Date.now = function(){ return AGORA; };', X);
+    vm.runInContext(constante("__syncAutoVigia").replace(/^const /, "var ") , X);
+    vm.runInContext("var SYNC_AUTO_TRAVADA_MS = 10 * 60 * 1000;\n" + funcao("syncAutoVigiar"), X);
+    const passa = (min)=> vm.runInContext("AGORA += " + (min * 60000) + "; syncAutoVigiar()", X);
+    t("sem rodada em andamento, nao faz nada", ()=>{ eq(passa(30), false); eq(X.LOG.length, 0); });
+    t("rodada que continua avancando nunca e solta", ()=>{
+      vm.runInContext("__uploadAutoRodando = true", X);
+      for(let i = 0; i < 20; i++){ vm.runInContext("__syncUltimoProgressoEm = AGORA", X); eq(passa(3), false); }
+      eq(X.__uploadAutoRodando, true); eq(X.LOG.length, 0);
+    });
+    t("rodada parada mais de 10 min sem avanco e solta e anotada", ()=>{
+      eq(passa(5), false); eq(passa(1), false); // 3 min do ultimo avanco + 5 + 1 = 9 min
+      eq(passa(2), true);
+      eq(X.__uploadAutoRodando, false);
+      ok(/rodada automática de envio/.test(X.LOG[0]) && /foi liberada/.test(X.LOG[0]));
+    });
+    t("recebimento preso tambem e solto, sem mexer no envio", ()=>{
+      vm.runInContext("__downloadAutoRodando = true; __uploadAutoRodando = false", X);
+      eq(passa(1), false); eq(passa(11), true);
+      eq(X.__downloadAutoRodando, false); eq(X.LOG.length, 2);
+    });
+    t("o ciclo com janela escondida vale so no computador, e a volta ao app confere o recebimento", ()=>{
+      ok(HTML.indexOf('if(document.visibilityState !== "visible" && ehComputadorDeMesa()){ sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); }') > 0);
+      ok(HTML.indexOf('if(document.visibilityState === "visible") sincronizarDownloadOneDrive();') > 0);
+      ok(HTML.indexOf("setInterval(syncAutoVigiar, 60000);") > 0);
+    });
+  }
+
+  /* 11/12/2026: backup item por item e fotos na pasta local */
+  {
+    console.log("\n[t244] backup montado item por item, com as fotos, sem tocar no STATE");
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    const FOTOS = { "f1": "data:image/jpeg;base64,QUFBQQ==", "f2": "data:image/png;base64,QkJCQkJC", "f3": "data:image/jpeg;base64,Q0ND" };
+    const mkX = (fotosNoBanco, cancelar)=>{
+      const X = vm.createContext({ Blob, JSON, Math, String, Number, Set, Map, Array, Object, Promise, setTimeout, Uint8Array, atob, decodeURIComponent });
+      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas"; var BACKUP_LOTE_BYTES = 64; var CANCELAR = ' + (cancelar ? "true" : "false") + ';'
+        + ' Date.now = function(){ return 1700000000000; };'
+        + ' function temIndexedDB(){ return true; } async function dbOpen(){ return {}; }'
+        + ' function progressoCancelado(){ return CANCELAR; }'
+        + ' var NO_BANCO = ' + JSON.stringify(fotosNoBanco) + ';'
+        + ' async function fotosLerLote(db, refs){ var m = new Map(); refs.forEach(function(id){ if(NO_BANCO[id]) m.set(id, NO_BANCO[id]); }); return m; }', X);
+      vm.runInContext(HTML.match(/\nconst __BACKUP_CAMPOS_EXCLUIR = new Set\(\[[^\]]*\]\);/)[0].replace("const ", "var "), X);
+      vm.runInContext(HTML.match(/\nconst __BACKUP_V2_MARCA = [^\n]*/)[0].replace("const ", "var "), X);
+      for(const f of ["ehFotoRefPersist", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "fotosColetarRefs", "__fotosTrocarNoLugar", "jsonEmPartes", "backupV2ParaCadaLinha", "backupV2EmPartes", "backupV2AnotarNome", "backupV2Rotulo", "backupV2EmBlobs", "__backupV2NovoEstado", "__backupV2AplicarLinha", "interpretarTextoBackup"]) vm.runInContext(funcao(f), X);
+      X.STATE = { ui:{ screen:"x" }, chave:"cfg", oneDrivePendentes:[1,2],
+        projetosSimples:[{ id:"p1", nome:"Vylor", areas:[{ id:"a1", nome:"Classificação", maquinas:[{ id:"m1", nome:"Classificadora", foto:"idbfoto:f1",
+          tarefas:[{ id:"t1", nome:"Operação", riscos:[
+            { id:"r1", nome:"Prensamento", foto:"idbfoto:f2", fotosOutras:["idbfoto:f3", "data:image/jpeg;base64,Tk9WQQ=="] },
+            { id:"r2", nome:"Sem foto", foto:null, fotosOutras:[] } ] }] }] }] }],
+        projetos:[] };
+      return X;
+    };
+    const trocaRefs = (txt, banco)=> txt.replace(/"idbfoto:([a-z0-9-]+)"/g, (m, id)=> banco[id] ? JSON.stringify(banco[id]) : m);
+    await ta("com todas as fotos no banco: mesmo arquivo do formato v2, com as fotos no lugar das referencias", async ()=>{
+      const X = mkX(FOTOS, false);
+      const antes = JSON.stringify(X.STATE);
+      const partes = []; X.backupV2EmPartes(partes);
+      const esperado = trocaRefs(partes.join(""), FOTOS);
+      const res = await vm.runInContext("backupV2EmBlobs()", X);
+      const txt = await res.blob.text();
+      eq(txt, esperado);
+      eq(res.foraN, 0); eq(res.fotos, 3); eq(txt.indexOf("idbfoto:"), -1);
+      eq(JSON.stringify(X.STATE), antes, "STATE intocado");
+    });
+    await ta("foto ausente nao trava: a referencia fica, o fim lista onde e a importacao ignora essa linha", async ()=>{
+      const banco = { f1: FOTOS.f1, f3: FOTOS.f3 };
+      const X = mkX(banco, false);
+      const antes = JSON.stringify(X.STATE);
+      const res = await vm.runInContext("backupV2EmBlobs()", X);
+      const txt = await res.blob.text();
+      eq(res.foraN, 1); eq(res.fotos, 2);
+      eq(res.fora.length, 1); eq(res.fora[0].onde, "Vylor › Classificação › Classificadora › Operação › Prensamento"); eq(res.fora[0].n, 1);
+      eq((txt.match(/"idbfoto:f2"/g) || []).length, 1);
+      const ultima = JSON.parse(txt.trim().split("\n").pop());
+      eq(ultima.t, "fim"); eq(ultima.fotosForaDoArquivo, 1);
+      X.TXT = txt;
+      const data = vm.runInContext("interpretarTextoBackup(TXT)", X);
+      eq(data.projetosSimples.length, 1);
+      const r = data.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos;
+      eq(r.length, 2); eq(r[0].foto, "idbfoto:f2"); eq(r[0].fotosOutras[0], FOTOS.f3); eq(data.projetosSimples[0].areas[0].maquinas[0].foto, FOTOS.f1);
+      eq(data.chave, "cfg"); eq(data.oneDrivePendentes, undefined, "cache do aparelho continua fora do backup");
+      eq(JSON.stringify(X.STATE), antes, "STATE intocado");
+    });
+    await ta("parar no meio nao gera arquivo", async ()=>{
+      const X = mkX(FOTOS, true);
+      eq(await vm.runInContext("backupV2EmBlobs()", X), null);
+    });
+
+    console.log("\n[t244b] pasta local: temporario que nao vira final e fotos gravadas aos poucos");
+    const mkFS = (opcoes)=>{
+      const arquivos = new Map(), log = [];
+      const mkDir = (caminho)=>({
+        kind:"directory",
+        async getDirectoryHandle(n){ return mkDir(caminho + "/" + n); },
+        async getFileHandle(n){ const p = caminho + "/" + n; return {
+          kind:"file",
+          async createWritable(){ let buf = ""; return { async write(x){ buf = (typeof x === "string") ? x : ("<" + (x.size) + " bytes>" + (x.__txt || "")); if(typeof x !== "string") buf = await x.text(); }, async close(){ arquivos.set(p, buf); log.push("grava " + p); } }; },
+          async getFile(){ const c = arquivos.get(p) || ""; return { size: new Blob([c]).size, async text(){ return c; } }; },
+          async move(novo){ if(opcoes.moveFalha) throw new Error("NoModificationAllowedError"); const c = arquivos.get(p); arquivos.delete(p); arquivos.set(caminho + "/" + novo, c); log.push("move " + novo); } }; },
+        async removeEntry(n){ if(opcoes.removeFalha && opcoes.removeFalha-- > 0) throw new Error("em uso"); if(!arquivos.has(caminho + "/" + n)){ const e = new Error("x"); e.name = "NotFoundError"; throw e; } arquivos.delete(caminho + "/" + n); log.push("apaga " + n); },
+        async *entries(){ for(const k of arquivos.keys()){ if(k.startsWith(caminho + "/") && k.slice(caminho.length + 1).indexOf("/") < 0) yield [k.slice(caminho.length + 1), { kind:"file" }]; } }
+      });
+      return { raiz: mkDir("R"), arquivos, log };
+    };
+    const mkP = (fotosNoBanco)=>{
+      const X = vm.createContext({ Blob, JSON, Math, String, Number, Set, Map, Array, Object, Promise, setTimeout, Uint8Array, atob, decodeURIComponent, console });
+      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var SUBPASTA_BACKUP = "Backup"; var __pastaSyncDeNovo = false; var AGORA = 1700000000000; Date.now = function(){ return AGORA; };'
+        + ' function temIndexedDB(){ return true; } async function dbOpen(){ return {}; } function ehComputadorDeMesa(){ return true; }'
+        + ' var NO_BANCO = ' + JSON.stringify(fotosNoBanco) + ';'
+        + ' async function fotosLerLote(db, refs){ var m = new Map(); refs.forEach(function(id){ if(NO_BANCO[id]) m.set(id, NO_BANCO[id]); }); return m; }'
+        + ' var SUBPASTA_FOTOS_BACKUP = "Fotos", PASTA_FOTOS_POR_VEZ = 2, PASTA_FOTOS_INTERVALO_MS = 110000, PASTA_FOTOS_TEMPO_MAX_MS = 45000, PASTA_FOTOS_AUSENTE_ESPERA_MS = 1800000;'
+        + ' var __pastaFotosGravadas = null, __pastaFotosUltimaRodada = 0, __pastaFotosResumo = null, __pastaFotosFalhas = new Map(), __pastaFotosAusentes = new Map(), __pastaTmpPendentes = [];', X);
+      for(const f of ["ehFotoRefPersist", "fotosColetarRefs", "pastaTmpLembrarApagar", "pastaTmpTentarApagar", "pastaFotosExtensao", "pastaFotosDataUrlParaBlob", "pastaFotosIdsEmUso", "pastaFotosListar", "pastaFotosResumoTexto", "pastaFotosGravarLote", "gravarItemNaPasta"]) vm.runInContext(funcao(f), X);
+      return X;
+    };
+    await ta("move recusado: o item e gravado direto no nome final e o .tmp sai", async ()=>{
+      const X = mkP({}); const fs1 = mkFS({ moveFalha:true }); X.BASE = fs1.raiz;
+      await vm.runInContext('gravarItemNaPasta(BASE, { pasta:["Simplificado","P (p1)"], arquivo:"risco_r1.json", dados:{ id:"r1", nome:"Prensamento" } })', X);
+      eq(fs1.arquivos.get("R/Backup/Simplificado/P (p1)/risco_r1.json"), JSON.stringify({ id:"r1", nome:"Prensamento" }));
+      eq(fs1.arquivos.has("R/Backup/Simplificado/P (p1)/risco_r1.json.tmp"), false);
+    });
+    await ta("move funcionando: caminho de sempre, sem gravar duas vezes", async ()=>{
+      const X = mkP({}); const fs1 = mkFS({}); X.BASE = fs1.raiz;
+      await vm.runInContext('gravarItemNaPasta(BASE, { pasta:["Simplificado"], arquivo:"risco_r2.json", dados:{ id:"r2" } })', X);
+      eq(fs1.log.filter(l => l.startsWith("grava")).length, 1); ok(fs1.log.indexOf("move risco_r2.json") >= 0);
+    });
+    await ta("OneDrive segurando o .tmp: o final fica gravado, o .tmp fica anotado e sai na rodada seguinte", async ()=>{
+      const X = mkP({}); const fs1 = mkFS({ moveFalha:true, removeFalha:1 }); X.BASE = fs1.raiz;
+      await vm.runInContext('gravarItemNaPasta(BASE, { pasta:["Simplificado"], arquivo:"_tarefa.json", dados:{ id:"t1" } })', X);
+      ok(fs1.arquivos.has("R/Backup/Simplificado/_tarefa.json")); ok(fs1.arquivos.has("R/Backup/Simplificado/_tarefa.json.tmp"));
+      eq(X.__pastaTmpPendentes.length, 1);
+      eq(await vm.runInContext("pastaTmpTentarApagar()", X), 1);
+      ok(!fs1.arquivos.has("R/Backup/Simplificado/_tarefa.json.tmp")); ok(fs1.arquivos.has("R/Backup/Simplificado/_tarefa.json"));
+      vm.runInContext('pastaTmpLembrarApagar(BASE, "risco_r1.json")', X); eq(X.__pastaTmpPendentes.length, 0, "nome sem .tmp nunca entra na lista");
+    });
+    await ta("fotos: grava so as que faltam, aos poucos, com o id no nome, e o conteudo e a imagem de verdade", async ()=>{
+      const banco = { "a1": "data:image/jpeg;base64,QUFBQQ==", "b2": "data:image/png;base64,QkJC", "c3": "data:image/jpeg;base64,Q0NDQw==" };
+      const X = mkP(banco); const fs1 = mkFS({}); X.BASE = fs1.raiz;
+      fs1.arquivos.set("R/Backup/Fotos/a1.jpg", "AAAA");
+      X.STATE = { projetosSimples:[{ id:"p", foto:"idbfoto:a1", areas:[{ maquinas:[{ foto:"idbfoto:b2", fotosOutras:["idbfoto:c3", "idbfoto:zz"] }] }] }], projetos:[] };
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 2);
+      eq(fs1.arquivos.get("R/Backup/Fotos/b2.png"), "BBB"); eq(fs1.arquivos.get("R/Backup/Fotos/c3.jpg"), "CCCC");
+      eq(fs1.log.filter(l => l.indexOf("a1") >= 0).length, 0, "a que ja estava na pasta nao e regravada");
+      eq(X.__pastaFotosResumo.total, 4); eq(X.__pastaFotosResumo.naPasta, 3); eq(X.__pastaFotosResumo.ausentes, 0, "limite da rodada atingido antes de olhar a quarta");
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 0, "antes do intervalo nao roda de novo");
+      vm.runInContext("AGORA += 120000", X);
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 0, "a que falta nao esta neste aparelho");
+      eq(X.__pastaFotosResumo.ausentes, 1); eq(X.__pastaFotosResumo.naPasta, 3);
+      ok(fs1.log.every(l => !l.startsWith("apaga")), "nunca apaga nada");
+    });
+    await ta("fotos: limite por rodada e so no computador", async ()=>{
+      const banco = { "a": "data:image/jpeg;base64,QQ==", "b": "data:image/jpeg;base64,Qg==", "c": "data:image/jpeg;base64,Qw==" };
+      const X = mkP(banco); const fs1 = mkFS({}); X.BASE = fs1.raiz;
+      X.STATE = { projetosSimples:[{ fotos:["idbfoto:a","idbfoto:b","idbfoto:c"] }], projetos:[] };
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 2);
+      vm.runInContext("AGORA += 120000", X);
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", X), 1);
+      const Y = mkP(banco); const fs2 = mkFS({}); Y.BASE = fs2.raiz; Y.STATE = X.STATE;
+      vm.runInContext("ehComputadorDeMesa = function(){ return false; }", Y);
+      eq(await vm.runInContext("pastaFotosGravarLote(BASE)", Y), 0); eq(fs2.arquivos.size, 0);
+    });
+  }
+
+  /* 11/12/2026: recuperacao automatica de fotos ao terminar o backup */
+  {
+    console.log("\n[t245] backup que busca sozinho as fotos que faltam");
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    await ta("item marcado com foto perdida entra na conta do backup, com o caminho", async ()=>{
+      const X = vm.createContext({ Blob, JSON, Math, String, Number, Set, Map, Array, Object, Promise, setTimeout });
+      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas"; var BACKUP_LOTE_BYTES = 64;'
+        + ' function temIndexedDB(){ return true; } async function dbOpen(){ return {}; } function progressoCancelado(){ return false; }'
+        + ' async function fotosLerLote(){ return new Map(); }', X);
+      vm.runInContext(HTML.match(/\nconst __BACKUP_CAMPOS_EXCLUIR = new Set\(\[[^\]]*\]\);/)[0].replace("const ", "var "), X);
+      for(const f of ["ehFotoRefPersist", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "fotosColetarRefs", "__fotosTrocarNoLugar", "jsonEmPartes", "backupV2ParaCadaLinha", "backupV2AnotarNome", "backupV2Rotulo", "backupV2EmBlobs"]) vm.runInContext(funcao(f), X);
+      X.STATE = { projetosSimples:[{ id:"p", nome:"Vylor", areas:[{ id:"a", nome:"Classificação 3º piso", maquinas:[{ id:"m", nome:"Classificadora SZ-5254", tarefas:[{ id:"t", nome:"Operação normal", riscos:[
+        { id:"r", nome:"Prensamento dos dedos", foto:null, __fotosPerdidas:true } ] }] }] }] }], projetos:[] };
+      const res = await vm.runInContext("backupV2EmBlobs()", X);
+      eq(res.marcados, 1); eq(res.foraN, 0);
+      eq(res.perdidas[0], "Vylor › Classificação 3º piso › Classificadora SZ-5254 › Operação normal › Prensamento dos dedos");
+      const ultima = JSON.parse((await res.blob.text()).trim().split("\n").pop());
+      eq(ultima.t, "fim"); eq(ultima.totalComFotoPerdida, 1);
+    });
+    const mkE = (passadas, devolve)=>{
+      const X = vm.createContext({ JSON, Math, String, Number, Array, Object, Promise });
+      X.LOG = []; X.PASSADAS = passadas.slice(); X.DEVOLVE = devolve;
+      vm.runInContext('var SUBPASTA_BACKUP = "Backup"; var STATE = {}; var __ultimaRecuperacaoFotos = null;'
+        + ' function hoje(){ return "2026-12-11"; } function progressoAbrir(t){ LOG.push("painel " + t); return true; } function progressoAtualizar(){} function progressoFechar(){ LOG.push("fecha"); }'
+        + ' function toast(m){ LOG.push("toast " + m); } function salvarBlobNaPasta(s, b, n){ LOG.push("pasta " + b.id); } function downloadBlobDireto(b, n){ LOG.push("baixa " + b.id); }'
+        + ' function dbSet(){} function renderAdiavelSeDigitando(){}'
+        + ' async function backupV2EmBlobs(){ var p = PASTADAS_PROXIMA(); LOG.push("gera " + (p ? p.blob.id : "parado")); return p; }'
+        + ' function PASTADAS_PROXIMA(){ return PASSADAS.shift() || null; }'
+        + ' var App = { recuperarFotosPerdidas: async function(d, auto){ LOG.push("recupera " + d + " " + auto); __ultimaRecuperacaoFotos = { mensagem:"ok" }; return DEVOLVE; } };', X);
+      vm.runInContext(funcao("__exportarBackupInterno"), X);
+      return X;
+    };
+    const P = (id, foraN, marcados)=>({ blob:{ id, size:10 }, fotos:1, foraN, fora:[], marcados, perdidas:[] });
+    await ta("sem foto faltando: nao chama a recuperacao, um arquivo", async ()=>{
+      const X = mkE([P("b1", 0, 0)], 0);
+      await vm.runInContext("__exportarBackupInterno()", X);
+      ok(!X.LOG.some(l => l.startsWith("recupera"))); eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b1");
+      eq(X.STATE.ultimoBackupResumo.recuperacao, null);
+    });
+    await ta("faltou foto e a recuperacao devolveu: gera de novo e entrega SO o segundo arquivo", async ()=>{
+      const X = mkE([P("b1", 2, 1), P("b2", 0, 0)], 3);
+      await vm.runInContext("__exportarBackupInterno()", X);
+      ok(X.LOG.indexOf("recupera 0 true") > 0, "chamou o Devolver fotos do projeto inteiro, sem pergunta");
+      eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b2"); eq(X.LOG.filter(l => l.startsWith("pasta")).join(","), "pasta b2");
+      eq(X.STATE.ultimoBackupResumo.recuperacao.devolvidas, 3); eq(X.STATE.ultimoBackupResumo.foraN, 0);
+      ok(X.LOG.some(l => /completo — a recuperação automática devolveu 3 fotos/.test(l)));
+    });
+    await ta("faltou foto e nada voltou: entrega o da primeira passada, sem gerar de novo", async ()=>{
+      const X = mkE([P("b1", 0, 2)], 0);
+      await vm.runInContext("__exportarBackupInterno()", X);
+      eq(X.LOG.filter(l => l.startsWith("gera")).length, 1); eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b1");
+      eq(X.STATE.ultimoBackupResumo.marcados, 2);
+    });
+    await ta("segunda passada parada: sai o arquivo da primeira", async ()=>{
+      const X = mkE([P("b1", 1, 0)], 1);
+      await vm.runInContext("__exportarBackupInterno()", X);
+      eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b1");
+    });
+    await ta("tocado a mao, o Devolver fotos continua perguntando", async ()=>{
+      const i = HTML.indexOf("  async recuperarFotosPerdidas(dias, automatico){");
+      const m = HTML.slice(i, HTML.indexOf("  async criarPontoDeRestauracaoManual(){", i));
+      ok(m.indexOf("if(!automatico && !confirm(`Encontrei ${prev.fotos} foto") > 0);
+      ok(m.indexOf("return devolvidas;") > 0);
+      ok(HTML.indexOf('onclick="App.recuperarFotosPerdidas(0)"') > 0 && HTML.indexOf('onclick="App.recuperarFotosPerdidas(7)"') > 0, "os botoes chamam sem o modo automatico");
+    });
+  }
+
+  /* 13/12/2026: busca da Revisao pelo numero do item */
+  {
+    console.log("\n[t246] busca da Revisao pelo numero do item");
+    const salvo = { proj: STATE.projetosSimples, ui: JSON.stringify(STATE.ui), busca: ctx.__buscaAtual };
+    const p = mkProjeto();
+    p.areas[1].maquinas.push({ id:"m7", nome:"Recepção 3-CV-1100", descricao:"Esteira", fotoGeral:null, fotoPlaqueta:null, fotosOutras:[],
+      tarefas:[{ id:"t7", tarefa:"Manutenção", tarefaOutro:"", descricao:"", frequencia:"Semanal", numPessoas:"1",
+        riscos:[{ id:"r7", nome:"Agarramento", descricao:"Rolo sem proteção", foto:null, fotosOutras:[], medidaImplementada:"Nao", descMedida:"", sugestaoMitigacao:"", po:"", gpd:"", fe:"", np:"" }] }] });
+    STATE.projetosSimples = [p];
+    STATE.ui.areasSelecionadasExport = ["a1"]; STATE.ui.areasExportConhecidas = ["a1","a2"];
+    STATE.ui.laudoAba = "revisao"; STATE.ui.laudoFiltro = "todos"; STATE.ui.laudoRiscoId = null;
+    STATE.ui.laudoFiltroArea = ""; STATE.ui.laudoFiltroMaq = ""; STATE.ui.laudoFiltroTar = "";
+    const busca = (q)=>{ ctx.__buscaAtual = q; vm.runInContext("__buscaAtual = " + JSON.stringify(q), ctx); };
+    t("numero inteiro acha so aquele risco", ()=>{
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1.1.2").map(it=>it.risco.id).join(","), "r2");
+    });
+    t("parte do numero vale, sempre inteira entre os pontos", ()=>{
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1.1").length, 2);
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1.1.").length, 2, "ponto no fim, ainda digitando");
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1").length, 3);
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "1.12").length, 0, "1.12 nao e 1.1.2");
+    });
+    t("busca por texto continua igual (TAG com numero tambem acha)", ()=>{
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "corte").length, 1);
+      eq(C.laudoBuscar(C.laudoItensDoEscopo(), "2703").length, 3);
+    });
+    t("numero de area nao marcada para o laudo: quadro vermelho com o motivo", ()=>{
+      busca("2.1.1");
+      eq(C.laudoListaAtual().length, 0);
+      const fora = C.laudoBuscaForaDoFiltro(C.laudoListaAtual(), "2.1.1");
+      eq(fora.length, 1); eq(fora[0].motivo, "laudo"); eq(fora[0].it.risco.id, "r7");
+      const h = C.laudoAbaRevisao();
+      ok(h.indexOf("laudo-busca-fora") > 0, "sem o quadro");
+      ok(h.indexOf("O item 2.1.1 não faz parte das áreas selecionadas") > 0, "sem o titulo");
+      ok(h.indexOf("Fora das áreas selecionadas para o laudo") > 0, "sem a etiqueta");
+      ok(h.indexOf("App.laudoAbrirItem('r7')") > 0, "o cartao nao abre o item");
+      ok(h.indexOf("App.laudoSetAba('escopo')") > 0, "sem o atalho para a aba Areas");
+      ok(h.indexOf("Nada neste filtro") < 0, "o vazio nao deveria aparecer junto");
+      ok(h.indexOf("Corteva · Alfa - area A · Recepção 3-CV-1100 · Manutenção") > 0, "trilha sem o projeto");
+    });
+    t("filtro de area da tela: motivo proprio e botao de limpar", ()=>{
+      STATE.ui.areasSelecionadasExport = ["a1","a2"]; STATE.ui.laudoFiltroArea = "a1";
+      const fora = C.laudoBuscaForaDoFiltro(C.laudoListaAtual(), "2.1.1");
+      eq(fora.length, 1); eq(fora[0].motivo, "area");
+      const h = C.laudoAbaRevisao();
+      ok(h.indexOf("O item 2.1.1 não aparece nesta lista") > 0);
+      ok(h.indexOf("Fora da área filtrada") > 0 && h.indexOf("App.laudoLimparFiltros()") > 0);
+      STATE.ui.laudoFiltroArea = "";
+    });
+    t("outra aba de situacao: diz em qual aba o item esta", ()=>{
+      busca("1.1.1"); STATE.ui.laudoFiltro = "ok";
+      const fora = C.laudoBuscaForaDoFiltro(C.laudoListaAtual(), "1.1.1");
+      eq(fora.length, 1); eq(fora[0].motivo, "situacao");
+      const h = C.laudoAbaRevisao();
+      ok(/Está em [A-Z]/.test(h), "sem a aba onde o item esta");
+      ok(h.indexOf("App.laudoSetFiltro('todos')") > 0);
+      STATE.ui.laudoFiltro = "todos";
+    });
+    t("busca por texto nunca abre o quadro", ()=>{
+      busca("agarramento");
+      eq(C.laudoBuscaForaDoFiltro(C.laudoListaAtual(), "agarramento").length, 0);
+      ok(C.laudoAbaRevisao().indexOf("laudo-busca-fora") < 0);
+    });
+    t("numero que nao existe: a tela diz isso", ()=>{
+      busca("9.9.9");
+      const h = C.laudoAbaRevisao();
+      ok(h.indexOf("Nenhum risco com o número 9.9.9 em nenhum projeto deste aparelho.") > 0);
+      ok(h.indexOf("laudo-busca-fora") < 0);
+    });
+    t("ajuda do quadro abre com explicacao e exemplo", ()=>{
+      busca("2.1.1"); STATE.ui.areasSelecionadasExport = ["a1"];
+      vm.runInContext("__laudoAjudaBuscaNum = true", ctx);
+      const h = C.laudoAbaRevisao();
+      ok(h.indexOf("Busca pelo número do item.") > 0 && h.indexOf("<i>124.1</i> os da atividade 1 dele") > 0);
+      vm.runInContext("__laudoAjudaBuscaNum = false", ctx);
+    });
+    busca(salvo.busca || ""); STATE.projetosSimples = salvo.proj; STATE.ui = Object.assign(STATE.ui, JSON.parse(salvo.ui));
+  }
+
+  /* 15/12/2026: planilha da IA faz o trabalho da revisao por area */
+  {
+    console.log("\n[t247] planilha da IA: HRN, nome da tarefa, pendencia, colunas No app e fotos");
+    const garante = (nome, codigo)=>{ if(vm.runInContext("typeof " + nome, ctx) === "undefined") vm.runInContext(codigo(), ctx); };
+    garante("TAREFAS", ()=> "var TAREFAS = " + /const TAREFAS = (\[[\s\S]*?\])\.sort/.exec(HTML)[1] + ";");
+    garante("FREQUENCIA_TAREFA", ()=> constante("FREQUENCIA_TAREFA"));
+    garante("NUM_PESSOAS", ()=> constante("NUM_PESSOAS"));
+    garante("colLetter", ()=> funcao("colLetter"));
+    garante("escapeXml", ()=> HTML.slice(HTML.indexOf("function escapeXml(s){"), HTML.indexOf("\nfunction xlsCellLegacy")));
+    garante("ehFotoRefPersist", ()=> funcao("ehFotoRefPersist"));
+    const salvo = STATE.projetosSimples;
+    const COLS = vm.runInContext("BASE_IA_COLUNAS", ctx);
+    const letra = (i)=>{ let n=i+1, s=""; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26);} return s; };
+    const aba = (linhas)=>{
+      const cab = { n:1, cells:{} };
+      COLS.forEach((c,i)=> cab.cells[letra(i)] = c.h);
+      return [cab].concat(linhas.map((l, li)=>{ const cells = {}; COLS.forEach((c,i)=>{ if(l[c.h] !== undefined) cells[letra(i)] = String(l[c.h]); }); return { n:li+2, cells }; }));
+    };
+    const novo = ()=>{
+      const p = mkProjeto();
+      STATE.projetosSimples = [p];
+      return p;
+    };
+
+    t("colunas novas: leitura antes das respostas; as seis de texto continuam; HRN e nota nao viram texto", ()=>{
+      ["Nº no app (E.T.R)","Nº de pessoas","Estimado pelo app (GPD · PO)","Fotos do risco","Foto do equipamento","Foto compartilhada com",
+       "No app - Escopo","No app - Tarefa","No app - Nome","No app - Descrição do risco","No app - Mitigação","No app - Solução"]
+        .forEach(h=>{ const i = COLS.findIndex(c=> c.h === h); ok(i > 0 && !COLS[i].resp, h); ok(i < COLS.findIndex(c=> c.resp), "leitura depois de resposta: " + h); });
+      eq(COLS.filter(c=> c.resp && c.resp.tipo === "texto").length, 6);
+      eq(COLS.filter(c=> c.resp).map(c=> c.resp.campo).join(","), "escopo,nomeTarefa,tarefa,fe,np,nome,gpd,po,origemHrn,risco,existente,solucao,pendencia");
+    });
+    t("No app: so texto do engenheiro, com a situacao; sugestao de IA sem decisao nao sai", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], tf = m.tarefas[0], r = tf.riscos[0];
+      const it = { proj:p, area:p.areas[0], maquina:m, tarefa:tf, risco:r };
+      m.laudoIA = { escopoSug:"SUGESTAO", escopoSt:"pend" };
+      eq(C.baseIATextoNoApp(it, "escopo"), "");
+      m.laudoIA = { escopoSug:"SUGESTAO", escopoFin:"MEU TEXTO", escopoSt:"pend" };
+      eq(C.baseIATextoNoApp(it, "escopo"), "[Seu texto editado (aguardando decisão)] MEU TEXTO");
+      m.laudoIA = { escopoSug:"SUGESTAO", escopoFin:"APLICADO", escopoSt:"ok" };
+      eq(C.baseIATextoNoApp(it, "escopo"), "[Aplicado] APLICADO");
+      r.laudoIA = { riscoSug:"X", riscoSt:"no" };
+      eq(C.baseIATextoNoApp(it, "risco"), "[Recusado — vale o seu texto] " + r.descricao);
+    });
+    t("Ja decidido no app leva a marca do HRN decidido; numero do item e Nº de pessoas na linha", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], tf = m.tarefas[0], r = tf.riscos[0];
+      r.hrnDecididoEm = "2026-12-15T10:00:00Z"; tf.hrnDecididoEm = "2026-12-15T10:00:00Z";
+      const v = C.baseIACamposDaLinha({ proj:p, area:p.areas[0], maquina:m, tarefa:tf, risco:r });
+      ok(v["Já decidido no app"].indexOf("hrn: decidido por você") >= 0, v["Já decidido no app"]);
+      ok(v["Já decidido no app"].indexOf("hrn da tarefa (FE e NP): decidido por você") >= 0);
+      eq(v["Nº no app (E.T.R)"], C.numeroDoRisco({ proj:p, risco:r }));
+      eq(v["Nº de pessoas"], "2");
+      ok(/^GPD: .+ · PO: .+$/.test(v["Estimado pelo app (GPD · PO)"]), v["Estimado pelo app (GPD · PO)"]);
+    });
+    t("O PONTO: nome/FE so da 1a linha da tarefa, NP da linha secundaria ignorado, valor fora da lista recusado, HRN decidido mantido", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], t1 = m.tarefas[0], t2 = m.tarefas[1];
+      const [r1, r2] = t1.riscos, r3 = t2.riscos[0];
+      r3.hrnDecididoEm = "2026-12-15T10:00:00Z"; r3.gpd = "Fratura osso maior";
+      const hrnAntes = C.hrnDoItem({ tarefa:t1, risco:r1 }).hrn;
+      const linhas = aba([
+        { "ID_Risco":"r1", "ID_Tarefa":"t1", "ID_Maquina":"m1", "RESPOSTA - Nome da tarefa":"Desembuchar", "RESPOSTA - Frequência (FE)":"semanal",
+          "RESPOSTA - Grau do dano (GPD)":"Fratura osso menor", "RESPOSTA - Probabilidade (PO)":"Possível",
+          "RESPOSTA - Origem do HRN":"GPD pela fratura de dedos", "RESPOSTA - Pendência":"Conferir a foto da tampa" },
+        { "ID_Risco":"r2", "ID_Tarefa":"t1", "ID_Maquina":"m1", "RESPOSTA - Nº de pessoas (NP)":"5", "RESPOSTA - Grau do dano (GPD)":"Quebrado" },
+        { "ID_Risco":"r3", "ID_Tarefa":"t2", "ID_Maquina":"m1", "RESPOSTA - Nº de pessoas (NP)":"3", "RESPOSTA - Grau do dano (GPD)":"Corte / Laceração" },
+      ]);
+      const sim = C.importarHrnDaPlanilha([C.baseIAHrnDaAba(linhas)], { simular:true });
+      eq(sim.gravou, false); eq(t1.frequencia, "Diário", "simulacao nao grava");
+      const h = C.importarHrnDaPlanilha([C.baseIAHrnDaAba(linhas)], {});
+      eq(t1.tarefa, OUTRO); eq(t1.tarefaOutro, "Desembuchar");
+      eq(t1.frequencia, "Semanal", "valor da lista, sem diferenca de caixa");
+      eq(t1.numPessoas, "2", "NP da linha que nao e a primeira da tarefa e ignorado");
+      eq(t2.numPessoas, "3", "NP da primeira linha da tarefa vale");
+      eq(r1.gpd, "Fratura osso menor"); eq(r1.po, "Possível");
+      eq(r2.gpd, "", "valor fora da lista: so aquela celula recusada");
+      eq(r3.gpd, "Fratura osso maior", "HRN decidido pelo engenheiro nao muda");
+      eq(h.ignoradas, 1); eq(h.recusadas.length, 1); eq(h.recusadas[0].coluna, "Grau do dano (GPD)"); eq(h.decididos, 1);
+      eq(h.nomes.length, 1); eq(h.nomes[0].para, "Desembuchar");
+      eq(r1.laudoIA.pendPlanilha, "Conferir a foto da tampa"); eq(r1.laudoIA.hrnOrigemPlanilha, "GPD pela fratura de dedos");
+      const x = h.riscos.find(z=> z.de === hrnAntes && z.motivos.some(mm=> mm.indexOf("GPD") === 0));
+      ok(x && x.para === C.hrnDoItem({ tarefa:t1, risco:r1 }).hrn, "relatorio com HRN antes e depois");
+      ok(C.baseIARelatorioHtml({ porCampo:{ risco:2 } }, h).indexOf("Células recusadas") > 0);
+      ok(C.laudoPendPlanilhaNota(r1).indexOf("Conferir a foto da tampa") > 0);
+      ok(C.laudoPendPlanilhaBox({ risco:r1 }).indexOf("App.laudoResolverPendPlanilha('r1')") > 0);
+      /* a mesma linha respondida de novo sem pendencia limpa a nota */
+      C.importarHrnDaPlanilha([C.baseIAHrnDaAba(aba([{ "ID_Risco":"r1", "ID_Tarefa":"t1", "ID_Maquina":"m1", "RESPOSTA - Probabilidade (PO)":"Possível" }]))], {});
+      eq(r1.laudoIA.pendPlanilha, "");
+    });
+    t("Outro: <nome> vira tarefa Outro; nome da lista do app fica como esta", ()=>{
+      eq(JSON.stringify(C.baseIAValorNomeTarefa("Outro: Abastecimento")), JSON.stringify({ rot:"Abastecimento", tarefa:OUTRO, outro:"Abastecimento" }));
+      eq(C.baseIAValorNomeTarefa("manutenção preventiva").tarefa, "Manutenção preventiva");
+      eq(C.baseIAValorNomeTarefa("Qualquer coisa"), null);
+      eq(C.baseIAValorNP("4"), "4"); eq(C.baseIAValorNP("11"), ""); eq(C.baseIAValorNP("2.0"), "2");
+      eq(C.baseIAValorGPD("Corte"), "Corte / Laceração", "nome antigo aceito");
+    });
+    t("textos importados pela planilha guardam a origem, e a marca some se a sugestao mudar", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], tf = m.tarefas[0], r = tf.riscos[1];
+      const it = { proj:p, area:p.areas[0], maquina:m, tarefa:tf, risco:r };
+      ctx.__p = { formato:"apr-textos-laudo-v1", textos:[{ id:"r2", campo:"risco", texto:"Risco de corte dos dedos na porta da grade." }] };
+      const res = vm.runInContext("importarTextosLaudo(__p, { origem:'planilha' })", ctx);
+      eq(res.aplicados, 1);
+      ok(C.laudoOrigemPlanilha(it, "risco"), "sem a origem");
+      ok(C.laudoOrigemPlanilhaHtml(it, "risco", "r2").indexOf("Sugestão veio da planilha da IA") >= 0);
+      r.laudoIA.riscoSug = "Outro texto";
+      eq(C.laudoOrigemPlanilha(it, "risco"), null);
+    });
+    t("marca de HRN decidido: so em item que ja existia e mudou a mao", ()=>{
+      const lista = [{ id:"t1", frequencia:"Diário", numPessoas:"2" }];
+      const igual = { id:"t1", frequencia:"Diário", numPessoas:"2" }; C.marcarHrnDecididoNaEdicao("tarefaS", lista, igual); ok(!igual.hrnDecididoEm);
+      const mud = { id:"t1", frequencia:"Semanal", numPessoas:"2" }; C.marcarHrnDecididoNaEdicao("tarefaS", lista, mud); ok(!!mud.hrnDecididoEm);
+      const nova = { id:"t9", frequencia:"Semanal" }; C.marcarHrnDecididoNaEdicao("tarefaS", lista, nova); ok(!nova.hrnDecididoEm, "item novo e levantamento de campo");
+      const lr = [{ id:"r1", po:"Possível", gpd:"Corte / Laceração" }];
+      const rp = { id:"r1", po:"Provável", gpd:"Corte / Laceração" }; C.marcarHrnDecididoNaEdicao("riscoS", lr, rp); ok(!!rp.hrnDecididoEm);
+      ok(HTML.indexOf("item.risco.hrnDecididoEm = valor ?") > 0, "laudoSetHRN grava a marca");
+    });
+    t("listas suspensas: tarefa/FE/NP so na 1a linha da tarefa, GPD/PO em linha com risco, tudo apontando para a aba LISTAS", ()=>{
+      eq(C.baseIAFaixasSqref("E", [2,3,4,7]), "E2:E4 E7");
+      const iR = COLS.findIndex(c=> c.h === "ID_Risco"), iT = COLS.findIndex(c=> c.h === "ID_Tarefa");
+      const row = (r, tf)=>{ const a = new Array(COLS.length).fill(""); a[iR] = r; a[iT] = tf; return a; };
+      const xml = C.baseIAValidacoesXml([row("r1","t1"), row("r2","t1"), row("","t2"), row("r3","t3")], "LISTAS");
+      const col = (campo)=> letra(COLS.findIndex(c=> c.resp && c.resp.campo === campo));
+      ok(xml.indexOf('sqref="' + col("fe") + '2 ' + col("fe") + '4:' + col("fe") + '5"') > 0, xml);
+      ok(xml.indexOf('sqref="' + col("gpd") + '2:' + col("gpd") + '3 ' + col("gpd") + '5"') > 0, xml);
+      ok(xml.indexOf("&apos;LISTAS&apos;!$A$2") > 0 || xml.indexOf("'LISTAS'!$A$2") > 0, "formula da lista de tarefas");
+      ok(xml.indexOf('errorStyle="warning"') > 0, "nome da tarefa aceita Outro: com aviso");
+      const est = C.baseIAEstiloResp(COLS.find(c=> c.resp && c.resp.campo === "np"), row("r2","t1"), false);
+      eq(est, 3, "celula que nao vale sai cinza");
+    });
+    t("instrucoes: coerencia com o risco de campo, fotos, conflitos, pendencia e lista de valores gerada", ()=>{
+      const PROMPT = HTML.slice(HTML.indexOf("const BASE_IA_PROMPT = ["), HTML.indexOf("const BASE_IA_ABA_INSTRUCOES"));
+      ["COERÊNCIA COM O RISCO DE CAMPO", "TEXTOS PADRÃO DO ENGENHEIRO", "CONFLITOS — VOCÊ DECIDE, SEM PERGUNTAR", "12. CONFERÊNCIA FINAL POR LINHA",
+       "Sugestões antigas de IA não são exportadas", "RESPOSTA - Pendência", "Origem do HRN"].forEach(x=> ok(PROMPT.indexOf(x) > 0, "faltou: " + x));
+      ok(PROMPT.indexOf("ignore-os por completo") < 0, "a regra antiga da fonte saiu");
+      const lis = C.baseIAListasRespostaTexto();
+      ok(lis.indexOf("Desembuchar Shaker") > 0 && lis.indexOf("Mais de 2x por turno") > 0 && lis.indexOf("Perda de Vários membros") > 0, lis);
+    });
+    t("exportacao em .zip com as fotos e importacao aceitando o .zip", ()=>{
+      const ex = funcao("exportarBaseIAXlsx");
+      ok(ex.indexOf("await baseIAFotosDosGrupos(grupos);") > 0 && ex.indexOf('nomeX.replace(/\\.xlsx$/i, ".zip")') > 0);
+      ok(funcao("importarPlanilhaRespostasIA").indexOf("zip.file(/\\.xlsx$/i)[0]") > 0);
+      ok(funcao("baseIAMiniatura").indexOf("Math.min(800, w0)") > 0 && funcao("baseIAMiniatura").indexOf('toDataURL("image/jpeg", 0.7)') > 0);
+      ok(HTML.indexOf('salvarPontoDeRestauracao("Antes de importar a planilha da IA")') > 0);
+    });
+    STATE.projetosSimples = salvo;
+  }
+
+  /* 16/12/2026: aplicar a resposta da revisao do laudo direto no app */
+  {
+    console.log("\n[t248] resposta da revisao: leitor, conferencia, aplicacao e idempotencia");
+    const garante = (nome, codigo)=>{ if(vm.runInContext("typeof " + nome, ctx) === "undefined") vm.runInContext(codigo(), ctx); };
+    garante("TAREFAS", ()=> "var TAREFAS = " + /const TAREFAS = (\[[\s\S]*?\])\.sort/.exec(HTML)[1] + ";");
+    garante("FREQUENCIA_TAREFA", ()=> constante("FREQUENCIA_TAREFA"));
+    garante("NUM_PESSOAS", ()=> constante("NUM_PESSOAS"));
+    garante("projetoArquivado", ()=> "var __projArquivados = new Set(); function projetoArquivado(id){ return __projArquivados.has(String(id)); }");
+    garante("registrarUsoTarefa", ()=> "function registrarUsoTarefa(){}");
+    garante("laudoStatusTextosArea", ()=> funcao("laudoStatusTextosArea"));
+    garante("laudoStatusSoma", ()=> funcao("laudoStatusSoma"));
+    garante("laudoStatusTextoResumo", ()=> funcao("laudoStatusTextoResumo"));
+    const salvo = STATE.projetosSimples;
+    const novo = ()=>{ const p = mkProjeto(); STATE.projetosSimples = [p]; return p; };
+    const plano = (txt, p)=> C.revRespostaPlanejar(C.revRespostaLer(txt), p);
+    const item = (pl, id, campo)=> pl.itens.find(x=> x.id === id && x.campo === campo);
+
+    t("leitor V13: titulo, cabecalho, E/T opcionais, [aprovado] retirado, HRN com Outro/(em branco)/duplo espaco, nomes de tarefa", ()=>{
+      const L = C.revRespostaLer([
+        "RESPOSTA DO ENGENHEIRO — Despalha 300 — Revisão do laudo",
+        "",
+        "GRUPOS APROVADOS: g1a (Texto da planilha); g2a (Citação)",
+        "GRUPOS RECUSADOS: nenhum",
+        "RISCOS EXCLUÍDOS de grupos aprovados: 306.1.2, 309.1.2",
+        "RISCOS INCLUÍDOS de grupos recusados: nenhum",
+        "",
+        "TEXTOS (id:campo = opção):",
+        "E403:escopo = planilha",
+        "T403.1:tarefa = planilha",
+        "306.2.1:nome = melhorado : Impacto da ferramenta em outro trabalhador [aprovado]",
+        "MUDANÇAS EM TEXTOS JÁ APLICADOS:",
+        "69.1.3:solucao = portugues : Texto corrigido.",
+        "CORREÇÕES DE HRN:",
+        "69.1.1:gpd : Corte -> Corte / Laceração",
+        "T74.1:fe : Outro: Limpeza de safra em safra  -> Diário",
+        "T306.2:np : Outro:  -> 2",
+        "71.2.2:gpd : (em branco) -> Fratura osso menor",
+        "NOMES DE TAREFA:",
+        "T410.1:nomeTarefa : Operação normal (todos os modos) -> Circulação de pessoas",
+        "SEPARAÇÕES DE RISCO: nenhuma",
+      ].join("\r\n"));
+      eq(L.titulo, "Despalha 300 — Revisão do laudo"); eq(L.formato, "V13"); eq(L.recusada, false);
+      eq(L.cab.excluidos.join(","), "306.1.2,309.1.2"); eq(L.cab.aplicar, null);
+      eq(L.naoReconhecidas.length, 0, JSON.stringify(L.naoReconhecidas));
+      const e = L.itens[0]; eq(e.id, "403"); eq(e.nivel, "E"); eq(e.campo, "escopo"); eq(e.tipo, "planilha"); eq(e.texto, "");
+      eq(L.itens[1].id, "403.1"); eq(L.itens[1].nivel, "T");
+      eq(L.itens[2].texto, "Impacto da ferramenta em outro trabalhador [aprovado]");
+      eq(L.itens[3].secao, "mudancas");
+      const h = L.itens.filter(x=> x.tipoLinha === "hrn");
+      eq(h.map(x=> x.antigo).join("|"), "Corte|Outro: Limpeza de safra em safra|Outro:|(em branco)");
+      eq(h[1].novo, "Diário"); eq(h[1].id, "74.1");
+      const n = L.itens.find(x=> x.tipoLinha === "nome"); eq(n.antigo, "Operação normal (todos os modos)"); eq(n.novo, "Circulação de pessoas");
+    });
+    t("leitor V14: RISCOS A APLICAR, texto em varias linhas, propagado com dois-pontos, HRN vazio e propagado, separacoes, registro", ()=>{
+      const L = C.revRespostaLer([
+        "RELATÓRIO: Secador 200 e Mezanino 3º piso — Roteiro V14",
+        "GRUPOS APROVADOS: Texto da planilha [119.1.1, 122.1.1] | Foto compartilhada [116.1.1, 120.1.1]",
+        "RISCOS EXCLUÍDOS DE GRUPOS APROVADOS: 120.1.1",
+        "RISCOS A APLICAR (3): 119.1.1, 122.1.1, 116.1.1",
+        "TEXTOS (riscos a aplicar):",
+        "122:escopo = planilha : Ventilador de recirculação da fornalha 202, no Secador 200.",
+        "122.1:tarefa = livre : Na limpeza da fornalha, o operador desliga a recirculação.",
+        "Depois faz o bloqueio e o trabalho segue com o equipamento parado.",
+        "119.1.1:nome = propagado de 118.1.1:nome (planilha) : Queimadura da mão no topo da fornalha",
+        "MONTADOS PELA BIBLIOTECA (medidas marcadas):",
+        "122.1.1:existente : medidas prot_fixa(parcial: com abertura) | componente: o eixo",
+        "HRN:",
+        "122.1.1:gpd :  -> Fratura osso menor",
+        "119.1.1:po : Possível -> Improvável (propagado de 118.1.1)",
+        "NOMES DE TAREFA:",
+        "nenhuma troca",
+        "SEPARAÇÕES DE RISCO:",
+        "81.1.2:moverPara : 81.2",
+        "52.2.2:novaTarefa : Manutenção | O colaborador faz a manutenção. | Esporádico | 1",
+        "PROPAGAÇÕES (origem -> marcados | desmarcados):",
+        "118.1.1:nome -> 119.1.1:nome | desmarcados: nenhum",
+        "TEXTOS APROVADOS COM O BOTÃO:",
+        "116.1.1:risco (116.1.1:risco)",
+        "SEÇÃO INVENTADA:",
+        "qualquer coisa",
+      ].join("\n"));
+      eq(L.formato, "V14"); eq(L.titulo, "Secador 200 e Mezanino 3º piso");
+      eq(L.cab.aplicar.join(","), "119.1.1,122.1.1,116.1.1");
+      const tar = L.itens.find(x=> x.campo === "tarefa");
+      eq(tar.texto, "Na limpeza da fornalha, o operador desliga a recirculação.\nDepois faz o bloqueio e o trabalho segue com o equipamento parado.");
+      const pr = L.itens.find(x=> x.tipo === "propagado"); eq(pr.propagadoDe.id, "118.1.1"); eq(pr.propagadoDe.campo, "nome"); eq(pr.texto, "Queimadura da mão no topo da fornalha");
+      const g = L.itens.find(x=> x.campo === "gpd"); eq(g.antigo, ""); eq(g.novo, "Fratura osso menor");
+      eq(L.itens.find(x=> x.campo === "po").propagadoDe, "118.1.1");
+      eq(L.itens.filter(x=> x.tipoLinha === "separacao").length, 2);
+      eq(L.registro.biblioteca.length, 1); eq(L.registro.propagacoes.length, 1); eq(L.registro.botao.length, 1);
+      eq(L.naoReconhecidas.length, 2, "so a secao inventada e a linha dela");
+    });
+    t("MODELO V14 — TESTE na primeira linha: resposta recusada inteira", ()=>{
+      const L = C.revRespostaLer("MODELO V14 — TESTE (NÃO APLICAR): Secador — Roteiro V14\nTEXTOS (riscos a aplicar):\n1:escopo = livre : X");
+      eq(L.recusada, true); eq(L.itens.length, 0);
+      eq(plano("MODELO V14 — TESTE (NÃO APLICAR): Secador — Roteiro V14\nTEXTOS:\n1:escopo = livre : X", novo()).itens.length, 0);
+    });
+    t("conferencia: planilha sem texto busca no banco; com texto diferente = conflito; tipo desconhecido, sem texto, numero inexistente, HRN fora da lista = erro", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0];
+      m.laudoIA = { escopoSug:"Despalhador de milho da linha 300.", escopoSt:"pend" };
+      m.tarefas[0].riscos[0].laudoIA = { nomeSug:"Agarramento no eixo", nomeSt:"pend" };
+      const pl = plano([
+        "RESPOSTA DO ENGENHEIRO — Zebra - area Z",
+        "TEXTOS (id:campo = opção):",
+        "E1:escopo = planilha",
+        "1.1.1:nome = planilha : Agarramento no EIXO",
+        "1.1.2:nome = inventado : X",
+        "1.1.2:risco = corrigido",
+        "9.1.1:nome = livre : Y",
+        "1.1.2:solucao = ia",
+        "CORREÇÕES DE HRN:",
+        "1.1.1:gpd : (em branco) -> Fratura enorme",
+      ].join("\n"), p);
+      eq(item(pl, "1", "escopo").status, "aplicar"); eq(item(pl, "1", "escopo").fica, "Despalhador de milho da linha 300.");
+      eq(item(pl, "1.1.1", "nome").status, "conflito");
+      const e = pl.itens.filter(x=> x.status === "erro").map(x=> x.n).join(",");
+      eq(e, "5,6,7,8,10", JSON.stringify(pl.itens.map(x=> [x.n, x.status, x.motivo])));
+      ok(/tipo desconhecido/.test(pl.itens.find(x=> x.n === 5).motivo));
+      ok(/não existe/.test(pl.itens.find(x=> x.n === 7).motivo));
+      ok(/fora da lista/.test(pl.itens.find(x=> x.n === 10).motivo));
+      eq(C.revContagem(pl).aplicar, 1);
+      ok(C.revMarcadosIniciais(pl).has(item(pl, "1", "escopo").key)); ok(!C.revMarcadosIniciais(pl).has(item(pl, "1.1.1", "nome").key));
+    });
+    t("comparacao ignora espacos e pontuacao final; texto aplicado em TEXTOS = conflito; em MUDANCAS troca; excluidos ignorados; fora de RISCOS A APLICAR = conflito", ()=>{
+      const p = novo(); const r1 = p.areas[0].maquinas[0].tarefas[0].riscos[0], r2 = p.areas[0].maquinas[0].tarefas[0].riscos[1];
+      r1.laudoIA = { nomeSug:"Agarramento no eixo", nomeSt:"pend", riscoFin:"Antigo aplicado.", riscoSt:"ok" };
+      r2.laudoIA = { solucaoFin:"Solucao velha", solucaoSt:"ok" };
+      const pl = plano([
+        "RELATÓRIO: Zebra - area Z — Roteiro V14",
+        "RISCOS EXCLUÍDOS DE GRUPOS APROVADOS: 1.1.2",
+        "RISCOS A APLICAR (1): 1.1.1",
+        "TEXTOS (riscos a aplicar):",
+        "1.1.1:nome = planilha :   Agarramento  no eixo.",
+        "1.1.1:risco = livre : Texto novo.",
+        "1.2.1:nome = livre : Fora da lista",
+        "1.1.2:nome = livre : Excluido",
+        "MUDANÇAS EM TEXTOS JÁ APLICADOS:",
+        "1.1.1:solucao = troca : Nova solucao.",
+      ].join("\n"), p);
+      eq(item(pl, "1.1.1", "nome").status, "aplicar");
+      eq(item(pl, "1.1.1", "risco").status, "conflito"); ok(/já está aplicado/.test(item(pl, "1.1.1", "risco").motivo));
+      eq(item(pl, "1.2.1", "nome").status, "conflito"); ok(/RISCOS A APLICAR/.test(item(pl, "1.2.1", "nome").motivo));
+      eq(item(pl, "1.1.2", "nome").status, "ignorado"); eq(item(pl, "1.1.2", "nome").motivo, "excluído pelo engenheiro");
+      eq(item(pl, "1.1.1", "solucao").status, "aplicar");
+    });
+    t("O PONTO: aplica pelas mesmas gravacoes dos botoes, confere relendo, e a segunda vez fica tudo 'ja estava assim'", ()=>{
+      const p = novo(); const m = p.areas[0].maquinas[0], t1 = m.tarefas[0], r1 = t1.riscos[0];
+      m.laudoIA = { escopoSug:"Despalhador.", escopoSt:"pend" };
+      t1.frequencia = OUTRO; t1.frequenciaOutro = "De safra em safra";
+      const txt = [
+        "RESPOSTA DO ENGENHEIRO — Zebra - area Z",
+        "TEXTOS (id:campo = opção):",
+        "E1:escopo = planilha",
+        "1.1.1:nome = melhorado : Agarramento da mão no eixo [aprovado]",
+        "CORREÇÕES DE HRN:",
+        "1.1.1:po : (em branco) -> Possível",
+        "T1.1:fe : Outro: De safra em safra -> Diário",
+        "NOMES DE TAREFA:",
+        "T1.1:nomeTarefa : Limpeza e higienizacao -> Partida da máquina",
+      ].join("\n");
+      const pl = plano(txt, p);
+      eq(C.revContagem(pl).aplicar, 5, JSON.stringify(pl.itens.map(x=> [x.n, x.status, x.motivo])));
+      const antesRiscoEm = r1.atualizadoEm;
+      const res = C.revRespostaAplicar(pl, C.revMarcadosIniciais(pl));
+      eq(res.aplicados.length, 5); eq(res.conferidos, 5); eq(res.falhas.length + res.naoConferidos.length, 0);
+      eq(C.revContagem(pl).feito, 5, "o que foi gravado vira Aplicado agora"); eq(C.revContagem(pl).aplicar, 0); eq(C.revMarcaveis(pl).length, 0, "sem caixa: nao grava duas vezes");
+      ok(/a aplicar 5 /.test(C.revRelatorioTexto({ plano:pl, resultado:res, ponto:true })), "o relatorio conta a previa, nao o depois");
+      eq(m.laudoIA.escopoFin, "Despalhador."); eq(m.laudoIA.escopoSt, "ok");
+      eq(r1.laudoIA.nomeFin, "Agarramento da mão no eixo"); eq(r1.laudoIA.nomeSt, "edit"); eq(r1.laudoIA.nomeEd, "Agarramento da mão no eixo");
+      eq(r1.po, "Possível"); ok(r1.hrnDecididoEm, "HRN do risco marcado como decidido"); ok(r1.atualizadoEm && r1.atualizadoEm !== antesRiscoEm);
+      eq(t1.frequencia, "Diário"); eq(t1.frequenciaOutro, ""); ok(t1.hrnDecididoEm);
+      eq(t1.tarefa, "Partida da máquina"); eq(t1.tarefaOutro, "", "nome da lista: sem Outro");
+      const pl2 = plano(txt, p);
+      eq(C.revContagem(pl2).igual, 5, JSON.stringify(pl2.itens.map(x=> [x.n, x.status, x.motivo])));
+      eq(C.revContagem(pl2).aplicar + C.revContagem(pl2).conflito, 0);
+    });
+    t("HRN com antigo diferente do banco = conflito desmarcado mostrando os dois; nome livre vira Outro; separacao = fazer manualmente", ()=>{
+      const p = novo(); const t1 = p.areas[0].maquinas[0].tarefas[0];
+      const pl = plano([
+        "RESPOSTA DO ENGENHEIRO — Zebra - area Z",
+        "CORREÇÕES DE HRN:",
+        "T1.1:np : 3 -> 4",
+        "NOMES DE TAREFA:",
+        "T1.1:nomeTarefa : Limpeza e higienizacao -> Desembuchar rolos",
+        "SEPARAÇÕES DE RISCO:",
+        "1.1.2:moverPara : 1.2",
+      ].join("\n"), p);
+      const np = item(pl, "1.1", "np"); eq(np.status, "conflito"); ok(/"2"/.test(np.motivo) && /"3"/.test(np.motivo), np.motivo);
+      const nm = item(pl, "1.1", "nomeTarefa"); eq(nm.status, "aplicar"); eq(nm.valor.tarefa, OUTRO); eq(nm.valor.outro, "Desembuchar rolos");
+      eq(pl.itens.find(x=> x.tipoLinha === "separacao").status, "manual");
+      const r = C.revRespostaAplicar(pl, C.revMarcadosIniciais(pl));
+      eq(t1.numPessoas, "2", "conflito desmarcado nao grava"); eq(t1.tarefa, OUTRO); eq(t1.tarefaOutro, "Desembuchar rolos"); eq(r.aplicados.length, 1);
+    });
+    t("mais de 3 conflitos de conferencia: aviso de numeracao; relatorio em texto traz contagens, conflitos, erros e separacoes", ()=>{
+      const p = novo();
+      const pl = plano([
+        "RESPOSTA DO ENGENHEIRO — Zebra - area Z",
+        "CORREÇÕES DE HRN:",
+        "1.1.1:gpd : Corte -> Fatalidade", "1.1.2:gpd : Corte -> Fatalidade", "1.2.1:gpd : Corte -> Fatalidade", "1.1.1:po : Certo -> Possível",
+        "9.9.9:gpd : (em branco) -> Fatalidade",
+        "SEPARAÇÕES DE RISCO:", "1.1.2:moverPara : 1.2",
+      ].join("\n"), p);
+      eq(C.revContagem(pl).conflito, 4); ok(/numeração pode ter mudado/.test(pl.avisos.join(" ")));
+      const rel = C.revRelatorioTexto({ plano:pl, resultado:null, marcados:new Set(), ponto:true, progAntes:"", progDepois:"" });
+      ok(/conflitos 4/.test(rel) && /erros 1/.test(rel) && /Separações a fazer manualmente \(1\)/.test(rel) && /Antes da revisão: Zebra - area Z/.test(rel), rel);
+    });
+    t("diferenca por palavra marca o que entra e o que sai", ()=>{
+      const h = C.revDiffHtml("Risco de confusões nos dedos", "Risco de contusões nos dedos");
+      ok(h.indexOf('<del class="rev-sai">confusões</del>') >= 0 && h.indexOf('<ins class="rev-entra">contusões</ins>') >= 0, h);
+    });
+    STATE.projetosSimples = salvo;
   }
 
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");

@@ -181,6 +181,8 @@ function novoAparelho(nome, nuvem){
     "onedriveArquivoMudouNaNuvem","onedriveMesmaVersaoPeloTamanho","onedrivePrecisaBaixarFotos",
     "aplicarAtualizacaoRemota","__listasIrmasDe","__moverItemEntrePais",
     "__onedriveMesclarItemNovoInterno","onedriveMesclarItemNovo","completarFotosDeItem",
+    "aplicarFotosTrocadas","fotoIdParaTroca", // 10/12/2026: foto substituida chega ao outro aparelho -- ENSAIO 42
+    "copiaIrmaJaConferida","marcarCopiaIrmaConferida","onedriveMesclarCopiaIrma", // 08/12/2026: copia irma mais nova
     "localizarItemLocal","onedriveRegistrarAssinaturaDeDownload",
     "onedriveItemLocalNoLugarDoDescritor","onedriveItemJaConvergido",
     "onedriveConteudoJaEnviado","onedriveColetarArquivosDaArvore",
@@ -1184,14 +1186,27 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
       const cls = vm.runInContext("onedriveClassificarNovosSimples(__arv)", A.ctx);
       const propostos = [...(cls.pequenos||[]), ...(cls.grandes||[])];
       const daVelha = propostos.filter(d => String(d.caminho||"").includes(pastaVelha));
-      checar("a varredura IGNORA a pasta parada (nao propoe nada de la)",
-        daVelha.length === 0, daVelha.length + " itens propostos da pasta antiga: " +
-        daVelha.slice(0,2).map(d=>d.caminho).join(" | "));
+      /* 08/12/2026: antes a regra era "nunca propor nada da pasta parada" --
+         e era exatamente isso que escondia o laudo gravado na pasta antiga
+         (ver ensaio 41). Agora a pasta parada e so CONFERIDA: cada copia
+         diferente e proposta como copia irma, uma vez, e a mesclagem so
+         aplica se ela for mais nova. */
+      checar("a varredura so CONFERE a pasta parada (copia irma), nunca a trata como item novo nem como versao principal",
+        daVelha.length > 0 && daVelha.every(d => d.copiaIrma === true), daVelha.length + " itens propostos da pasta antiga; sem marca de copia irma: " +
+        daVelha.filter(d => !d.copiaIrma).slice(0,2).map(d=>d.caminho).join(" | "));
     }
 
     const r = await rodarAteParar(A, 10);
     checar("A volta ao silencio mesmo com a pasta duplicada la", r.parou,
       "transferencias por ciclo: " + r.hist.join(", "));
+    {
+      A.ctx.__arv = montarArvore(nuvem, A);
+      const cls2 = vm.runInContext("onedriveClassificarNovosSimples(__arv)", A.ctx);
+      const daVelha2 = [...(cls2.pequenos||[]), ...(cls2.grandes||[])].filter(d => String(d.caminho||"").includes(pastaVelha));
+      checar("depois de conferida uma vez, a pasta parada nao e mais proposta", daVelha2.length === 0, daVelha2.length + " itens");
+      checar("a copia velha da pasta parada nao passou por cima de nada (nome do projeto segue o atual)",
+        vm.runInContext("STATE.projetosSimples[0].areas[0].maquinas[0].nome", A.ctx).indexOf("nome antigo") < 0);
+    }
     checar("nada foi APAGADO da nuvem (as copias continuam intactas)",
       [...nuvem.arquivos.keys()].filter(c=>c.includes(pastaVelha)).length === copiados,
       [...nuvem.arquivos.keys()].filter(c=>c.includes(pastaVelha)).length + " de " + copiados);
@@ -2702,6 +2717,107 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     await ciclo(A); await ciclo(B);
     checar("e a sincronizacao PARA depois (pasta partida nao gera vaivem eterno)",
       nuvem.transferencias === 0, "transferencias=" + nuvem.transferencias);
+  }
+  console.log("\n" + L + "\nENSAIO 41 - laudo aplicado no aparelho que grava na pasta ANTIGA do projeto chega ao outro (08/12/2026)\n" + L);
+  {
+    /* RELATADO EM CAMPO (08/12/2026): "quando um laudo e aplicado em um
+       computador, os textos aplicados nao aparecem nos outros aparelhos".
+       O projeto foi renomeado (Corteva Agriscience -> Vylor) e um aparelho
+       sem assinatura subiu tudo numa pasta com o nome novo. O computador
+       continuou gravando na pasta antiga (o endereco de envio nao muda com o
+       nome), mas os outros aparelhos leem a pasta do nome atual e, no arquivo
+       repetido, valia so a copia dela -- a velha. */
+    const nuvem = novaNuvem();
+    const A = novoAparelho("A", nuvem);
+    const B = novoAparelho("B", nuvem);
+    const p = arvoreExemplo(1, 1, 1, 2, false);
+    p.empresa = "Corteva Agriscience";
+    A.ctx.STATE.projetosSimples = [p];
+    await rodarAteParar(A, 10);
+    await rodarAteParar(B, 12);
+    const suf = String(p.id).slice(-6);
+    const pastaAntiga = "Corteva Agriscience (" + suf + ")", pastaNova = "Vylor (" + suf + ")";
+
+    /* Renomeia nos dois aparelhos (sem mexer em carimbo: nada sobe por isso). */
+    vm.runInContext("STATE.projetosSimples[0].empresa = 'Vylor';", A.ctx);
+    vm.runInContext("STATE.projetosSimples[0].empresa = 'Vylor';", B.ctx);
+    /* Um terceiro aparelho sem assinatura sobe tudo na pasta do nome novo. */
+    for(const [caminho, arq] of [...nuvem.arquivos]){
+      if(caminho.indexOf("/" + pastaAntiga + "/") < 0) continue;
+      nuvem.put(caminho.replace("/" + pastaAntiga + "/", "/" + pastaNova + "/"), arq.texto);
+    }
+    await rodarAteParar(A, 10);
+    await rodarAteParar(B, 12);
+
+    /* O computador (A) aplica o laudo de um risco: sobe para a pasta ANTIGA. */
+    vm.runInContext(`(function(){ var r = STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0];
+      r.laudoIA = { riscoSt:"ok", riscoFin:"Texto aplicado no computador" }; r.atualizadoEm = agoraSync(); })()`, A.ctx);
+    await rodarAteParar(A, 10);
+    const idR = vm.runInContext("STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0].id", A.ctx);
+    const naAntiga = [...nuvem.arquivos.keys()].find(c => c.includes("/" + pastaAntiga + "/") && c.endsWith("/risco_" + idR + ".json"));
+    checar("preparacao: o A gravou o laudo na pasta antiga (o endereco de envio nao muda com o nome)",
+      !!naAntiga && nuvem.arquivos.get(naAntiga).texto.indexOf("Texto aplicado no computador") > 0);
+    const naNova = [...nuvem.arquivos.keys()].find(c => c.includes("/" + pastaNova + "/") && c.endsWith("/risco_" + idR + ".json"));
+    checar("preparacao: a pasta do nome novo tem a copia VELHA do mesmo risco",
+      !!naNova && nuvem.arquivos.get(naNova).texto.indexOf("Texto aplicado no computador") < 0);
+
+    await rodarAteParar(B, 12);
+    const fin = vm.runInContext(`(function(){ var r = STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0];
+      return (r.laudoIA && r.laudoIA.riscoFin) || ""; })()`, B.ctx);
+    checar("O PONTO: o laudo aplicado no computador aparece no outro aparelho", fin === "Texto aplicado no computador", "B=" + fin);
+
+    /* Continua no B (o celular) e volta ao A. */
+    vm.runInContext(`(function(){ var r = STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[1];
+      r.laudoIA = { riscoSt:"edit", riscoFin:"Continuado no celular" }; r.atualizadoEm = agoraSync(); })()`, B.ctx);
+    await rodarAteParar(B, 12);
+    await rodarAteParar(A, 10);
+    const finA = vm.runInContext(`(function(){ var r = STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[1];
+      return (r.laudoIA && r.laudoIA.riscoFin) || ""; })()`, A.ctx);
+    checar("e o que foi continuado no outro aparelho volta para o computador", finA === "Continuado no celular", "A=" + finA);
+
+    nuvem.transferencias = 0;
+    await ciclo(A); await ciclo(B); await ciclo(A); await ciclo(B);
+    checar("e a sincronizacao PARA depois (duas pastas nao geram vaivem)", nuvem.transferencias === 0, "transferencias=" + nuvem.transferencias);
+    checar("nada foi apagado da pasta antiga", [...nuvem.arquivos.keys()].some(c => c.includes("/" + pastaAntiga + "/")));
+  }
+  console.log("\n" + L + "\nENSAIO 42 - foto substituida em Outras fotos chega ao outro aparelho, no mesmo lugar (10/12/2026)\n" + L);
+  {
+    /* PEDIDO DE CAMPO (10/12/2026): substituir a foto da copia de um
+       equipamento pela do equipamento novo. A lista de outras fotos que vem
+       da nuvem so entra quando traz MAIS fotos -- trocar deixa a contagem
+       igual. A troca anotada (fotosTrocadas) e o que a leva ao outro aparelho. */
+    const nuvem = novaNuvem();
+    const A = novoAparelho("A", nuvem);
+    const B = novoAparelho("B", nuvem);
+    const foto = (c, n)=> "data:image/jpeg;base64," + c.repeat(n);
+    const F1 = foto("B", 3000), F2 = foto("C", 3100), F3 = foto("D", 3200), N = foto("E", 3300), N2 = foto("G", 3400);
+    const p = arvoreExemplo(1, 1, 1, 2, false);
+    p.empresa = "TrocaFoto";
+    p.areas[0].maquinas[0].tarefas[0].riscos[0].fotosOutras = [F1, F2, F3];
+    p.areas[0].maquinas[0].tarefas[0].riscos[1].fotosOutras = [F1, F2, F3];
+    A.ctx.STATE.projetosSimples = [p];
+    await rodarAteParar(A, 10);
+    await rodarAteParar(B, 12);
+    const idsEm = (ap, i)=> vm.runInContext(`STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[${i}].fotosOutras.map(fotoIdParaTroca).join("|")`, ap.ctx);
+    const id = s=>{ A.ctx.__s = s; return vm.runInContext("fotoIdParaTroca(__s)", A.ctx); };
+    checar("preparacao: o B recebeu as tres fotos dos dois riscos", idsEm(B, 0) === [F1,F2,F3].map(id).join("|") && idsEm(B, 1) === idsEm(B, 0));
+
+    /* Risco 0: substituida pela tela nova (anota a troca). Risco 1: apagada e
+       posta outra no lugar (sem anotacao) -- o jeito de antes. */
+    A.ctx.__f = { F1, F2, F3, N, N2 };
+    vm.runInContext(`(function(){ var t = STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0];
+      var r = t.riscos[0]; r.fotosOutras = [__f.F1, __f.N, __f.F3];
+      r.fotosTrocadas = [{ de: fotoIdParaTroca(__f.F2), para: fotoIdParaTroca(__f.N), em: 1 }]; r.atualizadoEm = agoraSync();
+      var s = t.riscos[1]; s.fotosOutras = [__f.F1, __f.F3, __f.N2]; s.atualizadoEm = agoraSync(); })()`, A.ctx);
+    await rodarAteParar(A, 10);
+    await rodarAteParar(B, 12);
+    checar("O PONTO: a foto substituida chega ao B, no mesmo lugar, e as outras ficam", idsEm(B, 0) === [F1,N,F3].map(id).join("|"), "B=" + idsEm(B, 0));
+    checar("apagar e por outra continua nao chegando (a lista nunca e trocada com a mesma quantidade)", idsEm(B, 1) === [F1,F2,F3].map(id).join("|"), "B=" + idsEm(B, 1));
+    checar("o A ficou como estava", idsEm(A, 0) === [F1,N,F3].map(id).join("|"));
+
+    nuvem.transferencias = 0;
+    await ciclo(A); await ciclo(B); await ciclo(A); await ciclo(B);
+    checar("e a sincronizacao PARA depois (a troca nao gera vaivem)", nuvem.transferencias === 0, "transferencias=" + nuvem.transferencias);
   }
   console.log("\n" + L);
   console.log(falhas ? "ENSAIOS: " + falhas + " FALHA(S)" : "ENSAIOS: TODOS OK");

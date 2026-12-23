@@ -64,6 +64,640 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 16/12/2026 17:12
+
+**Vários laudos separados, um PDF por área.**
+
+- Imprimir › Ajustes › Área do laudo: botão "Vários laudos separados". Marque as áreas (como em "Unir áreas") e toque em Preparar.
+- O app monta o laudo de cada área sozinha e abre a janela de impressão com o nome do arquivo já sugerido ("Laudo NR-12 - Empresa - Área"). "Salvar todos em sequência" abre uma janela atrás da outra, com 3 segundos entre elas e botão Parar; "Salvar de novo" refaz uma área.
+- Ao fechar, volta o laudo que estava aberto. Sem .zip: o navegador salva um PDF por janela de impressão.
+
+## 16/12/2026 08:59
+
+**Aplicar a resposta da revisão do laudo direto no app.**
+
+- Aba IA › Textos do laudo: bloco novo "Aplicar resposta da revisão", abaixo da planilha. Cole o texto do botão "Copiar minha resposta" do relatório (Roteiro V13 ou V14) ou abra o .txt e toque em "Ler resposta".
+- Nada é gravado na leitura. A prévia mostra cada item com a situação (a aplicar, já estava assim, conflito, erro, ignorado, fazer manualmente), o "Hoje" e o "Fica" com o que entra e o que sai destacados, filtro por situação e caixa de marcar. Conflitos vêm desmarcados; erros não podem ser aplicados.
+- Ao aplicar: confirma, avisa se o app estiver aberto em outra aba, resolve os números de novo, salva o ponto de restauração "Antes da revisão: <título>", grava pelas mesmas gravações dos botões da Revisão (sem a revisão de português da IA), confere relendo o banco e mostra o progresso do laudo antes e depois, com "Copiar relatório da aplicação".
+- Separação de risco (mover risco ou criar tarefa) fica listada para fazer à mão. Resposta do modelo de teste é recusada.
+
+## 15/12/2026 11:20
+
+- Instruções da planilha da IA: com a chave "Permitir que a IA reavalie itens já aplicados" ligada, a IA responde também os campos já decididos no app, com o melhor texto possível (antes a regra nova de deixá-los em branco contradizia esse modo).
+
+## 15/12/2026 10:57
+
+- Miniaturas das fotos da planilha da IA passam de 420 px / qualidade 0,55 para 800 px / qualidade 0,7: a IA enxerga melhor proteção, abertura e fixação. Cada foto fica cerca de 3 vezes maior.
+
+## 15/12/2026 10:42
+
+**Planilha da IA faz o trabalho da revisão por área.**
+
+- Exportação: sai um .zip com a planilha e a pasta "fotos" (miniaturas de 420 px nomeadas pelo ID da linha). Colunas novas de leitura: Nº no app, Nº de pessoas, Estimado pelo app, Fotos do risco, Foto do equipamento, Foto compartilhada com e as seis "No app - ..." (texto que já está no app, com a situação).
+- Colunas novas de resposta, com lista suspensa (aba LISTAS): Nome da tarefa, Frequência (FE) e Nº de pessoas (NP) só na primeira linha de cada tarefa; Grau do dano e Probabilidade em todas as linhas com risco; Origem do HRN; Pendência.
+- Importação: aplica nome da tarefa, FE, NP, Grau do dano e Probabilidade (o HRN é sempre calculado pelo app). Valor fora da lista é recusado só naquela célula. HRN marcado como decidido por você não muda. Os textos importados guardam a origem "planilha" e a data. A Pendência vira nota no cartão da Revisão. Relatório detalhado na aba IA. Antes de importar, o app salva um ponto de restauração. Aceita a planilha ou o .zip inteiro.
+- Marca "decidido por você": gravada quando você muda Probabilidade ou Grau do dano no Laudo, ou FE, NP, Grau do dano ou Probabilidade de um item já existente no formulário.
+- Instruções da planilha (COMO PREENCHER): colunas "No app" como referência obrigatória, coerência com os campos do risco, fotos, textos padrão do engenheiro, nome da tarefa, regras do HRN, conflitos decididos sem perguntar, camadas de 1º a 8º e conferência final por linha.
+
+## 13/12/2026 16:28
+
+**Busca da Revisão pelo número do item.**
+
+- O campo de busca da Revisão aceita o número do item, como aparece no cartão: "124.1.1" acha esse risco; "124" acha os riscos do equipamento 124 e "124.1" os da atividade 1 dele ("12" não traz o 124). A busca por texto continua igual.
+- Quando o número existe mas está fora do que a lista mostra, aparece um quadro vermelho acima da lista com o motivo de cada item: área não marcada para o laudo, filtro de área, equipamento ou tarefa, ou outra aba de situação. O cartão continua abrindo o item.
+- Número que não existe em nenhum projeto: a tela diz isso, em vez de "Nada neste filtro".
+- Ícone "i" no quadro com a explicação e exemplos.
+
+## 11/12/2026 18:46
+
+**Backup que busca sozinho as fotos que faltam.**
+
+- Quando o backup termina e percebe que faltou foto (foto que não está no aparelho ou item marcado com foto perdida), o app roda sozinho o "Devolver fotos — o projeto inteiro", sem perguntar: pontos de restauração e nuvem.
+- Se a recuperação trouxer alguma foto, o arquivo é gerado de novo já com ela, e só esse é entregue (um arquivo só). Se nada voltar, entrega o da primeira passada.
+- A tela de Backup mostra quantas fotos a recuperação automática devolveu e o que continua faltando.
+- O botão "Devolver fotos" continua igual quando tocado à mão (com a pergunta).
+
+## 11/12/2026 18:27
+
+**Backup completo que sai em qualquer tamanho e pasta local com as fotos.**
+
+- Exportar backup: o arquivo é montado item por item, lendo do banco só as fotos de cada item e soltando-as em seguida. Antes, todas as fotos iam para a memória de uma vez e o navegador não aguentava o volume atual (2 GB+).
+- Foto que não está no aparelho (perdida ou ainda não baixada) não interrompe mais o backup: ele termina, e a lista do que ficou de fora aparece na tela de Backup e na última linha do arquivo. O formato do arquivo é o mesmo; a importação não muda.
+- Pasta local: quando o OneDrive segura o arquivo temporário e a troca de nome falha, o item é gravado direto no nome final. Antes, 591 arquivos ficaram só como ".tmp" e eram regravados a cada 2 minutos, sem nunca terminar.
+- Pasta local: as fotos passam a ser gravadas em Backup/Fotos, uma imagem por foto, só no computador, cerca de 40 a cada 2 minutos. Nunca são apagadas dali.
+- Tela de Backup: texto da pasta corrigido ("as fotos vão junto" deixou de ser verdade em setembro), com ajuda "i" e exemplo na pasta e no backup completo.
+
+## 11/12/2026 17:56
+
+**Sincronização automática que não para.**
+
+- O app aberto o dia todo no computador só enviava e recebia ao tocar em "Sincronizar agora".
+- Causa 1: um pedido à Microsoft pendurado (computador que dormiu, rede que caiu) deixava presa a trava da rodada automática até fechar o app. Agora uma rodada parada há 10 minutos, sem avançar, é liberada e anotada no histórico.
+- Causa 2: com a janela minimizada ou atrás de outra, nada sincronizava. No computador, o ciclo de 2 minutos agora roda também com a janela escondida; ao voltar para o app, o recebimento confere na hora. Celular e tablet não mudam.
+- Nenhuma regra de envio ou de recebimento mudou: só foi acrescentado o vigia e os gatilhos.
+
+## 11/12/2026 16:12
+
+**Diagnóstico da sincronização: registra por que a verificação da nuvem falha.**
+
+- O celular parou de conferir a nuvem em 10/12 e o erro era engolido em silêncio. Agora o app anota onde e qual foi o erro.
+- O diagnóstico mostra a última verificação completa e a última falha; o retrato leva os mesmos dados.
+- Só registro: nenhuma decisão da sincronização mudou.
+
+## 11/12/2026 12:09
+
+**Diagnóstico da sincronização: botão “Enviar retrato para análise (só texto)”.**
+
+- Manda para o OneDrive (pasta Diagnostico) um arquivo pequeno com, de cada item do Simplificado, o id, a data de alteração, a situação dos textos do laudo e o que o aparelho viu por último na nuvem. Sem fotos e sem os textos.
+- Serve para descobrir por que o celular não recebe os textos aplicados no computador: o backup completo, com fotos, é grande demais para sair do celular.
+- Só leitura: não muda nada no aparelho nem na sincronização.
+
+## 11/12/2026 11:19
+
+**Escopo e tarefa sem risco no laudo saem da conta das áreas.**
+
+- Equipamento ou tarefa sem nenhum risco não aparece na Revisão (ela é por risco), mas o escopo e a tarefa dele contavam como “sem texto” ou “a revisar” no cartão da área — números que não se achavam em lugar nenhum. Caso real: Tanque calda TNK-016 (Tratamento Químico), 2 “sem texto”.
+- Agora esses textos ficam fora da conta e aparecem à parte: “· N textos de equipamento/tarefa sem risco (fora da conta)”.
+- Equipamento ou tarefa cujos riscos estão todos desativados: o escopo e a tarefa saem junto, na conta dos desativados.
+
+## 11/12/2026 11:13
+
+**Risco fora do laudo (desativado) sai das contas de revisão e vira métrica própria.**
+
+- Nos cartões de projeto e área (aba Áreas), os textos do risco desativado não entram em aplicados, a revisar, sem texto nem no total. A linha ganha “· N riscos desativados (M textos fora da conta)”.
+- Na Revisão, o risco desativado sai de Linhas, A decidir, Resolvidos e Dúvidas, dos filtros de pendência e do “Próximo pendente”. Aparece o quadro “Desativados” com a quantidade. No filtro “Todos” ele continua visível, com a faixa vermelha.
+- Escopo e tarefa continuam contando: valem para os outros riscos da máquina.
+
+## 11/12/2026 09:30
+
+**Aplicar em vários usa a largura da tela no computador e no tablet deitado.**
+
+- A folha cresce até quase a tela toda (tela de 900 px ou mais) e os grupos ficam lado a lado: 2 colunas, ou 3 em tela de 1300 px ou mais. Sem agrupamento, as linhas é que ficam lado a lado.
+- No celular nada muda.
+
+## 11/12/2026 09:21
+
+**Aplicar em vários mais prático: começa pela área, filtro que limpa a tela e miniaturas.**
+
+- A lista começa só com a área do item. As outras áreas ficam no botão “Mostrar outras áreas (N)”; ao voltar, sai da marcação o que é de outra área.
+- O filtro esconde também os grupos e as seções que ficaram sem nenhuma linha (antes sobravam os cabeçalhos vazios). Sem resultado, aparece “Nada encontrado com esse filtro”. “Marcar todos” marca só o que está à vista. O texto do filtro continua ao trocar o agrupamento ou as áreas.
+- Cada linha mostra a miniatura da foto do equipamento e, no risco, a do risco. Nos “Demais” de todas as áreas não há miniatura, para a tela não ficar pesada.
+
+## 11/12/2026 09:13
+
+**Aplicar em vários: nome do equipamento com erro de digitação não esconde mais o item.**
+
+- Antes, “Cuba Lumialza 100” e “Cuba Lumiaza 200” (falta um “l”) contavam como equipamentos diferentes, e o risco igual da 200 ficava em “Mostrar os demais”.
+- Agora o nome com 1 letra de diferença (2 em nome de 10 letras ou mais) aparece em “Parecidos — confira”, com o aviso “nome do equipamento (quase igual — confira a grafia)”. Nome com menos de 5 letras continua tendo que ser idêntico.
+
+## 10/12/2026 20:05
+
+**Tirar um risco do laudo sem apagar (desativar).**
+
+- Nos 3 pontos do cartão do Laudo: “Tirar do laudo (desativar)”, com confirmação. O risco continua no app com textos, fotos, HRN e número, mas não sai no Excel, no Word nem na impressão do laudo.
+- O cartão fica apagado, com uma faixa vermelha discreta na diagonal e a etiqueta “Fora do laudo”. Na tela do risco aparece o aviso, com o “i” de ajuda e o botão “Voltar para o laudo” (também nos 3 pontos).
+- A numeração não muda: enquanto o risco estiver fora, o laudo pula o número dele. Sincroniza entre aparelhos como qualquer dado do risco.
+
+## 10/12/2026 19:42
+
+**Aplicar em vários: sugestão da IA igual, ainda sem aplicar, não esconde mais o item.**
+
+- Antes, um item cuja sugestão da IA (aguardando decisão) era igual ao texto aplicado ia para “Mostrar os demais” como “Já tem este mesmo texto” — mesmo sendo do mesmo dado de campo. Caso real: escopo da Centrífuga TRT100 não sugeria a TRT200.
+- Agora ele aparece em “Mesmo dado de campo” (ou “Parecidos”), com o aviso “A sugestão da IA dele já é este texto — falta aplicar”. “Já tem este mesmo texto” fica só para quem já tem o texto aplicado, editado ou recusado.
+
+## 10/12/2026 19:11
+
+**Ícone de ajuda nos pontos da Revisão do laudo que não se explicavam.**
+
+- Novo “i” discreto, com texto simples e exemplo, em: escolha do texto do laudo (cartões Campo / Sugestão da IA / Seu texto), Copiar de outro, Não existente, checklist do que existe, biblioteca de medidas e Sugestão do app, Nível de desempenho requerido (PLr/Categoria), Plaqueta e Ler a plaqueta com IA, Dúvida da IA e Baseada em.
+- A ajuda começa fechada, vale só para a linha em que foi aberta e não grava nada.
+- Dúvida da IA e Baseada em: a explicação, que antes só aparecia passando o mouse (e não existia no celular), agora abre pelo ícone.
+
+## 10/12/2026 12:16
+
+**Substituir foto em campo.**
+
+- Em "Outras fotos" (da máquina e do risco), cada foto tem um botão de troca
+  no canto de baixo. Toca, escolhe Câmera ou Galeria, e a foto nova entra no
+  mesmo lugar da antiga — a ordem e a escolha de fotos do laudo continuam.
+  Pensado para depois de duplicar um equipamento: a cópia vem com as fotos do
+  original, e as do original nunca mudam.
+- A troca chega aos outros aparelhos: o item anota qual foto foi trocada por
+  qual, e o aparelho que recebe só troca exatamente aquela foto, e só quando a
+  nova chegou de verdade. Apagar e pôr outra continua não chegando (a lista
+  que vem da nuvem nunca diminui nem é trocada com a mesma quantidade de fotos).
+- Na Foto Geral e na Plaqueta, a troca pelos botões de câmera/galeria que já
+  existiam passa a manter a foto escolhida para o laudo nos riscos da máquina.
+- Ícone "i" ao lado de "Outras fotos" com a explicação e um exemplo.
+
+## 09/12/2026 00:41
+
+**Correção única dos textos antigos: inclui a descrição de campo da tarefa e
+da máquina.**
+
+- O acento que faltava ("maquina", "proxima", "frequencia"...) também é
+  corrigido na descrição de campo da tarefa e da máquina, que vai para o
+  laudo quando não há texto aplicado. O nome da máquina e da tarefa continua
+  intocado (forma o endereço dos arquivos na nuvem); máquina sem nome também
+  fica com a descrição como está, porque nela a descrição faz as vezes de nome.
+
+## 09/12/2026 00:39
+
+**Aplicar em vários: ícone de ajuda.**
+
+- Um "i" discreto no canto do título abre a explicação da tela em linguagem
+  simples, com exemplos: o que é "Mesmo dado de campo", "Parecidos — confira"
+  e "Mostrar os demais", e o que acontece com quem já tem texto.
+- Abre fechada; tocar de novo no "i" esconde. As marcações e a rolagem da
+  lista não se perdem.
+
+## 09/12/2026 00:29
+
+**Textos antigos corrigidos de uma vez, sem botão: concordância e acentos.**
+
+- Sai o quadro "Concordância dos textos antigos" (Laudo, aba IA) com o botão
+  de corrigir. No lugar, a correção roda sozinha, uma única vez em cada
+  aparelho, logo depois de ele receber as novidades da nuvem.
+- Corrige "instalada em o eixo" para "instalada no eixo" (e "de a", "a o")
+  nos textos de campo, nas sugestões e também nos textos já aplicados no
+  laudo — que continuam aplicados.
+- Corrige acento que faltava em palavras que não existem sem ele ("nao",
+  "valvula", "protecao", "possivel", "Risco Ergonomico"...), nos textos do
+  laudo e nos textos de campo do risco. Palavra que existe dos dois jeitos
+  (esta/está, inicio/início) não é tocada. Nome de máquina, tarefa, área e
+  projeto também não (mudaria o endereço dos arquivos na nuvem).
+- Antes de mexer, salva um ponto de restauração. Projeto arquivado não é
+  tocado. Um aviso diz quantas correções foram feitas.
+
+## 08/12/2026 23:29
+
+**Aplicar em vários: os compatíveis aparecem primeiro.**
+
+- A lista abre só com os itens em que a mesma resposta serve:
+  - **Mesmo dado de campo**: o levantamento de campo é igual ao do item de
+    origem (equipamento sem a TAG, tipo, descrições, medidas marcadas). Tem
+    "Marcar todos".
+  - **Parecidos — confira**: mesmo equipamento (e mesma tarefa ou mesmo
+    risco), mas com algum dado de campo diferente — a tela diz qual — ou com
+    o texto citando algo que é só da origem (ex.: "Secador 100" indo para o
+    Secador 300).
+- O resto fica no botão "Mostrar os demais". O filtro de texto procura em
+  todos.
+- Item que já tem exatamente esse texto não é oferecido de novo.
+- O aviso "Já tem texto — será substituído" deixou de grudar no texto ao lado.
+
+## 08/12/2026 23:13
+
+**Biblioteca de medidas: "instalada em o eixo" vira "instalada no eixo".**
+
+- O modelo da biblioteca já fazia a contração desde 10/09/2026, mas os riscos
+  montados antes disso guardaram o texto antigo ("instalada em o eixo",
+  "existente de a esteira", "acesso a o sensor"), que seguia para a mitigação
+  existente, a solução proposta e o laudo.
+- Novo em Laudo, aba IA: "Concordância dos textos antigos". Mostra quantos
+  textos têm o erro, com exemplos de antes e depois, e corrige com
+  confirmação. Só muda a preposição antes do componente do risco; nenhuma
+  outra palavra. Texto que já está no laudo só muda se você marcar a opção, e
+  continua aplicado. Projeto arquivado não é tocado.
+- Frase da função de segurança (PLr): faltava a preposição antes do
+  componente em 11 medidas ("o movimento perigoso a correia deve parar"
+  passa a "o movimento perigoso da correia deve parar"; "de acesso o eixo"
+  passa a "de acesso ao eixo").
+
+## 08/12/2026 22:25
+
+**Sincronização: o laudo revisado num aparelho passa a aparecer nos outros
+(ex.: começar no computador e continuar no celular).**
+
+- Causa: o projeto foi renomeado (Corteva Agriscience para Vylor) e ficou com
+  duas pastas na nuvem. Um aparelho continuava gravando na pasta antiga, e os
+  outros só liam a pasta nova quando o mesmo item existia nas duas. Na nuvem
+  havia 68 itens (máquinas, tarefas e riscos, quase todos com texto de laudo
+  aplicado) com a versão mais nova só na pasta antiga.
+- Agora, quando o mesmo item existe nas duas pastas com conteúdo diferente, o
+  aparelho confere também a cópia da pasta antiga (uma vez) e fica com a mais
+  nova pela data de edição. Nada é apagado e a versão mais nova nunca é
+  trocada por uma mais velha.
+- O aparelho que recebe a versão mais nova a regrava na pasta principal; a
+  partir daí todos os aparelhos se acertam sozinhos.
+- Primeira sincronização depois da atualização: confere uma vez as cópias
+  repetidas (cerca de 1.500 arquivos pequenos de texto, poucos MB).
+
+## 06/12/2026 18:09
+
+**Laudo: usar uma foto do equipamento como foto do risco.**
+
+- Ao abrir uma foto do equipamento no visualizador aparecem os botões "Usar
+  no laudo deste risco como 1ª foto / 2ª foto", iguais aos das fotos do
+  risco. A foto passa a sair no laudo impresso desse risco e nas miniaturas
+  RISCO / RISCO 2, e fica marcada como LAUDO 1/2 na faixa.
+- A foto NÃO é copiada: o risco só aponta para ela, que continua guardada uma
+  vez, no equipamento. Nada duplica na galeria, no Word nem na nuvem.
+- O apontamento é pela própria foto, não pela posição: apagar ou reordenar
+  fotos do equipamento nunca troca a foto do laudo por outra. Se ela for
+  apagada, o laudo volta à regra de sempre. Girar a foto mantém a escolha.
+- O Excel da Corteva continua com a foto principal do risco na coluna da
+  foto do risco.
+
+## 06/12/2026 17:56
+
+**Visualizador de fotos: zoom com a rolagem do mouse e X vermelho.**
+
+- Com o mouse sobre a foto, a rolagem aproxima e afasta, no ponto onde está
+  o cursor. Com zoom, arrastar a foto leva a qualquer região dela. No
+  celular, dois dedos fazem o mesmo. Duplo clique alterna entre aproximar e a
+  foto inteira; "Ajustar à tela" (ou Esc) volta à foto inteira.
+- O zoom é só para olhar: nada é gravado. Trocar de foto volta ao tamanho
+  normal.
+- Apertar "Recortar com zoom" com a foto ampliada já abre o recorte no
+  trecho que estava na tela.
+- O botão de fechar (X) do visualizador fica vermelho, no canto superior
+  direito.
+
+## 06/12/2026 17:02
+
+**Fotos do laudo: girar funcionando, recorte com zoom e foto maior na tela.**
+
+- Girar a foto no visualizador voltou a funcionar. A foto fica guardada no
+  banco do aparelho e o botão tentava girar só a referência a ela, o que
+  falhava sempre.
+- Novo botão "Recortar com zoom" no visualizador: aproxime (rolagem do mouse,
+  botões + e −, ou dois dedos) e arraste para enquadrar. O quadro tem a mesma
+  proporção da foto, então o recorte sai na mesma proporção da original.
+- O recorte é salvo como foto NOVA do mesmo risco (ou do mesmo equipamento);
+  a original continua no cadastro. Se a original era a 1ª ou a 2ª foto do
+  laudo, o recorte assume essa vaga — dá para trocar pelos botões "Usar no
+  laudo como".
+- No computador (e em tablet deitado), o visualizador passa a usar a altura
+  toda da tela para a foto; miniaturas, escolha da foto do laudo e botões
+  ficam numa coluna à direita. No celular o layout continua o mesmo.
+
+## 04/12/2026 15:42
+
+**Laudo: escolher as duas fotos do risco que vão para o laudo.**
+
+- As miniaturas RISCO e RISCO 2 (cabeçalho da linha e cartões da Revisão)
+  passam a ser sempre exatamente as duas fotos do laudo impresso, na mesma
+  ordem. Antes, num risco sem foto principal, a miniatura podia mostrar uma
+  segunda foto que o laudo não usava.
+- No visualizador, as fotos do laudo ficam marcadas: "LAUDO 1" e "LAUDO 2" na
+  faixa de miniaturas (em laranja) e "No laudo: foto 1/2" no título. A folha
+  da galeria também marca as duas.
+- Em qualquer foto do risco aparecem os botões "Usar no laudo como 1ª foto /
+  2ª foto". Escolher uma foto que já estava na outra vaga troca as duas.
+- Nenhuma foto muda de lugar no cadastro: o app guarda só qual posição vai
+  para o laudo. Sem escolha feita, vale a regra de sempre (foto principal +
+  1ª extra). Apagar uma foto extra no cadastro ajusta a escolha sozinho.
+- O Word continua com todas as fotos do risco e o Excel da Corteva continua
+  com a foto principal na coluna da foto do risco.
+
+## 03/12/2026 21:16
+
+**Laudo → IA reorganizada em sub-abas (modelo 2).**
+
+- A aba IA do Laudo ganhou quatro sub-abas: **Textos do laudo** (exportar a
+  planilha, copiar as instruções, importar a resposta e o interruptor de
+  reavaliar), **Plaqueta**, **Instruções** (o texto que vai para a IA) e
+  **Avançado** (as funções clássicas de conexão direta, ainda hibernadas).
+- Só um assunto aparece por vez. As explicações longas ficaram atrás de
+  "Como funciona", que abre quando você quiser ler.
+- Nenhuma função foi tirada: os mesmos botões e interruptores, só em lugares
+  novos. A mesma tela também aparece em Configurações → IA.
+
+## 03/12/2026 19:59
+
+**Laudo: copiar um risco para vários equipamentos de uma vez.**
+
+- No menu do cartão (⋮) da Revisão, a opção "Copiar para vários equipamentos"
+  abre a lista dos equipamentos das áreas do laudo, separados por área, com
+  uma caixa para marcar cada um (e uma no título da área para marcar todos).
+- As outras áreas do projeto ficam escondidas atrás do botão "Mostrar outras
+  áreas do projeto".
+- O risco vai com fotos, HRN e medidas. Se o equipamento já tem uma tarefa com
+  o mesmo nome, o risco entra nela; senão, a tarefa é copiada junto. A lista
+  mostra qual dos dois casos vale para cada equipamento.
+- As fotos não são duplicadas (a cópia usa a mesma foto) e os textos do laudo
+  das cópias voltam para "aguardando sua decisão", como no Copiar risco.
+
+## 03/12/2026 19:45
+
+**Laudo: "Novo risco" mostra só as áreas em questão.**
+
+- Ao criar um risco pela Revisão, a lista de áreas traz só as áreas do laudo
+  (as marcadas na aba Áreas) daquele projeto. Com o filtro de área ligado,
+  aparece só a área filtrada.
+- Se sobrar uma área só, ela já vem escolhida.
+- As outras telas que usam a mesma janela (mover, duplicar, adicionar risco)
+  continuam mostrando todas as áreas, como antes.
+
+## 03/12/2026 19:21
+
+**Laudo: segunda foto do risco no cabeçalho e fotos abrindo direto em tela cheia.**
+
+- Na tela "Revisar textos" de cada linha, o cabeçalho mostra também a segunda
+  foto do risco (RISCO 2), quando ela existe.
+- Tocar numa miniatura (no cabeçalho ou nos cartões da Revisão) abre aquela
+  foto direto em tela cheia, sem passar pela folha da galeria.
+- No visualizador, as miniaturas de todas as fotos da linha ficam embaixo;
+  tocar numa delas troca a foto. A atual fica destacada.
+- O botão da galeria (com o número de fotos) continua abrindo a folha da
+  galeria, como antes.
+
+## 03/12/2026 19:08
+
+**Laudo: baixar a foto e trocar de foto pelo teclado no visualizador.**
+
+- No visualizador de fotos da linha (o que tem os botões de girar), há um
+  botão para baixar a foto aberta. No computador ela é baixada direto; no
+  celular abre o Compartilhar. O nome do arquivo leva o número do risco, o
+  equipamento e qual foto é.
+- No computador, as setas ← e → trocam de foto e o Esc fecha o visualizador.
+  Com o visualizador fechado, as setas continuam trocando de linha, como antes.
+
+## 03/12/2026 19:03
+
+**Laudo: o seletor de tarefas da Revisão não repete o mesmo nome.**
+
+- Antes, a lista mostrava uma linha por tarefa cadastrada: "Limpeza e
+  higienização" de 9 equipamentos aparecia 9 vezes. Agora cada nome aparece uma
+  vez, com o número de equipamentos ao lado, e escolher o nome mostra os riscos
+  dessa tarefa em todos os equipamentos.
+- Com um equipamento escolhido, a lista continua só com as tarefas dele.
+
+## 03/12/2026 18:57
+
+**Laudo: criar risco pela Revisão, com foto do próprio equipamento recortada.**
+
+- Na Revisão do Laudo há o botão "Novo risco" (escolhe área, equipamento e
+  tarefa, já posicionado pelos filtros da tela) e, no menu de cada cartão,
+  "Novo risco nesta tarefa".
+- No cadastro do risco, o botão "Usar foto do equipamento" mostra todas as
+  fotos já ligadas ao equipamento (geral, plaqueta, extras e as fotos dos
+  outros riscos dele). Ao tocar numa foto, abre o recorte: arrastar posiciona
+  e o zoom aproxima (também com dois dedos).
+- O recorte mantém sempre a proporção da foto original, para a foto do risco
+  sair no mesmo formato das outras no laudo. A foto original não muda; o
+  recorte vira uma foto nova do risco e só é gravado ao tocar em Salvar.
+
+## 03/12/2026 17:59
+
+**Laudo: resumo das áreas no cabeçalho de cada projeto.**
+
+- Na lista de áreas do Laudo, embaixo do nome de cada projeto, aparece o total
+  de áreas e quantas estão aplicadas, a revisar e sem texto.
+- A área entra na mesma classe do selo dela na lista: com algum texto a
+  revisar conta como "a revisar"; sem nada a revisar mas com texto faltando,
+  "sem texto"; com tudo aplicado, "aplicada". As contas sempre fecham com o total.
+
+## 11/11/2026 10:19
+
+**Laudo: data e hora da última aplicação e da última importação em cada área.**
+
+- Na lista de áreas do Laudo, embaixo do resumo de cada área, aparece "Última
+  aplicação" (texto aplicado ou editado por você) e "Última importação de
+  respostas" (planilha da IA ou .json).
+- As datas viajam junto com os textos na sincronização. Área aplicada antes
+  desta versão mostra só o dia da última aplicação (o app não guardava a
+  hora); a importação aparece a partir da próxima.
+
+## 10/11/2026 18:28
+
+**Importação de textos: campo a revisar recebe a resposta nova; aplicado não muda.**
+
+- Ao importar a planilha da IA (ou o .json), o campo que está "a revisar"
+  (sugestão ainda sem decisão) passa a receber a resposta nova no lugar da
+  sugestão antiga, sem precisar ligar a reavaliação. Aplicado, editado e
+  recusado continuam intocados; o texto que já vai para o laudo nunca muda.
+- A planilha exportada deixa de listar os campos a revisar na coluna "Já
+  decidido no app", para a IA responder neles.
+- O aviso de reavaliação passa a contar só o que está aplicado ou editado, e a
+  mensagem final mostra quantos textos a revisar foram atualizados.
+
+## 10/11/2026 17:48
+
+**Biblioteca de medidas: citações de norma revisadas e conferidas nos PDFs.**
+
+- Conferência das 45 frases prontas contra a NR-12 atualizada e as normas da
+  pasta (item e página). Mudaram: proteção móvel com bloqueio (nota com 12.5.6
+  b e 12.5.9.1), arestas (ISO 12100, item 6.2.2.1), cerca (+12.5.1.1), cortina
+  de luz (+Anexo I), rearme (+12.5.3), cabo de emergência (sai o 12.8.7),
+  modo de manutenção (+12.4.8), sinalização (nota passa à ISO 12100, item 6.1),
+  capacitação (+12.16.2, texto da reciclagem), passarela (nota do 12.8.2.1),
+  rampa (+Anexo III, item 6.1), inscrições (+12.12.4.1), categoria (texto) e o
+  nome ABNT NBR ISO 13849-1 padronizado.
+- Medida nova "Parada de emergência ao longo de transportador contínuo"
+  (NR-12, item 12.8.7), com função de segurança e PLr.
+- Vale para escolhas novas em campo, para a Sugestão Solução e para a tabela da
+  planilha da IA. Textos já gravados nos riscos não mudam sozinhos.
+
+## 10/11/2026 11:57
+
+**Base para a IA: empresa e cidade do projeto no nome do arquivo.**
+
+- Ex.: "base_para_ia - Corteva - Formosa-GO - Debulha.xlsx". A IA (e quem
+  recebe o arquivo) sabe de qual cliente e unidade é a planilha sem abrir, e
+  quais documentos do cliente valem. Mais de um projeto: o primeiro e quantos
+  mais. Colunas da planilha não mudaram.
+
+## 10/11/2026 11:48
+
+**Planilha da IA: linha PROJETO:, malha contra passagem de dedo e valor da tabela.**
+
+- As instruções da planilha (aba COMO PREENCHER e botão de copiar) saem com a
+  linha "PROJETO: cliente — unidade" preenchida pelo app (Empresa / Unidade e
+  Cidade do projeto). Se o texto não tiver a linha, ela entra no topo. O editor
+  em Configurações continua mostrando o texto com os marcadores.
+- Medida nova "Tela ou grade contra passagem de dedo": malha com abertura
+  máxima de 4 mm, conforme NR-12, item 12.5.11 e item 12.5.12; ABNT NBR ISO
+  13857; ABNT NBR ISO 12100 (conferida na ISO 13857:2021, item 4.2.4.1,
+  Tabela 4). Aparece no checklist de campo e na tabela de medidas da planilha.
+- Valor numérico de norma no texto: permitido só quando vem escrito na linha
+  da tabela de medidas escolhida, reproduzido exatamente.
+
+## 09/11/2026 21:21
+
+**Planilhas com "Perigo"; Nº na coluna C do Resumo; cabeçalho da tabela da conclusão.**
+
+- Planilhas (CSV, XLS, Excel sem macro e cabeçalhos do .xlsm da Corteva): "Nome do
+  Perigo", "Descrição do Perigo", "Foto do Perigo" e "Fotos Extras do Perigo" no
+  lugar de "Risco". "Nível de Risco", HRN e mitigação continuam como estavam. No
+  .xlsm só muda o texto do cabeçalho; as colunas e as macros ficam iguais.
+- Excel sem macro, Resumo: o Nº passa para a coluna C (na Base Completa ele já
+  estava em C). No .xlsm da Corteva continua no fim (AW / N), por causa das macros.
+- Laudo A4: o cabeçalho da tabela da conclusão anda junto da primeira linha. Com
+  conclusão longa, ele ficava sozinho (ou cortado) no pé da página anterior e a
+  tabela começava sem cabeçalho.
+
+## 09/11/2026 15:55
+
+**Revisão: mover o risco para outra máquina ou tarefa.**
+
+- No menu (⋮) de cada card da Revisão, e no topo do item, a opção "Mover para
+  outra máquina ou tarefa" escolhe área, máquina e tarefa de destino, dentro do
+  mesmo projeto. O risco leva junto textos do laudo, fotos, HRN e PLr; o escopo
+  e o texto da tarefa passam a ser os do destino, e o número 1.1.1 é recontado.
+- A tela continua na Revisão. Se a área de destino não estiver marcada na aba
+  Áreas, o aviso diz isso (o risco some da lista até a área ser marcada).
+
+## 09/11/2026 15:20
+
+**Número único do risco no projeto: 1.1.1 = Equipamento.Atividade.Risco.**
+
+- Contado dentro do projeto, na ordem do cadastro: o equipamento segue de uma
+  área para a outra; a atividade conta dentro do equipamento; o risco, dentro da
+  atividade. Incluir, excluir ou arrastar no meio renumera o que vem depois.
+- Laudo A4: no selo de cada risco, na faixa da atividade (ex.: "5.1 – LIMPEZA"),
+  no inventário (número do equipamento) e na tabela da conclusão.
+- Planilhas: coluna "Nº" no CSV, XLS e Excel sem macro. No .xlsm da Corteva, a
+  coluna Nº entra no FIM (AW na Base Completa, N no Resumo), para não deslocar
+  as colunas que as macros usam. Inventário com o número do equipamento.
+- Word: o mesmo número.
+- Cards: equipamentos, atividades, riscos e Revisão mostram o número.
+
+## 28/10/2026 17:00
+
+**Aba Exportar: os avisos dizem onde está a pendência.**
+
+- O aviso de textos agora lista cada área marcada para exportar que ainda tem
+  algo a decidir, com o projeto e o que falta. O botão "Revisar" abre a Revisão
+  já filtrada nessa área, sem mudar as áreas marcadas.
+- O que estiver em riscos desmarcados do laudo A4 é apontado à parte: não sai
+  na impressão, mas vai para o Excel.
+- O aviso de dados administrativos mostra o projeto e quais campos faltam.
+
+## 28/10/2026 16:34
+
+**Laudo A4: Shift+Enter pula linha nos textos de cada item.**
+
+- No modo Editar, Shift+Enter pula linha em escopo, tarefa, descrição do risco,
+  mitigação existente e solução. Enter continua salvando. O nome do risco e os
+  dados de cadastro seguem numa linha só.
+- O laudo passa a respeitar as quebras de linha desses textos, inclusive as
+  digitadas na aba Revisão.
+
+## 28/10/2026 15:25
+
+**Laudo A4: botão Editar — os textos se alteram direto nas páginas.**
+
+- Na tela Imprimir, o botão "Editar" (barra de cima, ou o lápis nos botões
+  flutuantes) deixa cada texto do laudo contornado e editável na própria página.
+  "Concluir edição" remonta o laudo com os textos novos.
+- Textos fixos (título da capa, Normativo, Metodologia, contracapa, faixas e
+  rótulos): ao salvar você escolhe "Só neste laudo" ou "Em todos os laudos". Dá
+  para voltar ao padrão ou ao texto original a qualquer momento.
+- Dados de cadastro (empresa, CNPJ, responsável, nº do documento, ART, data da
+  inspeção, dados do equipamento, empresa responsável): salvar corrige o próprio
+  cadastro, então planilhas e Word ficam iguais ao laudo.
+- Textos de cada item (escopo, tarefa, nome e descrição do risco, mitigação
+  existente, solução) e a conclusão: grava o mesmo texto da aba Revisão / do
+  botão Conclusão.
+- Tabelas de HRN e PLr não se editam aqui: saem das mesmas tabelas que
+  classificam os riscos.
+
+## 28/10/2026 09:16
+
+**Laudo: "Não existente" na Mitigação existente.**
+
+- No cartão Mitigação existente da revisão do laudo, o botão "Não existente"
+  aplica num toque a frase "Não há medida de proteção implantada para esta
+  exposição." — a mesma que a planilha da IA usa nesse caso. Aparece na barra do
+  cartão e também enquanto você edita o texto.
+- Só o texto do laudo muda. O checklist do que existe e a descrição de campo
+  ficam como estavam.
+
+**Laudo A4: o Risco residual previsto não volta mais ao valor antigo.**
+
+- O que você escolhia no quadro "Risco residual previsto" ficava gravado, mas a
+  tela, ao se redesenhar sozinha (a página "piscava", por exemplo quando a
+  sincronização terminava), voltava a mostrar o valor anterior. Agora a tela
+  acompanha a escolha.
+
+## 27/10/2026 13:51
+
+**Nome do risco: o mesmo na lista, no formulário e no laudo.**
+
+- Depois que o nome do risco foi aprovado ou editado na revisão do laudo, o
+  formulário do risco passa a mostrar e editar esse mesmo nome. Mudou ali, muda
+  na lista, em "Todos os riscos", no laudo A4 e nas exportações (CSV, Excel,
+  Excel com fotos, planilha .xlsm da Corteva e Word).
+- O nome registrado em campo fica guardado como estava, para refazer a análise
+  do risco sem perder essa informação. O formulário mostra esse nome logo abaixo
+  do campo quando ele é diferente. A planilha de textos para a IA continua
+  levando o nome de campo, para a análise partir do que foi visto em campo.
+- Antes, mudar o nome no formulário trocava só o nome de campo, que ficava
+  escondido atrás do nome do laudo — a lista continuava com o nome antigo.
+
+## 27/10/2026 08:07
+
+**Apreciação de Risco - NR-12 com o mesmo layout do Linhas de vida.**
+
+- Barra de cima: título no padrão do Linhas de vida e as ações da tela à direita
+  ("Dados" do projeto, "Área" para editar a área aberta e, no computador, o "+"
+  de criar). No celular o "+" continua no botão redondo.
+- Barra de baixo: ganhou "Módulos" no fim. O atalho de risco (⚠) continua no centro.
+- Configurações em seções (Conta e aparelho, Laudo, Acompanhamento, Aparência).
+  "Trocar de módulo" saiu daqui porque agora é o "Módulos" da barra de baixo.
+- Cartões com lápis de editar ao lado do menu ⋮. Tocar no nome continua editando,
+  e Excluir continua só dentro do menu.
+- No computador: listas em duas colunas (arrastar para ordenar segue a ordem
+  linha a linha), tabela de riscos mais larga e atalhos no painel do projeto
+  (Riscos do projeto, Revisão dos textos, Laudo em A4).
+- Laudo em A4 igual ao do Linhas de vida: prévia na largura toda, duas páginas
+  lado a lado (botão 1/2 junto do zoom) e "Ajustes do laudo" num painel à esquerda,
+  com alfinete para deixar fixo. Na barra de cima: "Laudo 1 de N", ‹ › para trocar
+  de área, "Revisar" e "Gerar PDF". O que sai no PDF não mudou.
+
+Nenhuma função saiu, e dados, cálculo, laudo e sincronização não mudaram.
+
+## 26/10/2026 17:43
+
+**Tela inicial: só Linhas de vida e Apreciação de Risco - NR-12.**
+
+O módulo "NR-12 Simplificado" passa a se chamar "Apreciação de Risco - NR-12" na
+tela inicial, e o "NR-12 Completo" sai da tela (oculto). Os projetos do Completo
+não são apagados: continuam no backup e na sincronização. Quem tinha parado dentro
+do Completo abre na escolha de módulo.
+
 ## 26/10/2026 17:27
 
 **Linhas de vida: telas aproveitam a largura do computador.**
