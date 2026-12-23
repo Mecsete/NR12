@@ -64,6 +64,26 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 23/12/2026 16:43
+
+**Linhas de vida: validar a revisão do Claude seção por seção, no jeito da revisão do NR-12.**
+
+O botão "Validar" (Revisão com o Claude) abre uma tela própria. Uma seção por vez: à esquerda,
+o que foi feito em campo (fotos da seção com o mesmo número citado no texto, respostas,
+motivos e nota do inspetor; na conclusão, parecer e não conformidades); à direita, os cartões
+"Texto atual do laudo", "Sugestão da IA" e "Seu texto editado", com destaque do que a IA tirou
+(riscado) e acrescentou (verde). Aplicar, Manter o atual e Desfazer a decisão gravam na hora.
+No topo, uma bolinha por seção com a situação, filtros (A decidir, Com aviso, Decididos, Todos),
+troca de linha, Próximo pendente e "Aplicar os N sem aviso" da linha. No computador:
+setas mudam de seção, P vai ao próximo pendente e Ctrl+Enter aplica.
+
+**Atualizar modelos pelas planilhas:** passa a retirar os motivos de torque (Torque não
+verificado, Torque divergente do projeto, Torque sem marcação de testemunho e Aperto não
+verificado com torquímetro calibrado) do modelo e das linhas onde não estão marcados; onde
+estão marcados, a prévia lista a linha para desmarcar. Perguntas e motivos com texto novo
+(fixações, grampos, zona livre de queda) continuam ligados às respostas já feitas, e a prévia
+avisa as seções com texto revisado no laudo, que não mudam sozinhas.
+
 ## 16/12/2026 17:12
 
 **Vários laudos separados, um PDF por área.**
