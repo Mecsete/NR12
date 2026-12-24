@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "24/12/2026 16:48";
+const APP_BUILD = "24/12/2026 17:09";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -5832,7 +5832,7 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
     if(fotosJaForam || mesmoPacote){
       fotosSubiram = true;
     } else if(okTexto && tinhaFotos && podeSubirFotos && raizModulo==="Simplificado" && !idFotosAnterior
-              && !(registroAnterior && registroAnterior.fotosAConferir) && onedriveFotosJaExistemNaNuvem(item, soFotos)){   // a lista guardada pode ser de antes da exclusão
+              && !(registroAnterior && (registroAnterior.fotosAConferir || registroAnterior.fotosSemBase || registroAnterior.fotosOutroEndereco)) && onedriveFotosJaExistemNaNuvem(item, soFotos)){   // a lista guardada pode ser de antes da exclusão
       fotosSubiram = true; // pacote de fotos idêntico já está na nuvem — nada a enviar
       tamFotos = new Blob([JSON.stringify(soFotos, null, 0)]).size;
     } else if(okTexto && tinhaFotos && podeSubirFotos){
@@ -6531,6 +6531,26 @@ function onedriveAnotarFotosDeOutraPasta(descritor, remoto, reg){
 }
 /* O texto veio de uma pasta e, logo em seguida, o item mudou para outra (moveram em
    outro aparelho): a foto anunciada ficou no pacote da primeira. Anota para juntar. */
+function onedriveLembrarFotosDaqui(registro, anterior){
+  if(!anterior) return;
+  const foram = anterior.fotosId || anterior.fotosForam;
+  if(foram) registro.fotosForam = foram;
+  const lugar = anterior.fotosLugar || (!anterior.fotosOutroEndereco && anterior.fotosId && Array.isArray(anterior.pasta) && anterior.arquivo ? { pasta:anterior.pasta, arquivo:anterior.arquivo } : null);
+  if(lugar) registro.fotosLugar = lugar;
+}
+/* O pacote do lugar novo entrou e alguma foto daqui não estava nele: ou foi apagada por
+   quem moveu, ou ele não chegou a vê-la. Se o pacote antigo ainda existir na nuvem, é o
+   segundo caso — anota para ler e juntar. Se não existir, nada muda. */
+function onedriveFotosQueSairam(chave, tipo, antes, item){
+  const reg = onedriveAssinaturaDe(chave);
+  if(!reg || !reg.fotosLugar) return false;
+  const lugar = reg.fotosLugar;
+  delete reg.fotosLugar;
+  if(!antes || !item) return false;
+  const tem = fotosIdsDoTexto(onedriveIdDasFotos(item)), trocadas = new Set((Array.isArray(item.fotosTrocadas) ? item.fotosTrocadas : []).map(t=> t && t.de));
+  if(![...antes].some(id=> !tem.has(id) && !trocadas.has(id))) return false;
+  return onedriveFotosFicaramNaOutra(chave, tipo, lugar);
+}
 function onedriveFotosFicaramNaOutra(chave, tipo, regAntes){
   if(!regAntes || !regAntes.arquivo || !Array.isArray(regAntes.pasta)) return false;
   const reg = onedriveAssinaturaDe(chave);
@@ -6845,7 +6865,7 @@ async function onedriveConferirPacoteDeFotos(item, registro, soFotos, caminho){
   if(!pacote) return new Blob([r.texto]).size === la.tamanho ? { fotos:soFotos } : { falhou:true };
   if(pacote.id && item.dados.id && pacote.id !== item.dados.id) return { falhou:true };
   const base = (!incompleto && registro && registro.fotosId && !registro.fotosOutroEndereco) ? fotosIdsDoTexto(registro.fotosId) : null;
-  const juntas = fotosJuntarPacotes(soFotos, pacote, base, item.dados.fotosTrocadas, registro && registro.fotosId ? fotosIdsDoTexto(registro.fotosId) : null);
+  const juntas = fotosJuntarPacotes(soFotos, pacote, base, item.dados.fotosTrocadas, registro && (registro.fotosId || registro.fotosForam) ? fotosIdsDoTexto(registro.fotosId || registro.fotosForam) : null);
   registrarEventoSync("down", "fotos_" + item.arquivo, item.tipo + " (fotos)", la.tamanho, true, undefined, rotuloCaminhoSync(item.pasta));
   fotosPorNoItem(item.tipo, { ...soFotos, id:item.dados.id }, juntas);   // o retrato do início: a foto tirada durante a leitura não é a de antes
   STATE.oneDrivePendentes = (STATE.oneDrivePendentes||[]).filter(p=> !(p && p.tipo === "fotos" && p.caminho === caminho));   // já está aqui: sai do aviso
@@ -7324,7 +7344,7 @@ function onedriveFecharConferencia(descritor, dados){
                      fotosPendentes: !!(anterior && anterior.fotosPendentes), tamanho: descritor.tamanho, mod: descritor.mod };
   delete registro.hash;
   if(disputa) registro.lugarAEnviar = true;
-  if(anterior && Array.isArray(anterior.pasta) && anterior.pasta.join("/") !== pasta.join("/")){ registro.fotosOutroEndereco = registro.fotosSemBase = true; delete registro.fotosId; }
+  if(anterior && Array.isArray(anterior.pasta) && anterior.pasta.join("/") !== pasta.join("/")){ onedriveLembrarFotosDaqui(registro, anterior); registro.fotosOutroEndereco = registro.fotosSemBase = true; delete registro.fotosId; }
   onedriveGravarAssinatura(chave, registro);
   if(!mesmo && anterior && anterior.atualizadoEm === daqui){
     __reenviosAgendados++;
@@ -8314,7 +8334,7 @@ function onedriveRegistrarAssinaturaDeDownload(descritor, dados, baseDoAutor){
        daqui está na anterior — não dá para dizer que nesta também está. */
     const mudouDePasta = Array.isArray(anterior.pasta) && anterior.pasta.join("/") !== pasta.join("/");
     if(anterior.fotosSemBase || mudouDePasta) registro.fotosSemBase = true;   // o tamanho conhecido do pacote é o da outra pasta
-    if(anterior.fotosOutroEndereco || mudouDePasta) registro.fotosOutroEndereco = true;
+    if(anterior.fotosOutroEndereco || mudouDePasta){ registro.fotosOutroEndereco = true; onedriveLembrarFotosDaqui(registro, anterior); }
     else if(anterior.fotosId) registro.fotosId = anterior.fotosId;
     /* O texto daqui já está lá, mas a foto não chegou a subir (o app fechou entre os
        dois envios): relido o texto, o item parecia enviado por inteiro. */
@@ -8450,7 +8470,9 @@ function onedriveMesclarItemNovo(descritor, dados){
   const baseDoAutor = juntarVistasDoAutor(dados);   // a marca sai do item na junção
   const chaveAntes = descritor.tipo !== "fotos" && dados && dados.id ? descritor.tipo + ":" + dados.id : null;
   const itemAntes = chaveAntes ? juntarItemLocal(descritor.tipo, dados.id) : null;
-  const regAntes = itemAntes && (itemAntes.item.__fotosOmitidas || itemAntes.item.__fotosAtualizar) ? onedriveAssinaturaDe(chaveAntes) : null;
+  const regDele = itemAntes ? onedriveAssinaturaDe(chaveAntes) : null;
+  const regAntes = regDele && (itemAntes.item.__fotosOmitidas || itemAntes.item.__fotosAtualizar || regDele.fotosSemBase) ? regDele : null;   // o pacote da pasta de agora ainda não foi lido
+  const alvoDasFotos = descritor.tipo === "fotos" ? localizarItemLocal(descritor) : null, fotosAntes = alvoDasFotos ? fotosIdsDoTexto(onedriveIdDasFotos(alvoDasFotos)) : null;
   const inseriu = __onedriveMesclarItemNovoInterno(descritor, dados);
   /* Risco que não foi inserido PORQUE já existe em outro lugar da árvore
      local (__moverItemEntrePais recusou, do lado de dentro de
@@ -8473,7 +8495,6 @@ function onedriveMesclarItemNovo(descritor, dados){
      sozinho num aparelho que o perdeu, sem enviar nem um byte. */
   if(descritor.tipo !== "fotos" && (inseriu || onedriveItemJaConvergido(descritor, dados)))
     onedriveRegistrarAssinaturaDeDownload(descritor, dados, baseDoAutor);
-  if(regAntes) onedriveFotosFicaramNaOutra(chaveAntes, descritor.tipo, regAntes);
   /* Anota o tamanho do arquivo que acabou de ser lido — inclusive quando nada
      mudou. É essa memória que permite, na próxima verificação, saber num
      relance se o outro aparelho mexeu no item, sem precisar baixar de novo. */
@@ -8489,9 +8510,11 @@ function onedriveMesclarItemNovo(descritor, dados){
     const alvoFotos = regFotos && !regFotos.fotosPendentes && !regFotos.fotosOutroEndereco && dados ? localizarItemLocal(descritor) : null;
     const idLa = alvoFotos ? onedriveIdDasFotos(dados) : "";
     if(idLa && idLa === onedriveIdDasFotos(alvoFotos)) regFotos.fotosId = idLa;
+    if(fotosAntes) onedriveFotosQueSairam(chaveFotos, descritor.alvoTipo, fotosAntes, localizarItemLocal(descritor));
   }
   else onedriveAnotarTamanho(chaveTexto, "tamanho", descritor.tamanho);
   if(descritor.tipo !== "fotos" && descritor.mod) onedriveFecharConferencia(descritor, dados); // ver VERSÃO DO ARQUIVO NA NUVEM
+  if(regAntes) onedriveFotosFicaramNaOutra(chaveAntes, descritor.tipo, regAntes);   // depois da conferência, que também pode trocar a pasta
   return inseriu;
 }
 /* Todas as listas da árvore onde um item deste tipo pode estar — usado para

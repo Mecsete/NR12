@@ -64,7 +64,7 @@ antigo, feche e abra o app novamente.
 
 ---
 
-## 24/12/2026 16:48
+## 24/12/2026 17:09
 
 **O celular envia sozinho e só baixa quando você pede. Vale para APR NR-12 e Linhas de Vida.**
 

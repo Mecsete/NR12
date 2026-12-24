@@ -7314,9 +7314,9 @@ if _ENTREGA_CEL:
     "novidadesDepoisDeLerTudo", "novidadesDeveMostrar", "novidadesEmDia", "novidadesHerdar", "novidadesLeuTudo", "novidadesMarcadorAndou", "novidadesPodeAvisar", "novidadesPrepararLeitura",
     "novidadesResumoTexto", "novidadesSelar", "novidadesSeloAqui", "onedriveAcertarMarcaDeFotos", "onedriveAcertarPaisDasFotos", "onedriveAcharFotosDoItem", "onedriveAnotarFotosDeOutraPasta", "onedriveAtualizarNovidades",
     "onedriveAtualizarNovidadesJa", "onedriveBaixarNovidades", "onedriveConferirEnderecoAntigo", "onedriveConferirFotosAnunciadas", "onedriveConferirNovidades", "onedriveConferirPacoteDeFotos", "onedriveContarNovidades", "onedriveDevolverParaFila",
-    "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosDaOutraPasta", "onedriveFotosFicaramNaOutra", "onedriveGuardarNovidades", "onedriveItemIncompletoDeFotos",
-    "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta", "onedriveLerCorpo", "onedriveLevarParaOLugarNovo", "onedrivePaiMovido", "onedriveProcurarItemMovido", "onedriveReceberPorInteiro", "onedriveStatusParaTela",
-    "onedriveTamanhoDoLido", "onedriveTamanhoNaNuvem", "onedriveTrazerPais", "receberSozinhoAqui"}
+    "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosDaOutraPasta", "onedriveFotosFicaramNaOutra", "onedriveFotosQueSairam", "onedriveGuardarNovidades",
+    "onedriveItemIncompletoDeFotos", "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta", "onedriveLembrarFotosDaqui", "onedriveLerCorpo", "onedriveLevarParaOLugarNovo", "onedrivePaiMovido", "onedriveProcurarItemMovido",
+    "onedriveReceberPorInteiro", "onedriveStatusParaTela", "onedriveTamanhoDoLido", "onedriveTamanhoNaNuvem", "onedriveTrazerPais", "receberSozinhoAqui"}
     chk("so entraram as funcoes desta entrega", set(_f8n) - set(_f8o) == _novas258, str(sorted((set(_f8n) - set(_f8o)) ^ _novas258)))
     chk("so estas funcoes novas podem apagar na nuvem (o fim de uma mudanca de lugar e o arquivo de item excluido)",
         {n for n in _novas258 if re.search(r"onedriveApagarBlob\(|T\.apagar\(", _f8n[n])} <= {"onedriveConferirEnderecoAntigo", "onedriveApagarCopiaAntiga"},
@@ -7360,6 +7360,12 @@ chk("copia de outra pasta escrita sem ver a versao daqui, com foto daqui: a data
 chk("tamanho de pacote so visto na lista fica marcado como nao conferido, e a marca atravessa o envio do texto",
     _c258("onedrivePrecisaBaixarFotos").index('onedriveAnotarTamanho(chave, "tamanhoFotos", tamanhoRemoto);') < _c258("onedrivePrecisaBaixarFotos").index("visto.fotosSemBase = true;")
     and "registroAnterior.fotosSemBase && !fotosSubiram) registroNovo.fotosSemBase = true;" in _c258("onedriveSincronizarModulo"))
+chk("lista guardada da nuvem so vale como prova de foto enviada quando o pacote de la ja foi lido",
+    "(registroAnterior.fotosAConferir || registroAnterior.fotosSemBase || registroAnterior.fotosOutroEndereco)) && onedriveFotosJaExistemNaNuvem(item, soFotos)" in _c258("onedriveSincronizarModulo"))
+chk("item que troca de pasta sem ter lido o pacote de fotos da anterior: o pacote fica anotado, depois da conferencia",
+    "regDele.fotosSemBase" in _c258("onedriveMesclarItemNovo") and _c258("onedriveMesclarItemNovo").index("onedriveFecharConferencia(descritor, dados)") < _c258("onedriveMesclarItemNovo").index("onedriveFotosFicaramNaOutra(chaveAntes"))
+chk("foto daqui que o pacote do lugar novo nao trouxe e procurada no pacote antigo",
+    "onedriveFotosQueSairam(chaveFotos, descritor.alvoTipo, fotosAntes" in _c258("onedriveMesclarItemNovo") and "onedriveLembrarFotosDaqui(registro, anterior)" in _c258("onedriveFecharConferencia") and "onedriveLembrarFotosDaqui(registro, anterior)" in _c258("onedriveRegistrarAssinaturaDeDownload"))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
