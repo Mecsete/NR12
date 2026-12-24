@@ -64,7 +64,7 @@ antigo, feche e abra o app novamente.
 
 ---
 
-## 24/12/2026 17:09
+## 24/12/2026 17:48
 
 **O celular envia sozinho e só baixa quando você pede. Vale para APR NR-12 e Linhas de Vida.**
 
@@ -83,7 +83,8 @@ Nos dois lados, para nada se perder:
 8. Cada arquivo diz em que versões se baseou, para o app reconhecer quando alguém gravou sem ter visto a alteração do outro.
 9. Exclusão feita sem rede não apaga mais o que outro aparelho editou depois.
 10. O que é digitado ou fotografado no instante em que o item sobe ou é lido não é mais dado como enviado. O que tinha ficado para trás por isso nas Linhas de Vida volta para a fila sozinho, uma vez por aparelho.
-11. Nas Linhas de Vida, lista da nuvem que não respondeu não é mais tratada como pasta vazia.
+11. Risco movido de lugar num aparelho e editado ou fotografado no outro: a pasta antiga só é apagada da nuvem depois de conferida, e a foto que ficou nela é trazida para o lugar novo.
+12. Nas Linhas de Vida, lista da nuvem que não respondeu não é mais tratada como pasta vazia.
 
 Atualize o computador e o celular antes de usar os dois juntos.
 

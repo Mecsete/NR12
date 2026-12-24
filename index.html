@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "24/12/2026 17:09";
+const APP_BUILD = "24/12/2026 17:48";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -5878,9 +5878,14 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
        && !onedriveMesmoEnderecoLogico(registroAnterior.pasta, item.pasta)){
       const subpastaAntiga = [SUBPASTA_BACKUP, raizModulo, ...registroAnterior.pasta].join("/");
       const arquivoAntigo = registroAnterior.arquivo || item.arquivo;
+      /* Outro aparelho pode ter gravado ali há segundos, sem saber da mudança: confere antes de apagar. */
+      if(ehSimplificado && !(await onedriveCopiaAntigaSemNovidade(item, registroAnterior, `${ONEDRIVE_PASTA_APP}/${subpastaAntiga}/${arquivoAntigo}`))){
+        registrarEventoSync("up", arquivoAntigo, item.tipo, 0, true, "a pasta antiga recebeu alteração de outro aparelho — mantida para juntar", rotuloCaminhoSync(registroAnterior.pasta), true);
+      }else{
       await onedriveApagarBlob(subpastaAntiga, arquivoAntigo);
       await onedriveApagarBlob(subpastaAntiga, "fotos_" + arquivoAntigo);
       registrarEventoSync("up", arquivoAntigo, item.tipo, 0, true, undefined, rotuloCaminhoSync(registroAnterior.pasta) + " · cópia antiga removida");
+      }
     }
     if(okTexto){
       /* O arquivo tinha sumido da nuvem (excluído em outro aparelho ao mesmo tempo que
@@ -6849,6 +6854,23 @@ async function onedriveFotosDaOutraPasta(item, soFotos){
 }
 /* { falhou } · { fotos } para gravar · { fotos, igual, tamanho } quando a nuvem
    já tem tudo. `juntou` = o item daqui recebeu fotos que só estavam lá. */
+/* A cópia da pasta antiga só sai da nuvem se for uma versão que este aparelho já conhece.
+   Na dúvida ela fica: o recebimento lê, junta e só então ela perde a função. */
+async function onedriveCopiaAntigaSemNovidade(item, reg, caminho){
+  const la = await onedriveTamanhoNaNuvem(caminho);
+  if(la.naoExiste) return true;
+  if(!la.ok) return false;
+  if(reg.mod && la.mod && reg.mod === la.mod && reg.tamanho === la.tamanho) return true;
+  const r = await onedriveLerTextoComSituacao(caminho);
+  if(r.naoExiste) return true;
+  if(!r.ok) return false;
+  let la2 = null;
+  try{ la2 = JSON.parse(r.texto); }catch(e){ return false; }
+  if(!la2 || la2.id !== item.dados.id) return false;
+  /* Só com prova: a versão que mandei ou recebi, ou uma que já foi juntada aqui. */
+  const ts = la2.atualizadoEm || la2.criadoEm || 0;
+  return ts === (reg.atualizadoEm||0) || juntarVersoesVistas(reg).includes(ts) || (reg.vistas||[]).includes(ts) || (reg.contidas||[]).includes(ts);
+}
 async function onedriveConferirPacoteDeFotos(item, registro, soFotos, caminho){
   const la = await onedriveTamanhoNaNuvem(caminho);
   if(la.naoExiste) return (await onedriveFotosDaOutraPasta(item, soFotos)) || { fotos:soFotos };

@@ -7313,10 +7313,10 @@ if _ENTREGA_CEL:
     "juntarTexto", "juntarUnidades", "juntarVazio", "juntarVersoesVistas", "juntarVistasDoAutor", "juntarVoltarBase", "novidadesAvisar", "novidadesAvisoHtml",
     "novidadesDepoisDeLerTudo", "novidadesDeveMostrar", "novidadesEmDia", "novidadesHerdar", "novidadesLeuTudo", "novidadesMarcadorAndou", "novidadesPodeAvisar", "novidadesPrepararLeitura",
     "novidadesResumoTexto", "novidadesSelar", "novidadesSeloAqui", "onedriveAcertarMarcaDeFotos", "onedriveAcertarPaisDasFotos", "onedriveAcharFotosDoItem", "onedriveAnotarFotosDeOutraPasta", "onedriveAtualizarNovidades",
-    "onedriveAtualizarNovidadesJa", "onedriveBaixarNovidades", "onedriveConferirEnderecoAntigo", "onedriveConferirFotosAnunciadas", "onedriveConferirNovidades", "onedriveConferirPacoteDeFotos", "onedriveContarNovidades", "onedriveDevolverParaFila",
-    "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosDaOutraPasta", "onedriveFotosFicaramNaOutra", "onedriveFotosQueSairam", "onedriveGuardarNovidades",
-    "onedriveItemIncompletoDeFotos", "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta", "onedriveLembrarFotosDaqui", "onedriveLerCorpo", "onedriveLevarParaOLugarNovo", "onedrivePaiMovido", "onedriveProcurarItemMovido",
-    "onedriveReceberPorInteiro", "onedriveStatusParaTela", "onedriveTamanhoDoLido", "onedriveTamanhoNaNuvem", "onedriveTrazerPais", "receberSozinhoAqui"}
+    "onedriveAtualizarNovidadesJa", "onedriveBaixarNovidades", "onedriveConferirEnderecoAntigo", "onedriveConferirFotosAnunciadas", "onedriveConferirNovidades", "onedriveConferirPacoteDeFotos", "onedriveContarNovidades", "onedriveCopiaAntigaSemNovidade",
+    "onedriveDevolverParaFila", "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosDaOutraPasta", "onedriveFotosFicaramNaOutra", "onedriveFotosQueSairam",
+    "onedriveGuardarNovidades", "onedriveItemIncompletoDeFotos", "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta", "onedriveLembrarFotosDaqui", "onedriveLerCorpo", "onedriveLevarParaOLugarNovo", "onedrivePaiMovido",
+    "onedriveProcurarItemMovido", "onedriveReceberPorInteiro", "onedriveStatusParaTela", "onedriveTamanhoDoLido", "onedriveTamanhoNaNuvem", "onedriveTrazerPais", "receberSozinhoAqui"}
     chk("so entraram as funcoes desta entrega", set(_f8n) - set(_f8o) == _novas258, str(sorted((set(_f8n) - set(_f8o)) ^ _novas258)))
     chk("so estas funcoes novas podem apagar na nuvem (o fim de uma mudanca de lugar e o arquivo de item excluido)",
         {n for n in _novas258 if re.search(r"onedriveApagarBlob\(|T\.apagar\(", _f8n[n])} <= {"onedriveConferirEnderecoAntigo", "onedriveApagarCopiaAntiga"},
@@ -7366,6 +7366,9 @@ chk("item que troca de pasta sem ter lido o pacote de fotos da anterior: o pacot
     "regDele.fotosSemBase" in _c258("onedriveMesclarItemNovo") and _c258("onedriveMesclarItemNovo").index("onedriveFecharConferencia(descritor, dados)") < _c258("onedriveMesclarItemNovo").index("onedriveFotosFicaramNaOutra(chaveAntes"))
 chk("foto daqui que o pacote do lugar novo nao trouxe e procurada no pacote antigo",
     "onedriveFotosQueSairam(chaveFotos, descritor.alvoTipo, fotosAntes" in _c258("onedriveMesclarItemNovo") and "onedriveLembrarFotosDaqui(registro, anterior)" in _c258("onedriveFecharConferencia") and "onedriveLembrarFotosDaqui(registro, anterior)" in _c258("onedriveRegistrarAssinaturaDeDownload"))
+chk("copia da pasta antiga so e apagada da nuvem depois de conferida, e so se for versao conhecida",
+    _c258("onedriveSincronizarModulo").index("onedriveCopiaAntigaSemNovidade(item, registroAnterior") < _c258("onedriveSincronizarModulo").index("await onedriveApagarBlob(subpastaAntiga, arquivoAntigo);")
+    and "if(!la.ok) return false;" in _c258("onedriveCopiaAntigaSemNovidade") and "juntarVersoesVistas(reg).includes(ts)" in _c258("onedriveCopiaAntigaSemNovidade"))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
