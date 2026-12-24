@@ -258,7 +258,7 @@ function novoAparelho(nome, nuvem){
    // Foto nova nao e "mesmo conteudo" (24/12/2026) — ENSAIOS 74 e 75. Nao existem em original.html.
    "onedriveFotosIguaisAsEnviadas","onedriveResgatarFotosParaTras",
    // Juntar edicoes de dois aparelhos e celular que so envia (24/12/2026) — ENSAIOS 76 em diante. Nao existem em original.html.
-   "__fotosDoPacote","__listaDestinoDoDescritor","__lsGravar","__lsLer","__lsObj","celularLimitarEnvio","celularSoEnvia","exclusaoManterPais","fotosAntesDeEncaixar","fotosDaquiAntesDoPacote","fotosDaquiQueNaoForam","fotosDevolverAsDaqui","fotosIdsDoItemVivo","fotosIdsDoTexto","fotosJuntarPacotes","fotosNaoEnviadas","fotosPorNoItem","fotosTrazerAsQueFaltam","juntarAnotarContida","juntarAnotarEnvio","juntarCamposDe","juntarCamposMudados","juntarChave","juntarComparar","juntarConhece","juntarDecidido","juntarDesde","juntarEsquecerSolta","juntarFotosFicaramParaTras","juntarGrupoDoLaudo","juntarGuardados","juntarHistorico","juntarItemLocal","juntarLerCampos","juntarListaDeTrocas","juntarMarcarBase","juntarMesmoLugar","juntarMudouDepois","juntarNaoVoltar","juntarPaisBatemComPasta","juntarPontoEmComum","juntarPorValores","juntarPrepararBases","juntarRegistroDe","juntarResumo","juntarSemHistoria","juntarSoltarBase","juntarTexto","juntarUnidades","juntarVazio","juntarVersoesVistas","juntarVistasDoAutor","juntarVoltarBase","novidadesDepoisDeLerTudo","novidadesEmDia","novidadesHerdar","novidadesLeuTudo","novidadesMarcadorAndou","novidadesSelar","novidadesSeloAqui","onedriveAcertarMarcaDeFotos","onedriveAcertarPaisDasFotos","onedriveAcharFotosDoItem","onedriveAnotarFotosDeOutraPasta","onedriveConferirEnderecoAntigo","onedriveConferirFotosAnunciadas","onedriveConferirPacoteDeFotos","onedriveContarNovidades","onedriveCopiaAntigaSemNovidade","onedriveDevolverParaFila","onedriveEntradaArquivada","onedriveEsquecerPacotesNaoBaixados","onedriveExclusaoAindaVale","onedriveFilaSaudavel","onedriveFotosDaOutraPasta","onedriveFotosFicaramNaOutra","onedriveFotosQueSairam","onedriveGuardarNovidades","onedriveItemIncompletoDeFotos","onedriveJuntarEdicoes","onedriveJuntarFotosDeOutraPasta","onedriveLembrarFotosDaqui","onedriveLevarParaOLugarNovo","onedrivePaiMovido","onedriveProcurarItemMovido","onedriveReceberPorInteiro","onedriveTamanhoDoLido","onedriveTrazerPais"].forEach(n=>{
+   "__fotosDoPacote","__listaDestinoDoDescritor","__lsGravar","__lsLer","__lsObj","celularLimitarEnvio","celularSoEnvia","exclusaoManterPais","fotosAntesDeEncaixar","fotosDaquiAntesDoPacote","fotosDaquiQueNaoForam","fotosDevolverAsDaqui","fotosIdsDoItemVivo","fotosIdsDoTexto","fotosJuntarPacotes","fotosNaoEnviadas","fotosPorNoItem","fotosTrazerAsQueFaltam","juntarAnotarContida","juntarAnotarEnvio","juntarCamposDe","juntarCamposMudados","juntarChave","juntarComparar","juntarConhece","juntarDecidido","juntarDesde","juntarEsquecerSolta","juntarFotosFicaramParaTras","juntarGrupoDoLaudo","juntarGuardados","juntarHistorico","juntarItemLocal","juntarLerCampos","juntarListaDeTrocas","juntarMarcarBase","juntarMesmoLugar","juntarMudouDepois","juntarNaoVoltar","juntarPaisBatemComPasta","juntarPontoEmComum","juntarPorValores","juntarPrepararBases","juntarRegistroDe","juntarResumo","juntarSemHistoria","juntarSoltarBase","juntarTexto","juntarUnidades","juntarVazio","juntarVersoesVistas","juntarVistasDoAutor","juntarVoltarBase","novidadesDepoisDeLerTudo","novidadesEmDia","novidadesHerdar","novidadesLeuTudo","novidadesMarcadorAndou","novidadesSelar","novidadesSeloAqui","onedriveAcertarMarcaDeFotos","onedriveAcertarPaisDasFotos","onedriveAcharFotosDoItem","onedriveAnotarFotosDeOutraPasta","onedriveConferirEnderecoAntigo","onedriveConferirFotosAnunciadas","onedriveConferirPacoteDeFotos","onedriveContarNovidades","onedriveCopiaAntigaSemNovidade","onedriveDevolverParaFila","onedriveEntradaArquivada","onedriveEsquecerPacotesNaoBaixados","onedriveExclusaoAindaVale","onedriveFilaSaudavel","onedriveFotosDaOutraPasta","onedriveFotosFicaramNaOutra","onedriveFotosPorCima","onedriveFotosPorCimaNaArvore","onedriveFotosQueSairam","onedriveGuardarNovidades","onedriveItemIncompletoDeFotos","onedriveJuntarEdicoes","onedriveJuntarFotosDeOutraPasta","onedriveLembrarFotosDaqui","onedriveLevarParaOLugarNovo","onedriveMudancaPelaMetade","onedrivePaiMovido","onedriveProcurarItemMovido","onedriveReceberPorInteiro","onedriveTamanhoDoLido","onedriveTrazerPais"].forEach(n=>{
     try{ vm.runInContext(funcao(n), ctx); }
     catch(e){ if(process.env.BANCO_DEBUG) console.log("  [extracao] " + n + " -> " + e.message); }
   });
@@ -3859,6 +3859,73 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     vm.runInContext(`(function(){ var m = STATE.projetosSimples[0].areas[0].maquinas[0], a = m.tarefas[0], b = m.tarefas[1], i = a.riscos.findIndex(function(r){ return r.id === "${id}"; }), r = a.riscos.splice(i, 1)[0]; r.atualizadoEm = agoraSync(); b.riscos.push(r); })()`, A.ctx);
     nuvem.lidos = []; await rodarAteParar(A, 10);
     checar("O PONTO: sobrou so a do lugar novo, com as fotos", textoDe(nuvem, id).length === 1 && nuvem.arquivos.has(para + "/risco_" + id + ".json") && nuvem.arquivos.has(para + "/fotos_risco_" + id + ".json") && !nuvem.arquivos.has(de + "/fotos_risco_" + id + ".json"));
+  });
+  function onedriveDescrever(ap, caminho, a){ ap.ctx.__c = { caminho, nome:caminho.split("/").pop(), tamanho:a.tamanho, mod:a.mod }; return vm.runInContext("onedriveDescritorDeCaminho(__c)", ap.ctx); }
+  await ensaio("ENSAIO 98 - tarefa movida, e o arquivo da pasta antiga e relido no meio do envio: o texto vai para o lugar novo antes de a copia antiga sair", async ()=>{
+    const { nuvem, A, B } = await par(), id = R(A, 0).id;
+    vm.runInContext(`(function(){ var a = STATE.projetosSimples[0].areas[0], m = JSON.parse(JSON.stringify(a.maquinas[0])); m.id = "maqnova8x8x8x"; m.nome = "Outra"; m.tarefas = []; m.atualizadoEm = agoraSync(); a.maquinas.push(m); })()`, A.ctx);
+    await rodarAteParar(A, 10); await rodarAteParar(B, 12); await rodarAteParar(A, 6);
+    const de = [...nuvem.arquivos.keys()].find(c=> c.endsWith("/risco_" + id + ".json"));
+    R(B, 0, `r.evitar = "DIGITADO NO B"; r.atualizadoEm = agoraSync()`); await rodarAteParar(B, 10);
+    vm.runInContext(`(function(){ var ms = STATE.projetosSimples[0].areas[0].maquinas, t = ms[0].tarefas.shift(); ms[1].tarefas.push(t); t.atualizadoEm = agoraSync(); t.riscos.forEach(function(r){ r.atualizadoEm = agoraSync(); }); })()`, A.ctx);
+    /* O envio le a pasta antiga e junta o texto do outro; com o risco ja na vez de ser mandado,
+       a fila de novidades entrega esse mesmo arquivo e o da por conferido. */
+    const a = nuvem.arquivos.get(de), d0 = onedriveDescrever(A, de, a);
+    const r0 = await vm.runInContext(`(async ()=>{ const it = listarItensSincronizaveisSimples().find(x=> x.id === "risco:${id}"); return await onedriveConferirEnderecoAntigo(it, juntarRegistroDe(it.id)); })()`, A.ctx);
+    checar("preparacao: o texto do outro foi juntado", r0 === "juntou", r0);
+    const preparar = A.ctx.juntarPrepararBases; let vezes = 0;
+    A.ctx.juntarPrepararBases = async (...x)=>{ const q = await preparar(...x); if(!vezes++){ A.ctx.__d = d0; A.ctx.__x = JSON.parse(a.texto); vm.runInContext("onedriveMesclarItemNovo(__d, __x)", A.ctx); } return q; };
+    const noLugarNovo = ()=> [...nuvem.arquivos.keys()].some(c=> c.endsWith("/risco_" + id + ".json") && c !== de);
+    let semCopia = false; const del = nuvem.arquivos.delete;
+    nuvem.arquivos.delete = function(c){ if(c === de && !noLugarNovo()) semCopia = true; return del.call(this, c); };
+    vm.runInContext("__envioSemEspera = true", A.ctx);
+    await vm.runInContext(`onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null)`, A.ctx);
+    delete nuvem.arquivos.delete; A.ctx.juntarPrepararBases = preparar;
+    checar("preparacao: a releitura caiu no meio do envio", vezes === 1);
+    checar("O PONTO: a nuvem nao ficou sem o texto do risco", !semCopia && noLugarNovo(), semCopia + "/" + noLugarNovo());
+    await rodarAteParar(A, 12);
+    checar("e ele esta no lugar novo, com o texto do outro", textoDe(nuvem, id).some(x=> x.evitar === "DIGITADO NO B") && noLugarNovo());
+  });
+  await ensaio("ENSAIO 99 - risco movido com foto nova, o texto vai e a foto falha; o proprio texto e relido: a foto nao e esquecida", async ()=>{
+    const { nuvem, A, id, chega, doItem, de, para } = await duasTarefas();
+    const FN = FOTO("NOVA", 640); A.ctx.__f = FN;
+    vm.runInContext(`(function(){ var m = STATE.projetosSimples[0].areas[0].maquinas[0], a = m.tarefas[0], b = m.tarefas[1], i = a.riscos.findIndex(function(r){ return r.id === "${id}"; }), r = a.riscos.splice(i, 1)[0]; r.fotosOutras = (r.fotosOutras||[]).concat([__f]); r.atualizadoEm = agoraSync(); b.riscos.push(r); })()`, A.ctx);
+    const real = A.ctx.onedriveEnviarBlob; A.ctx.onedriveEnviarBlob = async (...a)=> String(a[2]).startsWith("fotos_") ? false : real(...a);
+    vm.runInContext("__envioSemEspera = true", A.ctx);
+    await vm.runInContext(`onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null)`, A.ctx);
+    A.ctx.onedriveEnviarBlob = real;
+    checar("preparacao: o texto esta no lugar novo, a foto nao", nuvem.arquivos.has(para + "/risco_" + id + ".json") && !nuvem.arquivos.has(para + "/fotos_risco_" + id + ".json"));
+    chega(A, "risco", para, vm.runInContext("STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[1].id", A.ctx));
+    /* so o ciclo comum: a leitura completa da nuvem (que tambem acharia a falta) demora 30 minutos e nao roda nos dados moveis */
+    await vm.runInContext(`onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null)`, A.ctx);
+    const pac = nuvem.get(para + "/fotos_risco_" + id + ".json") || "";
+    checar("O PONTO: a foto nova subiu para o lugar novo", pac.includes(FN.slice(23, 60)));
+    checar("e a copia antiga saiu", !nuvem.arquivos.has(de + "/fotos_risco_" + id + ".json") && !nuvem.arquivos.has(de + "/risco_" + id + ".json"));
+  });
+  for(const via of ["aviso rapido", "leitura completa"]) await ensaio("ENSAIO 100 - dois aparelhos gravam o pacote de fotos do mesmo risco no mesmo instante (" + via + "): nenhuma foto fica de fora", async ()=>{
+    const { nuvem, A, B } = await par({ foto:true }), id = R(A, 0).id;
+    const FA = FOTO("DO-A", 610), FB = FOTO("DO-B", 720); A.ctx.__f = FA; B.ctx.__f = FB;
+    R(A, 0, `r.fotosOutras = (r.fotosOutras||[]).concat([__f]); r.atualizadoEm = agoraSync()`);
+    R(B, 0, `r.fotosOutras = (r.fotosOutras||[]).concat([__f]); r.atualizadoEm = agoraSync() + 7`);
+    const envia = ap=> vm.runInContext(`onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null)`, ap.ctx);
+    vm.runInContext("__envioSemEspera = true", A.ctx); vm.runInContext("__envioSemEspera = true", B.ctx);
+    const real = B.ctx.onedriveEnviarBlob; let vez = 0;
+    B.ctx.onedriveEnviarBlob = async (...a)=>{ if(String(a[2]) === "fotos_risco_" + id + ".json" && !vez++) await envia(A); return real(...a); };
+    await envia(B); B.ctx.onedriveEnviarBlob = real;
+    const cam = [...nuvem.arquivos.keys()].find(c=> c.endsWith("/fotos_risco_" + id + ".json")), tem = f=> nuvem.get(cam).includes(f.slice(23, 60));
+    checar("preparacao: o B gravou por cima, sem a foto do A", vez === 1 && tem(FB) && !tem(FA));
+    const avisar = ap=>{
+      if(via === "leitura completa"){ ap.ctx.__arv = montarArvore(nuvem, ap); return vm.runInContext("onedriveFotosPorCimaNaArvore(__arv)", ap.ctx); }
+      ap.ctx.__l = [...nuvem.arquivos.entries()].filter(([c])=> c.startsWith(cam.slice(0, cam.lastIndexOf("/")))).map(([c, a])=> ({ caminho:c, nome:c.split("/").pop(), tamanho:a.tamanho, mod:a.mod }));
+      return vm.runInContext("onedriveFotosPorCima(__l)", ap.ctx);
+    };
+    checar("O PONTO: o A percebe, e so ele", avisar(A) === 1 && avisar(B) === 0);
+    await rodarAteParar(A, 12); await rodarAteParar(B, 14); await rodarAteParar(A, 12);
+    checar("as duas fotos estao na nuvem", tem(FA) && tem(FB), tem(FA) + "/" + tem(FB));
+    checar("e nos dois aparelhos", [A, B].every(ap=> R(ap, 0).fotosOutras.length === 2), [A, B].map(ap=> R(ap, 0).fotosOutras.length).join("/"));
+    /* Foto tirada de proposito logo depois: nao volta. */
+    R(B, 0, `r.fotosOutras = r.fotosOutras.slice(0, 1); r.atualizadoEm = agoraSync()`); await rodarAteParar(B, 8);
+    checar("foto apagada no outro logo depois nao e tratada como perda", avisar(A) === 0);
   });
 
   console.log("\n" + L);

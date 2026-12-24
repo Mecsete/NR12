@@ -95,9 +95,9 @@ if "function onedriveFotosIguaisAsEnviadas(" not in orig:
 _ENTREGA_CEL = set() if "function receberSozinhoAqui(" in orig else {"__onedriveMesclarItemNovoInterno", "chkSyncBaixar", "chkSyncConflito", "chkSyncEntidade", "chkSyncEnviar", "chkSyncRodar", "chkSyncTransporteOneDrive", "flushTudoAntesDeSair",
     "onedriveAtualizarStatusPendenteSeWifi", "onedriveBaixarFotosDeItem", "onedriveBaixarPendentes", "onedriveBaixarPendentesConfirmar", "onedriveBaixarTexto", "onedriveConferirAntesDeGravar", "onedriveConferirVersoes", "onedriveConteudoComparavel",
     "onedriveCurarAssinatura", "onedriveDeltaProcessarFila", "onedriveDeltaSalvarLink", "onedriveDescritorDeCaminho", "onedriveDiagnosticoTexto", "onedriveEnviarBlob", "onedriveEnvioAutomaticoDeveEsperar", "onedriveEsperandoReceber",
-    "onedriveEstaEmWifi", "onedriveEstimarFotosParaEnviar", "onedriveEstimarPendentesUpload", "onedriveFecharConferencia", "onedriveJaExisteNaNuvem", "onedriveLerTextoComSituacao", "onedriveMesclarItemNovo", "onedrivePrecisaBaixarFotos",
-    "onedriveReconciliarComArvore", "onedriveRegistrarAssinaturaDeDownload", "onedriveSincronizarAgora", "onedriveSincronizarChecklist", "onedriveSincronizarLapides", "onedriveSincronizarModulo", "onedriveStatusPendenteHtml", "podeSincronizarAutomaticoAgora",
-    "render", "screenSimplesConfigBackup", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "sincronizarIncrementalOneDrive", "syncPainelHtml"}
+    "onedriveEstaEmWifi", "onedriveEstimarFotosParaEnviar", "onedriveEstimarPendentesUpload", "onedriveFecharConferencia", "onedriveJaExisteNaNuvem", "onedriveLerNuvem", "onedriveLerTextoComSituacao", "onedriveMesclarItemNovo",
+    "onedrivePrecisaBaixarFotos", "onedriveReconciliarComArvore", "onedriveRegistrarAssinaturaDeDownload", "onedriveSincronizarAgora", "onedriveSincronizarChecklist", "onedriveSincronizarLapides", "onedriveSincronizarModulo", "onedriveStatusPendenteHtml",
+    "podeSincronizarAutomaticoAgora", "render", "screenSimplesConfigBackup", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "sincronizarIncrementalOneDrive", "syncPainelHtml"}
 _ENTREGA_2312 = _ENTREGA_2312 | _ENTREGA_CEL
 def _igual2312(nome):
     return nome in _ENTREGA_2312 or _corpoDe(novo, nome) == _corpoDe(orig, nome)
@@ -247,7 +247,7 @@ print("\n=== 4. MOTOR DE SINCRONIZACAO ===")
 _extra = {"oneDriveDeltaFila": 0, "exclusoesConfirmadas": 0}
 # CELULAR SO ENVIA (24/12/2026): a fila passou a ser lida pelo aviso de novidades, pelo
 # botao Baixar e pela conta de pendentes. Medido; vale so ate a referencia conte-la.
-if _ENTREGA_CEL: _extra = {"oneDriveDeltaFila": 34, "exclusoesConfirmadas": 0}
+if _ENTREGA_CEL: _extra = {"oneDriveDeltaFila": 35, "exclusoesConfirmadas": 0}
 for marca in ["oneDriveDeltaFila", "tombstone", "exclusoesConfirmadas", "__backupV2AplicarLinha"]:
     a, b = orig.count(marca) + _extra.get(marca, 0), novo.count(marca)
     chk("'%s' inalterado (%d)" % (marca, a), a == b, "orig+extra=%d novo=%d" % (a, b))
@@ -7314,9 +7314,10 @@ if _ENTREGA_CEL:
     "novidadesDepoisDeLerTudo", "novidadesDeveMostrar", "novidadesEmDia", "novidadesHerdar", "novidadesLeuTudo", "novidadesMarcadorAndou", "novidadesPodeAvisar", "novidadesPrepararLeitura",
     "novidadesResumoTexto", "novidadesSelar", "novidadesSeloAqui", "onedriveAcertarMarcaDeFotos", "onedriveAcertarPaisDasFotos", "onedriveAcharFotosDoItem", "onedriveAnotarFotosDeOutraPasta", "onedriveAtualizarNovidades",
     "onedriveAtualizarNovidadesJa", "onedriveBaixarNovidades", "onedriveConferirEnderecoAntigo", "onedriveConferirFotosAnunciadas", "onedriveConferirNovidades", "onedriveConferirPacoteDeFotos", "onedriveContarNovidades", "onedriveCopiaAntigaSemNovidade",
-    "onedriveDevolverParaFila", "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosDaOutraPasta", "onedriveFotosFicaramNaOutra", "onedriveFotosQueSairam",
-    "onedriveGuardarNovidades", "onedriveItemIncompletoDeFotos", "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta", "onedriveLembrarFotosDaqui", "onedriveLerCorpo", "onedriveLevarParaOLugarNovo", "onedrivePaiMovido",
-    "onedriveProcurarItemMovido", "onedriveReceberPorInteiro", "onedriveStatusParaTela", "onedriveTamanhoDoLido", "onedriveTamanhoNaNuvem", "onedriveTrazerPais", "receberSozinhoAqui"}
+    "onedriveDevolverParaFila", "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosDaOutraPasta", "onedriveFotosFicaramNaOutra", "onedriveFotosPorCima",
+    "onedriveFotosPorCimaNaArvore", "onedriveFotosQueSairam", "onedriveGuardarNovidades", "onedriveItemIncompletoDeFotos", "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta", "onedriveLembrarFotosDaqui", "onedriveLerCorpo",
+    "onedriveLevarParaOLugarNovo", "onedriveMudancaPelaMetade", "onedrivePaiMovido", "onedriveProcurarItemMovido", "onedriveReceberPorInteiro", "onedriveStatusParaTela", "onedriveTamanhoDoLido", "onedriveTamanhoNaNuvem",
+    "onedriveTrazerPais", "receberSozinhoAqui"}
     chk("so entraram as funcoes desta entrega", set(_f8n) - set(_f8o) == _novas258, str(sorted((set(_f8n) - set(_f8o)) ^ _novas258)))
     chk("so estas funcoes novas podem apagar na nuvem (o fim de uma mudanca de lugar e o arquivo de item excluido)",
         {n for n in _novas258 if re.search(r"onedriveApagarBlob\(|T\.apagar\(", _f8n[n])} <= {"onedriveConferirEnderecoAntigo", "onedriveApagarCopiaAntiga"},
@@ -7369,6 +7370,13 @@ chk("foto daqui que o pacote do lugar novo nao trouxe e procurada no pacote anti
 chk("copia da pasta antiga so e apagada da nuvem depois de conferida, e so se for versao conhecida",
     _c258("onedriveSincronizarModulo").index("onedriveCopiaAntigaSemNovidade(item, registroAnterior") < _c258("onedriveSincronizarModulo").index("await onedriveApagarBlob(subpastaAntiga, arquivoAntigo);")
     and "if(!la.ok) return false;" in _c258("onedriveCopiaAntigaSemNovidade") and "juntarVersoesVistas(reg).includes(ts)" in _c258("onedriveCopiaAntigaSemNovidade"))
+chk("item que mudou de lugar: o texto vai (ou e conferido) no lugar novo antes de a copia antiga sair, mesmo com a data em dia",
+    "let textoPrecisaSubir = !registroAnterior || mudouDeEndereco || registroAnterior.atualizadoEm !== item.atualizadoEm;" in _c258("onedriveSincronizarModulo"))
+chk("mudanca de lugar com as fotos ainda por ir nao e dada por terminada quando o proprio texto e relido",
+    _c258("onedriveMesclarItemNovo").index("onedriveMudancaPelaMetade(descritor, dados, itemAntes, regDele)) return false;") < _c258("onedriveMesclarItemNovo").index("onedriveRegistrarAssinaturaDeDownload("))
+chk("pacote de fotos gravado por cima no mesmo instante e percebido pelo aviso rapido (celular e PC) e pela leitura completa",
+    "onedriveFotosPorCima(relevantes);" in _c258("onedriveGuardarNovidades") and "onedriveFotosPorCimaNaArvore(arvore);" in _c258("onedriveLerNuvem")
+    and "reg.fotosMod" in _c258("onedriveFotosPorCima") and novo.count("onedriveFotosPorCima(relevantes);") == 2)
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

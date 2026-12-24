@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "24/12/2026 17:48";
+const APP_BUILD = "24/12/2026 19:17";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -5750,7 +5750,9 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
     const mudouDeEndereco = ehSimplificado && !!registroAnterior && Array.isArray(registroAnterior.pasta) && !onedriveMesmoEnderecoLogico(registroAnterior.pasta, item.pasta);
     // O texto só precisa subir de novo se o item mudou (se estamos aqui apenas
     // para completar as fotos de um texto já enviado, não repete o texto).
-    let textoPrecisaSubir = !registroAnterior || registroAnterior.atualizadoEm !== item.atualizadoEm;
+    /* Mudou de lugar: a cópia antiga sai da nuvem logo abaixo, então o texto PRECISA estar no lugar
+       novo — gravado ou conferido —, mesmo que a data diga que ele já foi. */
+    let textoPrecisaSubir = !registroAnterior || mudouDeEndereco || registroAnterior.atualizadoEm !== item.atualizadoEm;
     // Mesmo conteúdo já enviado, só o carimbo mudou: acerta a marca e não gasta dados.
     /* Foto trocada: o texto vai junto, com a data nova — é pela data do texto
        que o outro aparelho sabe que a foto de lá é a mais recente. */
@@ -5813,7 +5815,7 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
       registrarEventoSync("up", item.arquivo, item.tipo, blobTexto.size, okTexto, __ultimoMotivoFalhaEnvio, rotuloCaminhoSync(item.pasta));
       if(onProgresso) onProgresso(blobTexto.size, item.tipo);
     }
-    let fotosSubiram = false;
+    let fotosSubiram = false, fotosModDaqui = mudouDeEndereco ? undefined : registroAnterior && registroAnterior.fotosMod;   // ver GRAVARAM POR CIMA DAS FOTOS DAQUI
     /* Sem o id das fotos enviadas (assinatura antiga), vale o tamanho do pacote
        que este aparelho mandou para este mesmo endereço. Com o id, só ele vale. */
     const idFotosAnterior = registroAnterior && registroAnterior.fotosId;
@@ -5854,8 +5856,9 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
       else{
       exigirSemReferenciaDeFoto(pacote, "envio de " + item.arquivo);
       const blobFotos = new Blob([JSON.stringify(pacote, null, 0)], {type:"application/json"});
-      fotosSubiram = await onedriveEnviarBlob(subpasta, blobFotos, "fotos_"+item.arquivo);
-      if(fotosSubiram) tamFotos = blobFotos.size;
+      const metaFotos = {};
+      fotosSubiram = await onedriveEnviarBlob(subpasta, blobFotos, "fotos_"+item.arquivo, metaFotos);
+      if(fotosSubiram){ tamFotos = blobFotos.size; fotosModDaqui = metaFotos.mod; }
       fotosMudaram = ehSimplificado && entrouFoto(pacote);
       registrarEventoSync("up", "fotos_"+item.arquivo, item.tipo+" (fotos)", blobFotos.size, fotosSubiram, __ultimoMotivoFalhaEnvio, rotuloCaminhoSync(item.pasta));
       if(onProgresso) onProgresso(blobFotos.size, item.tipo);
@@ -5902,6 +5905,7 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
         fotosId: fotosSubiram && !fotosAConferir ? (fotosDaqui || undefined) : undefined
       };
       if(fotosAConferir || (registroAnterior && registroAnterior.fotosAConferir && tinhaFotos && !fotosSubiram)) registroNovo.fotosAConferir = true;
+      if(ehSimplificado && fotosModDaqui) registroNovo.fotosMod = fotosModDaqui;
       if(registroAnterior && registroAnterior.fotosSemBase && !fotosSubiram) registroNovo.fotosSemBase = true;   // o pacote de lá continua sem ter sido lido
       if(ehSimplificado) juntarEsquecerSolta(item.id);
       if(ehSimplificado) juntarAnotarEnvio(registroNovo, registroAnterior, camposDaqui, textoPrecisaSubir);
@@ -7093,8 +7097,44 @@ async function onedriveAtualizarNovidadesJa(){
   onedriveDeltaSalvarLink(r.novoLink, !n);
   return { novas:n };
 }
+/* GRAVARAM POR CIMA DAS FOTOS DAQUI (24/12/2026)
+   Dois aparelhos fotografam o mesmo risco quase no mesmo instante: cada um lê o
+   pacote, junta a sua foto e grava. Se os dois leram antes de qualquer um gravar,
+   o segundo grava por cima e a foto do primeiro sai da nuvem — sem ninguém saber.
+   Quem gravou primeiro percebe pelo aviso de novidades: o pacote mudou logo depois
+   do seu envio. Aí ele volta para a fila; o envio lê o pacote de lá, junta e regrava
+   só se faltar foto. Não é o caso quando o outro gravou o TEXTO entre um pacote e o
+   outro: o texto vai sempre antes, então ele leu o pacote daqui, e se tirou uma foto
+   foi de propósito. As horas são as da nuvem, não as dos aparelhos. */
+function onedriveFotosPorCima(itens){
+  const ehFoto = e=> /^fotos_/i.test((e && e.nome)||"");
+  const pacotes = (itens||[]).filter(e=> ehFoto(e) && e.mod);
+  if(!pacotes.length) return 0;
+  const meus = new Map(), textos = new Map();
+  onedriveCarregarAssinaturas(__assinaturasOneDriveSimples).forEach((reg, chave)=>{ if(reg && reg.fotosMod && !reg.fotosPendentes) meus.set(onedriveCaminhoDoRegistro(reg), [chave, reg]); });
+  if(!meus.size) return 0;
+  (STATE.oneDriveDeltaFila||[]).concat(itens).forEach(e=>{ if(e && e.mod && e.caminho && !ehFoto(e)) textos.set(e.caminho.toLowerCase(), e.mod); });
+  let n = 0;
+  pacotes.forEach(e=>{
+    const corte = e.caminho.lastIndexOf("/") + 1, cam = (e.caminho.slice(0, corte) + e.caminho.slice(corte + 6)).toLowerCase(), meu = meus.get(cam);
+    if(!meu) return;
+    const [chave, reg] = meu, t = textos.get(cam), onde = rotuloCaminhoSync(reg.pasta);
+    if(e.tamanho === reg.tamanhoFotos || e.mod < reg.fotosMod || e.mod - reg.fotosMod > 900) return;
+    if(t && t !== reg.mod && t > reg.fotosMod && t <= e.mod) return;
+    onedriveGravarAssinatura(chave, { ...reg, fotosPendentes:true, fotosSemBase:true });
+    registrarEventoSync("up", "fotos_" + reg.arquivo, chave.split(":")[0] + " (fotos)", 0, true, "outro aparelho gravou fotos no mesmo instante — conferindo se as daqui continuam lá", onde, true);
+    n++;
+  });
+  return n;
+}
+function onedriveFotosPorCimaNaArvore(arvore){
+  const l = [], anda = nos=>{ for(const n of (nos||[])){ if(n.pasta) anda(n.filhos); else l.push(n); } };
+  anda(arvore);
+  return onedriveFotosPorCima(l);
+}
 function onedriveGuardarNovidades(itens){
   const relevantes = itens.map(onedriveDeltaItemParaCaminho).filter(Boolean);
+  onedriveFotosPorCima(relevantes);
   if(!Array.isArray(STATE.oneDriveDeltaFila)) STATE.oneDriveDeltaFila = [];
   const porCaminho = new Map(STATE.oneDriveDeltaFila.map(f=> [f.caminho, f]));
   relevantes.forEach(rel=>{
@@ -7366,7 +7406,7 @@ function onedriveFecharConferencia(descritor, dados){
                      fotosPendentes: !!(anterior && anterior.fotosPendentes), tamanho: descritor.tamanho, mod: descritor.mod };
   delete registro.hash;
   if(disputa) registro.lugarAEnviar = true;
-  if(anterior && Array.isArray(anterior.pasta) && anterior.pasta.join("/") !== pasta.join("/")){ onedriveLembrarFotosDaqui(registro, anterior); registro.fotosOutroEndereco = registro.fotosSemBase = true; delete registro.fotosId; }
+  if(anterior && Array.isArray(anterior.pasta) && anterior.pasta.join("/") !== pasta.join("/")){ onedriveLembrarFotosDaqui(registro, anterior); registro.fotosOutroEndereco = registro.fotosSemBase = true; delete registro.fotosId; delete registro.fotosMod; }
   onedriveGravarAssinatura(chave, registro);
   if(!mesmo && anterior && anterior.atualizadoEm === daqui){
     __reenviosAgendados++;
@@ -7718,6 +7758,7 @@ async function onedriveLerNuvem(aoLer){
     onedriveGuardarIndiceNuvem(arquivos);
     if(STATE.ui) STATE.ui.leituraNuvem = { em, ms:leitura.fim - em, pastas:antes + noNivel, arquivos:arquivos.size, incompleta:leitura.incompleta, pausas:__leituraPausas, umaAUma:__leituraUmaAUma };
     if(onedriveLeituraServe(leitura)) __leituraNuvem = leitura;
+    onedriveFotosPorCimaNaArvore(arvore);
     return leitura;
   }finally{ __leiturasEmCurso--; }
 }
@@ -8352,6 +8393,7 @@ function onedriveRegistrarAssinaturaDeDownload(descritor, dados, baseDoAutor){
                        tamanhoFotos: anterior.tamanhoFotos };
     if(descritor.mod) registro.mod = descritor.mod;
     if(anterior.fotosAConferir) registro.fotosAConferir = true;
+    if(anterior.fotosMod && Array.isArray(anterior.pasta) && anterior.pasta.join("/") === pasta.join("/")) registro.fotosMod = anterior.fotosMod;
     /* Passou a acompanhar o arquivo de OUTRA pasta: o pacote de fotos enviado
        daqui está na anterior — não dá para dizer que nesta também está. */
     const mudouDePasta = Array.isArray(anterior.pasta) && anterior.pasta.join("/") !== pasta.join("/");
@@ -8486,6 +8528,12 @@ function onedriveTamanhoDoLido(descritor, texto){
   if(lido !== descritor.tamanho && descritor.tamanho - lido !== 3) descritor.tamanho = lido;
   return descritor;
 }
+function onedriveMudancaPelaMetade(descritor, dados, antes, reg){
+  if(!descritor.caminho || !antes || (antes.item.atualizadoEm||0) !== (dados.atualizadoEm||0) || !juntarMesmoLugar(antes.pais, descritor)) return false;
+  if(!antes.item.__fotosOmitidas && !separarFotosDoItem(antes.item).tinhaFotos) return false;
+  const pasta = descritor.caminho.slice(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado/`.length).split("/").slice(0, -1);
+  return !onedriveMesmoEnderecoLogico(reg.pasta, pasta);
+}
 function onedriveMesclarItemNovo(descritor, dados){
   if(descritor && descritor.tipo === "fotos" && !onedriveAcertarPaisDasFotos(descritor)) return false;   // sem o item aqui, nada é dado como recebido
   if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA
@@ -8496,6 +8544,9 @@ function onedriveMesclarItemNovo(descritor, dados){
   const regAntes = regDele && (itemAntes.item.__fotosOmitidas || itemAntes.item.__fotosAtualizar || regDele.fotosSemBase) ? regDele : null;   // o pacote da pasta de agora ainda não foi lido
   const alvoDasFotos = descritor.tipo === "fotos" ? localizarItemLocal(descritor) : null, fotosAntes = alvoDasFotos ? fotosIdsDoTexto(onedriveIdDasFotos(alvoDasFotos)) : null;
   const inseriu = __onedriveMesclarItemNovoInterno(descritor, dados);
+  /* Reli o texto que ESTE aparelho acabou de gravar no lugar novo, e as fotos ainda não mudaram:
+     acompanhar já a pasta nova daria a mudança por terminada, sem elas. Fica como está, e o envio refaz. */
+  if(!inseriu && regDele && Array.isArray(regDele.pasta) && onedriveMudancaPelaMetade(descritor, dados, itemAntes, regDele)) return false;
   /* Risco que não foi inserido PORQUE já existe em outro lugar da árvore
      local (__moverItemEntrePais recusou, do lado de dentro de
      __onedriveMesclarItemNovoInterno) fica registrado como órfão conhecido,
@@ -10275,6 +10326,7 @@ async function sincronizarDownloadOneDrive(){
         // recebe tudo que foi anunciado e é gravada NO MESMO dbSet que
         // antecede o avanço do marcador — só então o marcador anda.
         const relevantes = r.itens.map(onedriveDeltaItemParaCaminho).filter(Boolean);
+        onedriveFotosPorCima(relevantes);
         relevantes.forEach(rel=> onedriveAnotarNaLeitura(rel.caminho, rel.tamanho, rel.mod));   // a leitura guardada acompanha
         if(relevantes.length>0){
           if(!Array.isArray(STATE.oneDriveDeltaFila)) STATE.oneDriveDeltaFila = [];
