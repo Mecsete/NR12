@@ -72,6 +72,11 @@ def chk(nome, cond, detalhe=""):
 # versao ANTERIOR a esta entrega; do proximo commit em diante volta a valer
 # inteira, sozinha. O que mudou e conferido na secao propria, no fim do arquivo.
 _ENTREGA_2312 = set() if "function onedriveConferirAntesDeGravar(" in orig else {"__fundirFilhosDeNos", "aplicarAtualizacaoRemota", "completarFotosDeItem", "copiaIrmaJaConferida", "envioContinuoTique", "flushTudoAntesDeSair", "itemTemFotosEmbutidas", "marcarCopiaIrmaConferida", "onedriveAnotarTamanho", "onedriveBaixarPendentes", "onedriveClassificarNovosSimples", "onedriveConteudoJaEnviado", "onedriveDeltaItemParaCaminho", "onedriveDescritorDeCaminho", "onedriveDiagnosticoTexto", "onedriveEnviarBlob", "onedriveEstimarFotosParaEnviar", "onedriveEstimarPendentesDownload", "onedriveEstimarPendentesUpload", "onedriveGuardarIndiceNuvem", "onedriveListarArvore", "onedriveListarFilhos", "onedriveListarFilhosEmLote", "onedriveMesclarCopiaIrma", "onedriveMesclarItemNovo", "onedriveMotivoSegurado", "onedrivePrecisaBaixarFotos", "onedriveRegistrarAssinaturaDeDownload", "onedriveSalvarStatusPendente", "onedriveSincronizarAgora", "onedriveSincronizarModulo", "sincJuntarDuplicata", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "sincronizarIncrementalOneDrive", "syncPainelHtml"}
+# BUSCA SO DAS FOTOS QUE FALTAM (24/12/2026, secao 255): mesma dispensa, so ate a
+# referencia ja conter esta entrega.
+if "function fotosItensQueFaltam(" not in orig:
+    _ENTREGA_2312 = _ENTREGA_2312 | {"recuperarFotosDosPontos", "contarFotosRecuperaveis", "__recuperarFotosDosPontos", "__exportarBackupInterno",
+        "buscarFotosQueFaltam", "encaixarPacoteDeFotos", "preencherFotosQueFaltam", "juntarFotosDaLista"}
 def _igual2312(nome):
     return nome in _ENTREGA_2312 or _corpoDe(novo, nome) == _corpoDe(orig, nome)
 def _corpoDe(txt, nome):
@@ -1098,7 +1103,7 @@ chk("a estimativa so aparece com pelo menos dois itens medidos",
 # cada area do loop.
 chk("parar sai antes da proxima chamada, nao no meio de uma",
     "__progresso.cancelado = true;" in novo
-    and novo.count("if(progressoCancelado()) break;") == 5)
+    and novo.count("if(progressoCancelado()) break;") == 6)  # 24/12/2026: +1, entre os lotes dos pontos de restauracao
 # Excel, Word, a geracao de textos e (desde 26/08/2026) a recuperacao de
 # fotos perdidas. Sem finally o painel ficaria preso na tela — exatamente o
 # defeito do aviso que se renovava sozinho.
@@ -1108,7 +1113,7 @@ chk("o painel fecha em qualquer desfecho",
     and novo.count("progressoFechar(painelExport)") == 1
     and novo.count("progressoFechar(painelWord)") == 1
     and novo.count("finally{ progressoFechar(meuPainel); }") == 1
-    and novo.count("finally{\n      progressoFechar(souDono);\n    }") == 1)
+    and novo.count("finally{\n      ctl.soltar();\n      progressoFechar(souDono);\n    }") == 1)
 # 29/09/2026: +1 (3->4), mesmo ramo novo do "So Inventario de Maquinas" acima.
 chk("exportacao parada nao entrega arquivo pela metade",
     novo.count('if(progressoCancelado()){ toast("Exportação parada') == 4)
@@ -2407,7 +2412,10 @@ chk("junta os pontos do mais novo para o mais antigo",
 chk("NUNCA sobrescreve foto que ja esta boa",
     "if(__ehFotoOuRef(item[campo])) continue;" in novo)
 chk("NUNCA reduz a quantidade de fotos que ja existe",
-    "if(doPonto.length > aqui.length){" in novo)
+    # 24/12/2026: a lista e juntada (juntarFotosDaLista), nao mais trocada pela maior
+    "const junta = juntarFotosDaLista(item, doPonto, idsReais);" in novo
+    and "daqui.forEach((v, id)=> por(id, v));" in _corpoDe(novo, "juntarFotosDaLista")
+    and "return lista.length > daqui.size ? lista : null;" in _corpoDe(novo, "juntarFotosDaLista"))
 # O carimbo e o que decide quem vence na sincronizacao. Mexer nele faria a
 # versao deste aparelho passar por cima do texto que a outra pessoa esta
 # editando no escritorio -- perda de trabalho alheio para devolver uma foto.
@@ -2449,8 +2457,8 @@ chk("a tela mostra o andamento por lote",
 # tela, e so entao soltar o resto. Numa operacao que mexe em centenas de
 # itens, poder testar num pedaco pequeno antes vale mais do que a pressa.
 chk("da para recortar por data de criacao, e a previa usa o mesmo recorte",
-    "async function contarFotosRecuperaveis(desde){" in novo
-    and "async function recuperarFotosDosPontos(onProgresso, desde){" in novo
+    "async function contarFotosRecuperaveis(desde, so){" in novo
+    and "async function recuperarFotosDosPontos(onProgresso, desde, so){" in novo
     and "if(corte && (Number(item.criadoEm) || 0) < corte) return;" in novo)
 chk("a tela oferece os dois recortes",
     "App.recuperarFotosPerdidas(7)" in novo
@@ -2630,18 +2638,22 @@ print("\n=== 83. RECUPERAR FOTO PERDIDA DIRETO DA NUVEM (MESMO BOTAO) ===")
 # Pedido explicito: nao criar um terceiro botao -- o mesmo botao de sempre
 # ("Devolver fotos") passa a tentar os pontos de restauracao deste aparelho
 # e, em seguida, a nuvem, sem pedir um segundo toque.
+# 24/12/2026: a busca foi refeita (secao 255). As garantias desta secao continuam,
+# agora conferidas nas funcoes novas.
 chk("a funcao de recuperacao direto da nuvem existe",
-    "async function recuperarFotosPerdidasDaNuvem(onProgresso){" in novo)
+    "async function buscarFotosQueFaltam(alvos, ctl, aoAvancar){" in novo)
 chk("so preenche campo vazio -- nunca sobrescreve foto que ja esteja aqui",
-    "if(alvo.dados[campo]) continue; // já tem foto boa aqui — não se toca" in novo)
+    "if(__fotoEstaAqui(obj[campo])) continue;" in _corpoDe(novo, "preencherFotosQueFaltam"))
 chk("so libera o item (tira a marca de dano) quando achou algo de verdade na nuvem",
-    "if(mexeu){" in novo and "delete alvo.dados[CAMPO_MARCA_FOTO_PERDIDA];" in novo)
+    "}else if(preencherFotosQueFaltam(obj, dados, idsReais)){" in _corpoDe(novo, "encaixarPacoteDeFotos")
+    and 'if(fotoFaltaNoItem(obj) === "perdida") obj[CAMPO_MARCA_FOTO_PERDIDA] = true;' in _corpoDe(novo, "encaixarPacoteDeFotos"))
 chk("o botao de sempre chama as DUAS fontes em sequencia, sem botao novo",
     novo.count('onclick="App.recuperarFotosPerdidas(7)"') == 1
     and novo.count('onclick="App.recuperarFotosPerdidas(0)"') == 1
-    and "await recuperarFotosPerdidasDaNuvem(" in novo)
+    and novo.count("await buscarFotosQueFaltam(") == 1)
 chk("item duplicado (mesma id em duas posicoes) so baixa o pacote da nuvem UMA vez",
-    "if(idsJaAlvo.has(alvo.id)){ duplicadosIgnorados++; return; }" in novo)
+    "let alvo = porChave.get(chave);" in _corpoDe(novo, "fotosItensQueFaltam")
+    and "alvo.lugares.push({ obj, cadeia, ids, motivo });" in _corpoDe(novo, "fotosItensQueFaltam"))
 
 print("\n=== 84. LISTA COPIAVEL DOS ITENS COM FOTO PERDIDA ===")
 # Pedido em campo: depois de saber QUANTOS itens sao perda de verdade, o
@@ -2676,16 +2688,17 @@ print("\n=== 85. TOCAR EM 'DEVOLVER FOTOS' SEMPRE RECONFERE (TRAVA DE 24H REMOVI
 chk("a trava de 24h saiu do codigo",
     "VERIFICACAO_NUVEM_VALIDADE_MS" not in novo
     and "foiVerificadoRecentemente" not in novo)
-chk("nao existe mais carimbo de 'ja conferi' sendo GRAVADO",
-    "__fotoNuvemVerificadaEm = Date.now();" not in novo)
-chk("mas o carimbo antigo continua sendo APAGADO (limpa o que ja esta nos aparelhos)",
-    novo.count("delete alvo.dados.__fotoNuvemVerificadaEm") == 1
-    and novo.count("delete alvo.obj.__fotoNuvemVerificadaEm") == 1
+# 24/12/2026: o carimbo voltou, com outro uso. A trava antiga valia para o BOTAO
+# (so bloqueava quem pedia de novo); a de agora vale so para a busca AUTOMATICA do
+# backup, que nao existia. O botao continua sem trava nenhuma — ENSAIO 62.
+chk("o carimbo de 'ja procurei' so segura a busca automatica; o botao procura sempre",
+    novo.count("__fotoNuvemVerificadaEm = Date.now();") == 1
+    and "return automatico ? l.filter(a=> !fotoProcuradaHaPouco(a)) : l;" in novo and novo.count("fotoProcuradaHaPouco(") == 2)
+chk("e sai do item quando a foto volta, e nunca sobe para a nuvem",
+    "if(ganho > 0) delete obj.__fotoNuvemVerificadaEm;" in _corpoDe(novo, "encaixarPacoteDeFotos")
     and "delete semFotos.__fotoNuvemVerificadaEm;" in novo)
 chk("a contagem 'ja verificados' sumiu tambem da mensagem de resultado",
     "jaVerificadosRecentemente" not in novo)
-chk("a protecao contra duplicata (id repetido) continua de pe",
-    "if(idsJaAlvo.has(alvo.id)){ duplicadosIgnorados++; return; }" in novo)
 
 print("\n=== 86. TOCAR FORA DO FORMULARIO NAO DESCARTA FOTO EM SILENCIO ===")
 # Achado em campo em 26/08/2026: maquinas recem-criadas perderam foto sem
@@ -2822,51 +2835,30 @@ print("\n=== 91. VARREDURA AMPLA: RECUPERA FOTO DE ITEM SEM MARCA DE DANO ===")
 # CAMPO_MARCA_FOTO_PERDIDA, entao esses itens ficavam invisiveis para elas.
 # A varredura usa outro sinal: o pacote "fotos_*.json" que existe na nuvem
 # prova que aquele item TEVE foto. Prova de comportamento no ENSAIO 29.
-chk("a varredura ampla existe e nao depende da marca de dano",
-    "async function recuperarFotosVarrendoNuvem(onProgresso, onLendoNuvem){" in novo
-    and "function itemTemEspacoDeFotoVazio(obj){" in novo
-    and "function __itemLocalDoCaminhoFotosNuvem(caminho){" in novo)
-chk("usa UMA listagem da arvore, nao uma chamada de rede por item",
-    # A varredura reaproveita a MESMA listagem em lote que a sincronizacao ja
-    # usava, em vez de perguntar item a item.
-    "arvore = await onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4," in novo
-    and novo.count("onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4") == 3)
-# 27/08/2026 — relatado em campo: a busca ficava lenta, travava e nao
-# recuperava nada ("0 de 185"). O filtro considerava candidato todo item com
-# QUALQUER campo de foto vazio, e todo equipamento nasce com fotoPlaqueta:null,
-# que quase nunca e preenchida -> quase todo equipamento virava candidato e
-# baixava seu pacote de varios MB para nada. Medido: 382 de 382 no criterio
-# antigo, 48 de 382 no novo. Prova de comportamento em t130.
-chk("so entra na busca quem tem indicio REAL de perda (nao mais 'falta a plaqueta')",
-    "if(obj[CAMPO_MARCA_FOTO_PERDIDA]) return true;" in novo
-    and "const temAlgumaFotoDeVerdade = CAMPOS_FOTO_UNICA.some(c=>__ehFotoEmbutida(obj[c]))" in novo
-    and "return !temAlgumaFotoDeVerdade;" in novo)
-# A linha antiga ainda aparece no arquivo, mas SO dentro do comentario que
-# documenta o defeito. A checagem olha o CORPO da funcao.
-_ites = novo[novo.find("function itemTemEspacoDeFotoVazio(obj){"):]
-_ites = _ites[:_ites.find(chr(10) + "}")]
-chk("o criterio antigo, que marcava todo equipamento sem plaqueta, saiu do corpo da funcao",
-    "if(campo in obj && !__ehFotoEmbutida(obj[campo])) return true;" not in _ites
-    and "for(const campo of CAMPOS_FOTO_UNICA){" not in _ites)
+# 24/12/2026: refeita (secao 255). Garantias mantidas, conferidas nas funcoes novas.
+chk("a procura ampla existe e nao depende da marca de dano",
+    'if(motivo === "vazio" && (!amplo ||' in _corpoDe(novo, "fotosItensQueFaltam"))
+chk("nao lista mais a arvore inteira da nuvem: so a sincronizacao faz isso",
+    novo.count("onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4") == 2
+    and "onedriveListarArvore(" not in _corpoDe(novo, "buscaFotosLocalizar"))
+chk("so entra na busca quem tem indicio REAL de perda (nao mais 'falta a plaqueta'), e referencia conta como foto",
+    "if(obj[CAMPO_MARCA_FOTO_PERDIDA]) return \"perdida\";" in _corpoDe(novo, "fotoFaltaNoItem")
+    and "CAMPOS_FOTO_UNICA.some(c=> __fotoEstaAqui(obj[c]))) return \"\";" in _corpoDe(novo, "fotoFaltaNoItem")
+    and "__ehFotoEmbutida" not in _corpoDe(novo, "fotoFaltaNoItem"))
 chk("referencia quebrada na lista (quadro vermelho) continua entrando",
-    "if(Array.isArray(lista) && lista.some(f=>!__ehFotoEmbutida(f))) return true;" in novo)
-chk("o gatilho e o pacote fotos_* que existe na nuvem (prova de que o item TEVE foto)",
-    'if(typeof no.nome === "string" && no.nome.startsWith("fotos_")) pacotes.push(no);' in novo)
-chk("so preenche espaco vazio -- nunca sobrescreve foto boa que ja esta aqui",
-    "if(__ehFotoEmbutida(alvo.obj[campo])) continue;" in novo
-    and "if(chegaram.length > aqui.length){ alvo.obj[CAMPO_FOTOS_LISTA] = chegaram; mexeu = true; }" in novo)
-chk("o mesmo item em duas pastas (renomeacao antiga) vira UM alvo so, nao dois",
-    "if(idsJaAlvo.has(local.id)) return;" in novo)
-chk("respeita o Parar do painel de progresso, igual as outras recuperacoes",
-    novo.count("if(progressoCancelado()) return;") >= 2)
-chk("falha de rede vira erro explicito, nao 'conferi tudo e nao achei nada'",
-    "}catch(e){ res.erro = true; return res; }" in novo
-    and "if(!arvore){ res.erro = true; return res; }" in novo)
-chk("entra no MESMO botao de sempre, como terceira etapa -- nenhum botao novo foi criado",
-    "rv = await recuperarFotosVarrendoNuvem(" in novo
-    and novo.count('onclick="App.recuperarFotosPerdidas(') == orig.count('onclick="App.recuperarFotosPerdidas('))
+    "if(lista.some(v=> !__fotoEstaAqui(v))) return \"perdida\";" in _corpoDe(novo, "fotoFaltaNoItem"))
+chk("a lista daqui e juntada a da nuvem, nunca trocada",
+    "const lista = juntarFotosDaLista(obj," in _corpoDe(novo, "preencherFotosQueFaltam"))
+chk("respeita o Parar do painel, no meio da espera",
+    "__progresso.aoParar = ()=> ctl.parar(\"parado\");" in novo
+    and 'if(typeof __progresso.aoParar === "function") __progresso.aoParar();' in novo)
+chk("falha de rede vira 'nao conferido', nao 'conferi tudo e nao achei nada'",
+    "if(!itens){ naoDeuParaVer(no); return; }" in _corpoDe(novo, "buscaFotosLocalizar")
+    and "if(!alvo.conferido){ res.naoConferidos++; return; }" in _corpoDe(novo, "buscarFotosQueFaltam"))
+chk("nenhum botao novo foi criado",
+    novo.count('onclick="App.recuperarFotosPerdidas(') == orig.count('onclick="App.recuperarFotosPerdidas('))
 chk("grava de tempos em tempos -- interrupcao no meio nao perde o que ja voltou",
-    novo.count("const gravarSePassouTempo = async () => {") == 2)  # recuperarFotosPerdidasDaNuvem + a varredura
+    "ultimaGravacao >= 4000" in _corpoDe(novo, "buscarFotosQueFaltam"))
 
 print("\n=== 92. PAINEL DE PROGRESSO NAO CONGELA EM ETAPA SILENCIOSA ===")
 # progressoDesenhar so era chamado por progressoAtualizar/progressoAbrir: nao
@@ -2890,11 +2882,11 @@ chk("a listagem da nuvem sabe avisar andamento (parametro opcional, aditivo)",
 # projetos arquivados (secao 123). A garantia aqui e outra e continua valendo:
 # quem chama SEM parametro nenhum tem de continuar funcionando -- e a
 # recuperacao de fotos, que precisa varrer tudo.
-chk("chamar a listagem sem os parametros opcionais continua funcionando",
-    novo.count("await onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4,") >= 1
-    and "onLendoNuvem ? (lidas, total, nivel)=>onLendoNuvem(lidas, total, nivel) : undefined);" in novo)
-chk("a varredura ampla usa esse aviso para mostrar pastas lidas durante a leitura",
-    "lendo a lista da nuvem" in novo and "de ${total} pastas" in novo)
+# 24/12/2026: a recuperacao deixou de usar esta listagem; o andamento dela tem
+# aviso proprio, com o nome da pasta que esta sendo lida.
+chk("a busca de fotos mostra na tela o que esta lendo e o que esta baixando",
+    "Lendo pastas da nuvem — etapa ${fundo} de 5" in _corpoDe(novo, "buscaFotosLocalizar")
+    and _corpoDe(novo, "buscarFotosQueFaltam").count("Baixando as fotos de: ${alvo.nome}") == 2)
 
 print("\n=== 93. SO SE APAGA DA NUVEM O QUE O USUARIO MANDOU APAGAR ===")
 # Antes: exclusao INFERIDA (id no mapa de assinaturas, item nao esta mais na
@@ -3301,7 +3293,7 @@ print("\n=== 106. DIAGNOSTICO DAS FOTOS DO APARELHO (SOMENTE LEITURA) ===")
 # aparelho? Foto ORFA (bytes presentes, sem ninguem apontando) e justamente
 # o que restaurar um ponto NAO acha, porque restaurar busca por referencia.
 _corpo_diag = novo[novo.find("async function diagnosticarFotosDoAparelho(){"):]
-_corpo_diag = _corpo_diag[:_corpo_diag.find("\nasync function recuperarFotosVarrendoNuvem(")]
+_corpo_diag = _corpo_diag[:_corpo_diag.find("\n}\n")]
 chk("a funcao existe e e chamada de UM lugar so (o botao da tela)",
     novo.count("async function diagnosticarFotosDoAparelho(){") == 1
     and novo.count("diagnosticarFotosDoAparelho()") == 2)
@@ -4120,7 +4112,7 @@ chk("e sai da varredura da nuvem pelos DOIS caminhos de sincronizacao",
 # Recuperacao precisa enxergar tudo: foto perdida dentro de um projeto
 # arquivado ainda tem de ser encontravel.
 chk("mas a recuperacao de fotos continua varrendo tudo",
-    "pularPastaDeProjetoArquivado" not in _corpoDe(novo, "recuperarFotosVarrendoNuvem"))
+    "rojetoArquivado" not in _corpoDe(novo, "fotosItensQueFaltam") + _corpoDe(novo, "buscaFotosLocalizar"))
 # O indice da nuvem foi montado sem as pastas do projeto arquivado; mantido
 # depois de reativar, ele responderia "nao existe na nuvem" e liberaria o envio
 # de um item cuja foto se perdeu aqui -- apagando a ultima copia.
@@ -6989,16 +6981,17 @@ for _old, _new, _cnt in reversed(_PARES249):
 _rev249 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev249, count=1)
 chk("so mudaram os trechos desta entrega (resto byte a byte)", (_ok249 and _rev249 == orig) or ("recuperarFotosPerdidas(0, true)" in orig))
 chk("motor de sincronizacao, importacao e as etapas da recuperacao nao mudaram",
-    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "onedriveSincronizarModulo", "aplicarAtualizacaoRemota", "__backupV2AplicarLinha", "interpretarTextoBackup", "lerArquivoBackup", "recuperarFotosDosPontos", "recuperarFotosPerdidasDaNuvem", "recuperarFotosVarrendoNuvem", "contarFotosRecuperaveis"]))
+    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "onedriveSincronizarModulo", "aplicarAtualizacaoRemota", "__backupV2AplicarLinha", "interpretarTextoBackup", "lerArquivoBackup", "recuperarFotosDosPontos", "contarFotosRecuperaveis", "buscarFotosQueFaltam", "encaixarPacoteDeFotos", "preencherFotosQueFaltam", "juntarFotosDaLista"]))
 _ex249 = _so_funcao(novo, "__exportarBackupInterno")
-chk("a recuperacao automatica so roda quando faltou foto, e entrega um arquivo so",
-    "if(res.foraN > 0 || res.marcados > 0){" in _ex249 and "App.recuperarFotosPerdidas(0, true)" in _ex249
+# 24/12/2026: o arquivo passou a sair ANTES da busca (secao 255).
+chk("a recuperacao automatica so roda quando faltou foto",
+    'if(faltas(res) === 0){ toast("Backup exportado"); return; }' in _ex249 and "App.recuperarFotosPerdidas(0, true)" in _ex249
     and _ex249.count("downloadBlobDireto(") == 1 and _ex249.count("salvarBlobNaPasta(") == 1
     and "if(devolvidas > 0){" in _ex249)
 _rc249 = novo[novo.find("  async recuperarFotosPerdidas(dias, automatico){"):]
 _rc249 = _rc249[:_rc249.find("  async criarPontoDeRestauracaoManual(){")]
 chk("tocado a mao, o Devolver fotos continua perguntando; so o automatico pula a pergunta",
-    "if(!automatico && !confirm(`Encontrei ${prev.fotos} foto" in _rc249 and _rc249.count("automatico") == 4
+    "if(!automatico && !confirm(`Encontrei ${prev.fotos} foto" in _rc249 and _rc249.count("confirm(") == 1
     and "return devolvidas;" in _rc249)
 chk("o backup conta tambem o item marcado com foto perdida (o campo ja virou vazio)",
     "original.d[CAMPO_MARCA_FOTO_PERDIDA]" in _so_funcao(novo, "backupV2EmBlobs"))
@@ -7191,6 +7184,44 @@ chk("a conferencia geral nao empurra para fora a memoria dos arquivos ja recusad
     "if(chaves.length > 12000){" in _c254("onedriveMarcarJaExistente") and "chaves.slice(0, chaves.length-12000)" in _c254("onedriveMarcarJaExistente"))
 chk("nenhuma chamada nova que apague arquivo da nuvem",
     novo.count('method: "DELETE"') == 1 and novo.count("await onedriveApagarBlob(") == orig.count("await onedriveApagarBlob("))
+
+# ---------------------------------------------------------------------------
+# 255 · Backup entregue antes, e busca so das fotos que faltam (24/12/2026)
+# ---------------------------------------------------------------------------
+print("\n255 · Backup entregue antes, e busca so das fotos que faltam")
+_c255 = lambda n: _so_funcao(novo, n)
+chk("1. a lista do que falta e montada aqui, antes de tocar na rede, e confirmada no banco de fotos",
+    _rc249.index("await fotosConferirIndice();") < _rc249.index("await buscarFotosQueFaltam(")
+    and "loja.getKey(FOTO_KEY_PREFIXO + id)" in _c255("fotosConferirIndice")
+    and "readwrite" not in _c255("fotosConferirIndice"))
+chk("1. so abre a pasta que leva ao item, pelo codigo do nome",
+    "if(idBateComSufixo(id, suf)) proximo.push(" in _c255("buscaFotosLocalizar"))
+chk("2. o arquivo e entregue antes da busca; o segundo tem outro nome",
+    _ex249.index("entregar(res, filename, null);") < _ex249.index("App.recuperarFotosPerdidas(0, true)")
+    and 'filename.replace(".json", "_com_fotos_devolvidas.json")' in _ex249)
+chk("3. Parar corta a espera na hora",
+    'ctl.sinal.addEventListener("abort", cortar);' in _c255("buscaFotosComPrazo") and 'fim(erro, new Error("parado"))' in _c255("buscaFotosComPrazo"))
+chk("4. todo pedido tem prazo, e a busca inteira tem limite: 3 min sozinha, 20 min pelo botao",
+    "const BUSCA_FOTOS_LIMITE_AUTO_MS = 3 * 60 * 1000;" in novo and "const BUSCA_FOTOS_LIMITE_MANUAL_MS = 20 * 60 * 1000;" in novo
+    and _c255("__buscaFotosPedir").count("buscaFotosComPrazo(") == 3 and _c255("__buscaFotosPedir").count("fetch(") == 1
+    and "buscaFotosControle(automatico ? BUSCA_FOTOS_LIMITE_AUTO_MS : BUSCA_FOTOS_LIMITE_MANUAL_MS)" in _rc249)
+chk("5. o que ja foi procurado e nao existe espera 7 dias na automatica (1 dia se ainda pode subir do outro aparelho)",
+    "const BUSCA_FOTOS_REPETIR_MS = 7 * 24 * 60 * 60 * 1000;" in novo and "const BUSCA_FOTOS_REPETIR_ESPERANDO_MS = 24 * 60 * 60 * 1000;" in novo)
+chk("6. o painel mostra a pasta lida e o item baixado",
+    "(texto, feito, total)=> progressoAtualizar(feito, total, texto)" in _rc249)
+chk("a busca so LE a nuvem: nao grava nem apaga nada la",
+    all(x not in "".join(_c255(n) for n in ["__buscaFotosPedir", "buscaFotosPedir", "buscaFotosListar", "buscaFotosBaixar", "buscaFotosLocalizar", "buscarFotosQueFaltam", "encaixarPacoteDeFotos"])
+        for x in ["PUT", "DELETE", "PATCH", "onedriveEnviarBlob", "onedriveApagarBlob"]))
+chk("o motor de sincronizacao nao foi tocado",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveListarFilhosEmLote", "onedriveListarArvore", "onedriveBaixarTexto", "onedriveObterToken",
+        "onedriveSincronizarModulo", "onedriveMesclarItemNovo", "__onedriveMesclarItemNovoInterno", "completarFotosDeItem", "onedriveBaixarPendentes",
+        "onedriveClassificarNovosSimples", "onedrivePrecisaBaixarFotos", "marcarFotosPendentesParaEnvio", "separarFotosDoItem", "sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive"])
+    or "function fotosItensQueFaltam(" in orig)
+chk("foto que nunca chegou da nuvem tambem conta como falta no backup, e aparece no resumo",
+    'if(falta === "esperando"){ esperando++;' in _c255("backupV2EmBlobs") and "com as fotos só na nuvem</b>" in _c255("backupResumoHtml")
+    and "const faltas = (r) => r.foraN + r.marcados + r.esperando;" in _ex249)
+chk("a ajuda 'i' do backup explica o arquivo que sai primeiro, o segundo e o prazo, com exemplo",
+    "O arquivo é entregue assim que fica pronto." in novo and "com_fotos_devolvidas</i>" in novo and "Exemplo: <i>3 fotos voltaram da nuvem, em 2 itens." in novo)
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

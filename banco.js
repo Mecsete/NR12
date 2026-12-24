@@ -199,7 +199,7 @@ function novoAparelho(nome, nuvem){
     // ser lida tambem por quem conta, dentro de onedriveMotivoSegurado.
     "onedriveTamanhoRemotoDoTexto","onedriveEncolhimentoDoItem","onedriveMotivoSegurado","resolverArquivosAntigosDaNuvem","onedriveEstimarPendentesUpload","onedriveIdsDuplicadosNaLista","onedriveSincronizarModulo","marcarSubarvoreMaquinaAlterada","onedriveBaixarPendentes",
     "sincDuplicatasNaArvore","sincJuntarDuplicata",
-    "marcarFotosPendentesParaEnvio","recuperarFotosPerdidasDaNuvem","manterTelaAcesa","liberarTelaAcesa",
+    "marcarFotosPendentesParaEnvio","manterTelaAcesa","liberarTelaAcesa",
     "progressoCancelado",
     // lapides de exclusao — o codigo real, nao mais um stub fixo em false
     "registrarLapidesExclusao","exclusaoConfirmadaPeloUsuario","lapideDe","lapideVenceDadosRemotos",
@@ -226,8 +226,11 @@ function novoAparelho(nome, nuvem){
    // Sem elas, a reconciliacao extraida e a ANTIGA, que desiste inteira
    // quando a listagem vem furada; e o ensaio 30 reprova, como tem que ser.
    "onedriveMarcarArvoreIncompleta","__areaDoItemNuvem","__areaTeveFalhaNaListagem",
-   "onedriveListarArvore","__itemLocalDoCaminhoFotosNuvem",
-   "itemTemEspacoDeFotoVazio","recuperarFotosVarrendoNuvem",
+   "onedriveListarArvore",
+   // Busca so das fotos que faltam (24/12/2026) — ENSAIOS 27, 29 e 57 a 62. Nao existem em original.html.
+   "fotosIdsPeloConteudo","fotoFaltaNoItem","fotosItensQueFaltam","fotoProcuradaHaPouco","juntarFotosDaLista","preencherFotosQueFaltam","contarFotosDoItem",
+   "encaixarPacoteDeFotos","buscaFotosControle","buscaFotosComPrazo","buscaFotosPedir","__buscaFotosPedir","buscaFotosLocalizar",
+   "buscarFotosQueFaltam","fotosResultadoTexto",
    "__itemExisteAlgumLugar","riscoOrfaoConhecido","marcarRiscoOrfaoConhecido",
    // Falha local por item (05/10/2026) — ENSAIO 39. Nao existe em original.html.
    "registrarFalhaLocalSync",
@@ -246,7 +249,8 @@ function novoAparelho(nome, nuvem){
      classificador (que só CONSULTA riscoOrfaoConhecido, sem depender de ela
      existir) nunca acha nada marcado — comportamento antigo preservado. */
   vm.runInContext("var __conferirFila = []; var __reenviosAgendados = 0; var __esperandoEdicao = new Map(); var __enviarJa = false; var __envioSemEspera = true; var __syncProgresso = null; var __memoEnvio = { em:0, up:null, fotos:null };", ctx);
-  for(const n of ["CONFERIR_POR_RODADA","CONFERIR_POR_RODADA_SEM_WIFI","ENVIO_ESPERA_EDICAO_MS","ENVIO_ESPERA_MAXIMA_MS","APOSENTADA_RELER_MS"]){
+  ctx.AbortController = AbortController; ctx.clearTimeout = clearTimeout;
+  for(const n of ["BUSCA_FOTOS_REPETIR_MS","BUSCA_FOTOS_REPETIR_ESPERANDO_MS","CONFERIR_POR_RODADA","CONFERIR_POR_RODADA_SEM_WIFI","ENVIO_ESPERA_EDICAO_MS","ENVIO_ESPERA_MAXIMA_MS","APOSENTADA_RELER_MS"]){
     const m = new RegExp("const " + n + " = ([^;]+);").exec(HTML);
     if(m) vm.runInContext("var " + n + " = " + m[1] + ";", ctx);
   }
@@ -314,7 +318,24 @@ function novoAparelho(nome, nuvem){
   vm.runInContext(`var Blob = class { constructor(a){ this.__texto = a.join(""); this.size = __tamBytes(this.__texto); } };`, ctx);
   ctx.__tamBytes = t => Buffer.byteLength(t, "utf8");
 
-  return { nome, ctx, nuvem };
+  /* A busca de fotos que faltam le pastas e pacotes por funcoes proprias, com
+     prazo. Pasta que nao respondeu volta null, nunca vazia. O que ela leu e
+     baixou fica anotado no aparelho, para os ensaios contarem. */
+  const ap = { nome, ctx, nuvem, lidas:[], baixados:[] };
+  ctx.buscaFotosListar = async (caminhos, ctl, aoLer)=>{
+    const m = new Map();
+    for(const c of caminhos){ if(aoLer) aoLer(m.size, caminhos.length, c); ap.lidas.push(c); m.set(c, nuvem.semRede ? null : nuvem.filhos(c)); }
+    if(nuvem.semRede) ctl.erro = "sem rede";
+    return m;
+  };
+  ctx.buscaFotosBaixar = async (c)=>{ ap.baixados.push(c); return nuvem.get(c); };
+  return ap;
+}
+/* A busca do botao "Devolver fotos": amplo = projeto inteiro (inclui quem nao
+   tem foto nenhuma, sem marca); sem amplo = o que o backup procura sozinho. */
+async function buscarFotos(ap, amplo){
+  ap.lidas = []; ap.baixados = []; ap.ctx.__amplo = !!amplo;
+  return await vm.runInContext(`(async function(){ const ctl = buscaFotosControle(60000); try{ return await buscarFotosQueFaltam(fotosItensQueFaltam(__amplo), ctl, null); }finally{ ctl.soltar(); } })()`, ap.ctx);
 }
 
 /* Monta a árvore no formato que o app espera, a partir da nuvem de mentira. */
@@ -1466,10 +1487,10 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     const caminhoPerdidaDeVerdade = [...nuvem.arquivos.keys()].find(c => c.endsWith("fotos_risco_" + idPerdidaDeVerdade + ".json"));
     if(caminhoPerdidaDeVerdade) nuvem.del(caminhoPerdidaDeVerdade);
 
-    const r = await vm.runInContext("recuperarFotosPerdidasDaNuvem(null)", A.ctx);
+    const r = await buscarFotos(A, false);
     checar("encontrou os dois itens marcados como danificados", r.itens === 2, "itens=" + r.itens);
     checar("recuperou exatamente o que a nuvem ainda tinha", r.recuperados === 1, "recuperados=" + r.recuperados);
-    checar("contou o outro como sem nada na nuvem (perda de verdade)", r.semNadaNaNuvem === 1, "semNadaNaNuvem=" + r.semNadaNaNuvem);
+    checar("contou o outro como sem nada na nuvem (perda de verdade)", r.semNada === 1, "semNada=" + r.semNada);
 
     const depois = riscos();
     const boaDepois = depois.find(x=>x.id===idBoa);
@@ -1490,13 +1511,13 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
       await rodarAteParar(A2, 8);
       vm.runInContext(`STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos.forEach(r=>{ r.foto=null; r.__fotosPerdidas=true; })`, A2.ctx);
       let emAndamento = 0, maxSimultaneo = 0;
-      A2.ctx.onedriveBaixarTexto = async (c) => {
+      A2.ctx.buscaFotosBaixar = async (c) => {
         emAndamento++; maxSimultaneo = Math.max(maxSimultaneo, emAndamento);
         await new Promise(resolve=>setTimeout(resolve, 15));
         emAndamento--;
         return nuvem2.get(c);
       };
-      const r2 = await vm.runInContext("recuperarFotosPerdidasDaNuvem(null)", A2.ctx);
+      const r2 = await buscarFotos(A2, false);
       checar("baixa VARIOS itens ao mesmo tempo, nao um por um (mais rapido num projeto grande)",
         maxSimultaneo > 1, "maximo simultaneo=" + maxSimultaneo);
       checar("mesmo em paralelo, recupera todos os itens corretamente", r2.recuperados === 6, "recuperados=" + r2.recuperados);
@@ -1513,14 +1534,16 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
       await rodarAteParar(A3, 8);
       vm.runInContext(`STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos.forEach(r=>{ r.foto=null; r.__fotosPerdidas=true; })`, A3.ctx);
       let processados = 0;
-      A3.ctx.onedriveBaixarTexto = async (c) => {
+      A3.ctx.__ctl = vm.runInContext("buscaFotosControle(60000)", A3.ctx);
+      A3.ctx.buscaFotosBaixar = async (c) => {
         processados++;
-        if(processados === 2) vm.runInContext(`__progresso = { cancelado:true };`, A3.ctx); // simula o toque em "Parar"
+        if(processados === 3) vm.runInContext(`__ctl.parar("parado")`, A3.ctx); // o que o botao "Parar" faz
         return nuvem3.get(c);
       };
-      const r3 = await vm.runInContext("recuperarFotosPerdidasDaNuvem(null)", A3.ctx);
+      const r3 = await vm.runInContext("buscarFotosQueFaltam(fotosItensQueFaltam(false), __ctl, null)", A3.ctx);
+      vm.runInContext("__ctl.soltar()", A3.ctx);
       checar("parar no meio nao processa TODOS os itens (a trava funcionou)",
-        r3.recuperados + r3.semNadaNaNuvem < 6, "recuperados+semNadaNaNuvem=" + (r3.recuperados + r3.semNadaNaNuvem));
+        r3.recuperados + r3.semNada < 6 && r3.naoConferidos > 0, JSON.stringify(r3));
       checar("o que JA tinha voltado antes de parar continua salvo (nada foi desfeito)",
         r3.recuperados >= 1, "recuperados=" + r3.recuperados);
     }
@@ -1545,12 +1568,13 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
           id:"${idMaquina4}", nome:"Maquina 0", tarefas:[], fotoGeral:null, __fotosPerdidas:true,
           criadoEm:1750000000000, atualizadoEm:1750000005000
         });`, A4.ctx);
-      const r4 = await vm.runInContext("recuperarFotosPerdidasDaNuvem(null)", A4.ctx);
+      const r4 = await buscarFotos(A4, false);
       checar("conta o item danificado UMA vez so, mesmo duplicado em duas posicoes",
         r4.itens === 1, "itens=" + r4.itens);
-      checar("reporta a duplicata ignorada, em vez de baixar o mesmo pacote duas vezes",
-        r4.duplicadosIgnorados === 1, "duplicadosIgnorados=" + r4.duplicadosIgnorados);
-      checar("mesmo assim recupera a copia que processou", r4.recuperados === 1, "recuperados=" + r4.recuperados);
+      checar("baixa o pacote UMA vez, nao uma por copia",
+        A4.baixados.length === 1, "baixados=" + A4.baixados.length);
+      checar("e devolve a foto nas DUAS copias (24/12/2026: antes a segunda ficava sem)", r4.recuperados === 1
+        && vm.runInContext(`STATE.projetosSimples[0].areas.every((a, k)=> /^data:image/.test(String(a.maquinas[k].fotoGeral)))`, A4.ctx), "recuperados=" + r4.recuperados);
     }
 
     /* Achado em campo: um projeto com 218 itens marcados continuava com 218
@@ -1567,14 +1591,10 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
       // Marca o risco como danificado, e a nuvem nao tem nada para ele
       // (nunca teve foto -- fotos_risco_x.json nunca existiu).
       vm.runInContext(`STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0].__fotosPerdidas = true;`, A5.ctx);
-      let chamadasReais = 0;
-      const baixarOriginal = A5.ctx.onedriveBaixarTexto;
-      A5.ctx.onedriveBaixarTexto = async (c) => { chamadasReais++; return baixarOriginal(c); };
-
-      const r5a = await vm.runInContext("recuperarFotosPerdidasDaNuvem(null)", A5.ctx);
+      const r5a = await buscarFotos(A5, false);
       checar("primeira rodada: conferiu o item (nao tinha nada na nuvem)",
-        r5a.itens === 1 && r5a.semNadaNaNuvem === 1, "itens=" + r5a.itens + " semNadaNaNuvem=" + r5a.semNadaNaNuvem);
-      checar("primeira rodada: chamou a nuvem UMA vez", chamadasReais === 1, "chamadas=" + chamadasReais);
+        r5a.itens === 1 && r5a.semNada === 1, "itens=" + r5a.itens + " semNada=" + r5a.semNada);
+      checar("primeira rodada: olhou as pastas, e nao baixou nada a toa", A5.lidas.length === 5 && A5.baixados.length === 0, "pastas=" + A5.lidas.length + " baixados=" + A5.baixados.length);
 
       /* CONTRATO NOVO (27/08/2026): a trava de 24h foi REMOVIDA.
          Ela existia para nao repetir chamadas de rede entre um toque e outro
@@ -1587,13 +1607,15 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
             envio continuo sobe fotos o tempo todo. Depois de uma noite
             enviando, a nuvem TEM o que nao tinha ontem -- e a trava garantia
             que o app nao fosse olhar justamente ai.
+         (24/12/2026: a busca AUTOMATICA do backup, criada depois, tem espera
+         de 7 dias — ENSAIO 62. O botao continua sem espera nenhuma.)
          Em campo apareceu como "30 nao foram checados de novo", com zero
          recuperados, num dia em que as fotos tinham acabado de subir. */
-      const r5b = await vm.runInContext("recuperarFotosPerdidasDaNuvem(null)", A5.ctx);
+      const r5b = await buscarFotos(A5, false);
       checar("O CASO REAL: tocar de novo CONFERE de novo -- nada e pulado por ter sido visto antes",
         r5b.itens === 1, "itens=" + r5b.itens);
       checar("e gasta a chamada de rede de verdade (a trava nao voltou disfarcada)",
-        chamadasReais === 2, "chamadas depois da segunda rodada=" + chamadasReais);
+        A5.lidas.length === 5, "pastas lidas na segunda rodada=" + A5.lidas.length);
 
       /* E o mais importante: se a nuvem GANHOU a foto entre um toque e outro
          -- exatamente o que o envio continuo faz durante a noite --, a
@@ -1607,7 +1629,7 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
         const conteudo = JSON.stringify({ id:idRisco, foto:"data:image/jpeg;base64,"+"K".repeat(200) });
         nuvem5.arquivos.set(destino, { tamanho: conteudo.length, texto: conteudo });
       }
-      const r5c = await vm.runInContext("recuperarFotosPerdidasDaNuvem(null)", A5.ctx);
+      const r5c = await buscarFotos(A5, false);
       checar("a foto que CHEGOU na nuvem depois da 1a rodada e encontrada e devolvida",
         r5c.recuperados === 1, "recuperados=" + r5c.recuperados + " (destino=" + destino + ")");
       const voltou = vm.runInContext(`(function(){
@@ -1759,14 +1781,14 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
       semMarca === true);
 
     // A recuperacao que existia antes olha so a marca -> nao encontra nada.
-    const rMarcados = await vm.runInContext("recuperarFotosPerdidasDaNuvem(null)", A.ctx);
+    const rMarcados = await buscarFotos(A, false);
     checar("a recuperacao POR MARCA nao encontra nada neste caso (prova que faltava a varredura)",
       rMarcados.itens === 0, "itens=" + rMarcados.itens);
 
     // A varredura ampla encontra, porque olha o pacote que existe na nuvem.
-    const rv = await vm.runInContext("recuperarFotosVarrendoNuvem(null)", A.ctx);
+    const rv = await buscarFotos(A, true);
     checar("O CASO REAL: a varredura ampla encontra os itens sem foto que tem pacote na nuvem",
-      rv.candidatos >= 2, "candidatos=" + rv.candidatos);
+      rv.itens >= 2, "itens=" + rv.itens);
     checar("e devolve as fotos de verdade", rv.recuperados >= 2, "recuperados=" + rv.recuperados);
 
     const voltou = vm.runInContext(`(function(){
@@ -1782,7 +1804,7 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
       const antes = vm.runInContext(`JSON.stringify({
         nome: STATE.projetosSimples[0].areas[0].maquinas[1].nome,
         foto: STATE.projetosSimples[0].areas[0].maquinas[1].fotoGeral })`, A.ctx);
-      const rv2 = await vm.runInContext("recuperarFotosVarrendoNuvem(null)", A.ctx);
+      const rv2 = await buscarFotos(A, true);
       const depois = vm.runInContext(`JSON.stringify({
         nome: STATE.projetosSimples[0].areas[0].maquinas[1].nome,
         foto: STATE.projetosSimples[0].areas[0].maquinas[1].fotoGeral })`, A.ctx);
@@ -1794,12 +1816,12 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
 
     /* Sem conexao, devolve erro em vez de fingir que conferiu tudo. */
     {
-      const listarOriginal = A.ctx.onedriveListarFilhosEmLote;
-      A.ctx.onedriveListarFilhosEmLote = async ()=>{ throw new Error("sem rede"); };
-      const rv3 = await vm.runInContext("recuperarFotosVarrendoNuvem(null)", A.ctx);
+      vm.runInContext(`STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0].foto = null; STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0].__fotosPerdidas = true`, A.ctx);
+      nuvem.semRede = true;
+      const rv3 = await buscarFotos(A, true);
       checar("falha de rede vira erro explicito, nao 'conferido, nada encontrado'",
-        rv3.erro === true && rv3.recuperados === 0);
-      A.ctx.onedriveListarFilhosEmLote = listarOriginal;
+        rv3.erro === "sem rede" && rv3.naoConferidos >= 1 && rv3.semNada === 0 && rv3.recuperados === 0, JSON.stringify(rv3));
+      nuvem.semRede = false;
     }
   }
 
@@ -3153,6 +3175,126 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     nuvem.transferencias = 0; await ciclo(A); await ciclo(B);
     checar("e a sincronizacao para", nuvem.transferencias === 0, "transferencias=" + nuvem.transferencias);
   });
+  /* ---- BUSCA DE FOTOS QUE FALTAM (24/12/2026) ---- */
+  const semFoto = (ap, i, marca)=> R(ap, i, `r.foto = null; r.fotosOutras = [];${marca ? ` r.${marca} = true;` : ""}`);
+  const temFoto = (ap, i)=> /^data:image/.test(String(R(ap, i).foto));
+  await ensaio("ENSAIO 57 - texto chegou e a foto ficou so na nuvem: a busca traz, pelo caminho da sincronizacao", async ()=>{
+    const { nuvem, A, B } = await par({ foto:true, riscos:3 });
+    semFoto(B, 1, "__fotosOmitidas");
+    roda(B, `STATE.oneDrivePendentes = [{ tipo:"fotos", alvoTipo:"risco", itemId:"${R(B, 1).id}" }, { tipo:"fotos", alvoTipo:"risco", itemId:"outro" }]`);
+    checar("o backup separa: este item esta esperando, nao perdido", roda(B, `fotoFaltaNoItem(STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[1])`) === "esperando");
+    const r = await buscarFotos(B, false);
+    checar("O PONTO: a foto chegou", temFoto(B, 1) && r.fotos === 1 && r.itens === 1, JSON.stringify(r));
+    checar("saiu da fila de espera, e so ela", roda(B, "STATE.oneDrivePendentes.map(p=>p.itemId).join()") === "outro");
+    checar("a espera acabou no item", !R(B, 1).__fotosOmitidas);
+    nuvem.enviados = []; await rodarAteParar(B, 8);
+    checar("foto que veio da nuvem nao e enviada de volta", !nuvem.enviados.some(c=> /\/fotos_/.test(c)), nuvem.enviados.join(" | "));
+    await rodarAteParar(A, 8); checar("e o outro aparelho nao perde nada", temFoto(A, 1));
+  });
+
+  await ensaio("ENSAIO 58 - A CAUSA: item com a foto aqui (por referencia) nao entra na busca, e so se abre a pasta certa", async ()=>{
+    const nuvem = novaNuvem(), A = novoAparelho("A", nuvem);
+    A.ctx.STATE.projetosSimples = [arvoreExemplo(6, 4, 2, 2, true), arvoreExemplo(6, 4, 2, 2, true)];
+    await rodarAteParar(A, 14);
+    /* Estado normal do app: no campo fica a referencia, e o arquivo mora no banco. */
+    roda(A, `__fotosNoBanco = new Set(); STATE.projetosSimples.forEach(p=>p.areas.forEach(a=>a.maquinas.forEach(m=>m.tarefas.forEach(t=>t.riscos.forEach(r=>{
+      const id = "foto-" + r.id; __fotosNoBanco.add(id); r.foto = "idbfoto:" + id; })))))`);
+    checar("O PONTO: 192 fotos por referencia, nada a procurar", roda(A, "fotosItensQueFaltam(false).length + fotosItensQueFaltam(true).filter(a=>a.tipo==='risco').length") === 0);
+    const alvo = roda(A, "STATE.projetosSimples[1].areas[3].maquinas[2].tarefas[1].riscos[0]");
+    roda(A, "__fotosNoBanco.delete('foto-' + STATE.projetosSimples[1].areas[3].maquinas[2].tarefas[1].riscos[0].id)");
+    const total = [...nuvem.arquivos.keys()].filter(c=> /\/fotos_/.test(c)).length;
+    const r = await buscarFotos(A, false);
+    checar("faltando o arquivo de 1 foto: 1 item procurado, 1 pacote baixado (de " + total + ")", r.itens === 1 && A.baixados.length === 1, "itens=" + r.itens + " baixados=" + A.baixados.length);
+    checar("5 pastas lidas, do projeto ate a tarefa", A.lidas.length === 5, A.lidas.join(" | "));
+    checar("a foto voltou", /^data:image/.test(roda(A, "STATE.projetosSimples[1].areas[3].maquinas[2].tarefas[1].riscos[0].foto")) && alvo.id.length > 0);
+  });
+
+  await ensaio("ENSAIO 59 - pacote que so existe na pasta antiga do projeto e achado; a pasta atual vale primeiro", async ()=>{
+    const { nuvem, A, p } = await par({ empresa:"Empresa Antiga", foto:true, riscos:2 });
+    const suf = String(p.id).slice(-6), velha = "/Empresa Antiga (" + suf + ")/", nova = "/Empresa Nova (" + suf + ")/";
+    const id0 = R(A, 0).id, id1 = R(A, 1).id;
+    /* Risco 0: pacote so na antiga. Risco 1: nas duas, com a antiga gravada DEPOIS. */
+    for(const [c, a] of [...nuvem.arquivos]) if(c.indexOf(velha) > 0 && !c.endsWith("/fotos_risco_" + id0 + ".json")) nuvem.put(c.replace(velha, nova), a.texto);
+    const c1 = [...nuvem.arquivos.keys()].find(c=> c.indexOf(velha) > 0 && c.endsWith("/fotos_risco_" + id1 + ".json"));
+    nuvem.put(c1.replace(velha, nova), JSON.stringify({ id:id1, foto:FOTO("N", 400) })); nuvem.put(c1, JSON.stringify({ id:id1, foto:FOTO("V", 400) }));
+    roda(A, "STATE.projetosSimples[0].empresa = 'Empresa Nova'"); await rodarAteParar(A, 10);
+    semFoto(A, 0, "__fotosPerdidas"); semFoto(A, 1, "__fotosPerdidas");
+    nuvem.put(c1, JSON.stringify({ id:id1, foto:FOTO("V", 400) }));
+    const r = await buscarFotos(A, false);
+    checar("O PONTO: a foto que so estava na pasta antiga voltou", temFoto(A, 0), JSON.stringify(r));
+    const oficial = roda(A, `onedriveCaminhoDoRegistro(onedriveAssinaturaDe("risco:${id1}"))`);
+    checar("e quando ha dois pacotes, vale o da pasta que este aparelho usa", String(R(A, 1).foto).indexOf(oficial.indexOf("empresa nova") > 0 ? "NNNN" : "VVVV") > 0, oficial + " " + String(R(A, 1).foto).slice(0, 40));
+  });
+
+  await ensaio("ENSAIO 60 - foto daqui nunca sai: a lista e juntada, a trocada nao volta, a liberada nao e baixada", async ()=>{
+    const { nuvem, A } = await par({ foto:true, riscos:4 });
+    const pac = i=> [...nuvem.arquivos.keys()].find(c=> c.endsWith("/fotos_risco_" + R(A, i).id + ".json"));
+    /* Risco 0: aqui tem A (nova, nunca subiu) e um quadro vazio; la tem B. */
+    A.ctx.__f = FOTO("A", 300); R(A, 0, `r.foto = null; r.fotosOutras = [__f, null]; r.__fotosPerdidas = true`);
+    nuvem.put(pac(0), JSON.stringify({ id:R(A, 0).id, foto:null, fotosOutras:[FOTO("B", 300)] }));
+    /* Risco 1: a pessoa trocou C por D; la ainda ha C e E. */
+    A.ctx.__c = FOTO("C", 300); A.ctx.__d2 = FOTO("D", 300);
+    R(A, 1, `r.fotosOutras = [__d2, null]; r.__fotosPerdidas = true; r.fotosTrocadas = [{ de:fotoIdParaTroca(__c), para:fotoIdParaTroca(__d2) }]`);
+    nuvem.put(pac(1), JSON.stringify({ id:R(A, 1).id, fotosOutras:[FOTO("C", 300), FOTO("E", 300)] }));
+    /* Risco 2: fotos liberadas de proposito. Risco 3: foto boa no campo, outra la. */
+    semFoto(A, 2, "__fotosOmitidas"); roda(A, `STATE.fotosLiberadas = { "${R(A, 2).id}": { em:1 } }`);
+    const boa = R(A, 3).foto; R(A, 3, `r.__fotosPerdidas = true; r.fotosOutras = [null]`);
+    nuvem.put(pac(3), JSON.stringify({ id:R(A, 3).id, foto:FOTO("X", 300), fotosOutras:[] }));
+    const letra = l=> l.map(f=> f ? f.slice(-1) : "-").join("");
+    await buscarFotos(A, false);
+    checar("O PONTO: a foto nova daqui ficou, e a da nuvem entrou", letra(R(A, 0).fotosOutras).split("").sort().join("") === "AB", letra(R(A, 0).fotosOutras));
+    checar("foto trocada pela pessoa nao volta; a outra entra", letra(R(A, 1).fotosOutras).split("").sort().join("") === "DE", letra(R(A, 1).fotosOutras));
+    checar("foto liberada de proposito nao e baixada sozinha", !temFoto(A, 2) && !A.baixados.some(c=> c === pac(2)));
+    checar("foto boa do campo nao e trocada pela da nuvem", R(A, 3).foto === boa);
+    checar("e, faltando ainda um quadro, a marca que protege a nuvem continua", R(A, 3).__fotosPerdidas === true);
+    checar("os que voltaram inteiros perdem a marca", !R(A, 0).__fotosPerdidas && !R(A, 1).__fotosPerdidas);
+    await rodarAteParar(A, 10);
+    const la = JSON.parse(nuvem.arquivos.get(pac(0)).texto);
+    checar("depois a nuvem fica com as duas fotos", letra(la.fotosOutras).split("").sort().join("") === "AB", letra(la.fotosOutras));
+  });
+
+  await ensaio("ENSAIO 61 - Parar, prazo e rede caida: a busca acaba e o que voltou fica", async ()=>{
+    const { nuvem, A } = await par({ foto:true, riscos:8 });
+    for(let i = 0; i < 8; i++) semFoto(A, i, "__fotosPerdidas");
+    const real = A.ctx.buscaFotosPedir; let n = 0;
+    /* A 3a foto fica pendurada: a nuvem nao responde nunca. */
+    A.ctx.buscaFotosBaixar = (c, ctl)=> ++n >= 3 ? A.ctx.buscaFotosComPrazo(()=> new Promise(()=>{}), 60000, ctl) : Promise.resolve(nuvem.get(c));
+    A.ctx.__ctl = roda(A, "buscaFotosControle(60000)");
+    setTimeout(()=> roda(A, "__ctl.parar('parado')"), 60);
+    const t0 = Date.now();
+    const r = await roda(A, "buscarFotosQueFaltam(fotosItensQueFaltam(false), __ctl, null)"); roda(A, "__ctl.soltar()");
+    checar("O PONTO: Parar encerra na hora, com a nuvem sem responder", Date.now() - t0 < 1500, (Date.now() - t0) + " ms");
+    checar("as 2 que chegaram ficaram, e as outras 6 aparecem como nao conferidas", r.recuperados === 2 && r.naoConferidos === 6 && r.parado === "parado", JSON.stringify(r));
+    checar("item nao conferido nao ganha o carimbo de 'ja procurei'", [0,1,2,3,4,5,6,7].every(i=> !R(A, i).__fotoNuvemVerificadaEm));
+    checar("a frase diz isso em portugues claro", /2 fotos voltaram da nuvem, em 2 itens\. 6 itens não foram conferidos \(parado a seu pedido\)/.test(roda(A, "fotosResultadoTexto(" + JSON.stringify(r) + ")")));
+    /* Limite de tempo da busca inteira. */
+    A.ctx.__ctl = roda(A, "buscaFotosControle(80)"); const t1 = Date.now();
+    const r2 = await roda(A, "buscarFotosQueFaltam(fotosItensQueFaltam(false), __ctl, null)"); roda(A, "__ctl.soltar()");
+    checar("limite de tempo: a busca acaba sozinha", Date.now() - t1 < 1500 && r2.parado === "tempo", JSON.stringify(r2));
+    checar("a funcao de rede e a do app", typeof real === "function");
+  });
+
+  await ensaio("ENSAIO 62 - a busca automatica nao repete o que ja procurou; o botao procura sempre", async ()=>{
+    const { nuvem, A } = await par({ foto:true, riscos:3 });
+    const pac = i=> [...nuvem.arquivos.keys()].find(c=> c.endsWith("/fotos_risco_" + R(A, i).id + ".json"));
+    semFoto(A, 0, "__fotosPerdidas"); semFoto(A, 1, "__fotosPerdidas"); const guardado = nuvem.arquivos.get(pac(1)).texto, onde = pac(1); nuvem.del(pac(0)); nuvem.del(onde);
+    const auto = ()=> roda(A, "fotosItensQueFaltam(false).filter(a=> !fotoProcuradaHaPouco(a)).length");
+    checar("antes: os dois entram", auto() === 2);
+    const r = await buscarFotos(A, false);
+    checar("procurou e nao achou", r.semNada === 2 && r.recuperados === 0 && A.baixados.length === 0, JSON.stringify(r));
+    checar("O PONTO: no proximo backup a automatica nao procura de novo", auto() === 0);
+    checar("passados 8 dias, procura", (roda(A, `STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0].__fotoNuvemVerificadaEm -= 8*24*3600*1000`), auto()) === 1);
+    nuvem.put(onde, guardado);
+    const r2 = await buscarFotos(A, false);
+    checar("o botao procura os dois de novo, e acha o que subiu depois", r2.itens === 2 && r2.recuperados === 1 && temFoto(A, 1), JSON.stringify(r2));
+    checar("e o carimbo sai de quem recuperou", !R(A, 1).__fotoNuvemVerificadaEm);
+    semFoto(A, 2, "__fotosOmitidas"); nuvem.del(pac(2)); await buscarFotos(A, false);
+    checar("foto que ainda pode subir do outro aparelho: a automatica volta a procurar depois de 1 dia",
+      auto() === 0 && (R(A, 2, "r.__fotoNuvemVerificadaEm -= 25*3600*1000"), auto()) === 1);
+    nuvem.enviados = []; await rodarAteParar(A, 8);
+    checar("o carimbo e so deste aparelho: nao sobe", ![...nuvem.arquivos.values()].some(a=> a.texto.indexOf("__fotoNuvemVerificadaEm") >= 0));
+  });
+
   console.log("\n" + L);
   console.log(falhas ? "ENSAIOS: " + falhas + " FALHA(S)" : "ENSAIOS: TODOS OK");
   console.log(L + "\n");

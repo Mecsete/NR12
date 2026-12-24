@@ -3789,7 +3789,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     eq((HTML.match(/\}\s*finally\s*\{[^}]*progressoFechar/g)||[]).length, 5,
        "Excel, Word, a geração de textos, a recuperação de fotos perdidas e (11/12/2026) o backup completo — sem finally, um erro deixaria o painel preso na frente do app");
     ok(funcao("gerarLaudoIAItens").indexOf("finally{ progressoFechar(meuPainel); }") > 0);
-    ok(HTML.indexOf("finally{\n      progressoFechar(souDono);\n    }") > 0);
+    ok(HTML.indexOf("finally{\n      ctl.soltar();\n      progressoFechar(souDono);\n    }") > 0);
   });
   t("quem não abriu o painel não fecha o dos outros", ()=>{
     ok(funcao("progressoFechar").indexOf("if(meu === false) return;") > 0,
@@ -3797,12 +3797,15 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ok(funcao("progressoAbrir").indexOf("if(__progresso){") > 0, "abriria dois painéis empilhados");
   });
   t("devolver fotos usa o painel de progresso, não mais o toast repetido", ()=>{
-    ok(HTML.indexOf('if(progressoAbrir("Devolvendo fotos deste aparelho", prev.itens)) souDono = true;') > 0);
-    ok(HTML.indexOf('if(progressoAbrir("Buscando fotos direto na nuvem", 0)) souDono = true;') > 0);
-    ok(HTML.indexOf('if(!progressoCancelado()){') > 0,
+    // 24/12/2026: um painel só, aberto por painel(); Parar corta a espera da nuvem na hora.
+    const f = HTML.slice(HTML.indexOf("  async recuperarFotosPerdidas(dias, automatico){"), HTML.indexOf("  async criarPontoDeRestauracaoManual(){"));
+    ok(f.indexOf('painel("Devolvendo fotos deste aparelho", prev.itens);') > 0);
+    ok(f.indexOf('painel("Buscando na nuvem as fotos que faltam", 0);') > 0);
+    ok(f.indexOf('__progresso.aoParar = ()=> ctl.parar("parado");') > 0, "Parar precisa cortar a busca na hora");
+    ok(f.indexOf("const alvos = ctl.motivo ? [] : aProcurar();") > 0,
        "não pode começar a buscar na nuvem se a pessoa já pediu para parar na etapa local");
-    ok(HTML.indexOf("if(progressoCancelado()) return;") > 0,
-       "recuperarFotosPerdidasDaNuvem precisa checar Parar item a item, senão o botão não faz nada com 580 itens na fila");
+    ok(funcao("buscarFotosQueFaltam").indexOf("if(ctl.motivo) return;") > 0,
+       "a busca precisa checar Parar item a item, senão o botão não faz nada com 580 itens na fila");
   });
   t("exportação parada não entrega arquivo pela metade", ()=>{
     // 29/09/2026: +1 (3->4) -- o ramo novo "So Inventario de Maquinas" tem a
@@ -7054,7 +7057,9 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     vm.runInContext(constante("CAMPO_MARCA_FOTO_PERDIDA"), ctx);
     vm.runInContext(constante("CAMPOS_FOTO_UNICA"), ctx);
     vm.runInContext('var RECUPERACAO_LOTE_ITENS = ' + (/const RECUPERACAO_LOTE_ITENS = (\d+)/.exec(HTML)||[0,20])[1] + ';', ctx);
+    vm.runInContext("var __fotosNoBanco = null; var __progresso = null; var __fotoIdCache = new Map();", ctx);
     ["ehFotoDataUrlPersist","ehFotoRefPersist","__ehFotoOuRef","__percorrerItensSimples",
+     "__ehFotoEmbutida","__fotoEstaAqui","fotoCalcularId","fotoIdParaTroca","juntarFotosDaLista","fotosColetarRefs","fotosIdsPeloConteudo","progressoCancelado",
      "fotosGuardadasNosPontos","onedriveCarregarAssinaturas","marcarFotosPendentesParaEnvio",
      "__recuperarFotosDosPontos","recuperarFotosDosPontos","contarFotosRecuperaveis"]
       .forEach(n=> vm.runInContext(funcao(n), ctx));
@@ -7147,8 +7152,9 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
          Apagar o espaco vazio deixaria o cartao bonito e a perda invisivel
          -- exatamente o silencio que fez este problema demorar semanas para
          aparecer. So se limpa o que sobra DEPOIS de uma recuperacao real. */
+      const idA = vm.runInContext('fotoCalcularId("' + A + '")', ctx);
       cenario({ atual: arv({ id:"r1", fotosOutras:[A,null,null] }),
-                ponto: arv({ id:"r1", fotosOutras:["idbfoto:F1"] }), bytes:{ F1:A } });
+                ponto: arv({ id:"r1", fotosOutras:["idbfoto:" + idA] }), bytes:{ [idA]:A } });   // no app o id vem do conteudo
       const r = await vm.runInContext("recuperarFotosDosPontos()", ctx);
       eq(r.fotos, 0, "nao havia nada de novo para devolver");
       eq(oRisco().fotosOutras.length, 3, "escondeu a perda apagando os quadros vazios");
@@ -7240,6 +7246,27 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(p.fotos, 1, "a previa contou fora do recorte");
       const t = await vm.runInContext("contarFotosRecuperaveis(0)", ctx);
       eq(t.fotos, 2, "a previa sem recorte contou errado");
+    });
+    await ta("24/12/2026: no backup, so olha os itens que perderam foto — a apagada de proposito nao volta sozinha", async ()=>{
+      const arv2 = (lista)=> [ { id:"p", areas:[ { id:"a", maquinas:[ { id:"m", tarefas:[ { id:"t", riscos:lista } ] } ] } ] } ];
+      cenario({ atual: arv2([{ id:"rPerdeu", foto:null, __fotosPerdidas:true }, { id:"rApagada", foto:null }]),
+                ponto: arv2([{ id:"rPerdeu", foto:"idbfoto:F1" }, { id:"rApagada", foto:"idbfoto:F2" }]), bytes:{ F1:A, F2:B } });
+      const p = await vm.runInContext('contarFotosRecuperaveis(0, new Set(["rPerdeu"]))', ctx); eq(p.fotos, 1);
+      const r = await vm.runInContext('recuperarFotosDosPontos(null, 0, new Set(["rPerdeu"]))', ctx); eq(r.fotos, 1);
+      const rs = ctx.STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos;
+      eq(rs[0].foto, A); eq(rs[1].foto, null, "a foto apagada pela pessoa voltou");
+    });
+    await ta("24/12/2026: a lista e JUNTADA: foto nova daqui fica, as do ponto entram, sem repetir", async ()=>{
+      const D = "data:image/jpeg;base64,DDDD", idB = vm.runInContext('fotoCalcularId("' + B + '")', ctx);
+      cenario({ atual: arv({ id:"r1", fotosOutras:[D, B, null], __fotosPerdidas:true }), ponto: arv({ id:"r1", fotosOutras:["idbfoto:F1", "idbfoto:" + idB, "idbfoto:F3"] }), bytes:{ F1:A, [idB]:B, F3:C } });
+      const p = await vm.runInContext("contarFotosRecuperaveis()", ctx); eq(p.fotos, 2, "a previa conta so o que entra");
+      await vm.runInContext("recuperarFotosDosPontos()", ctx);
+      eq(oRisco().fotosOutras.slice().sort().join("|"), [A, B, C, D].sort().join("|")); ok(!oRisco().__fotosPerdidas);
+    });
+    await ta("24/12/2026: foto guardada com id de versao antiga do app nao entra repetida", async ()=>{
+      cenario({ atual: arv({ id:"r1", fotosOutras:["idbfoto:idVelhoDaA", null], __fotosPerdidas:true }), ponto: arv({ id:"r1", fotosOutras:[A, B] }), bytes:{ idVelhoDaA:A } });
+      await vm.runInContext("recuperarFotosDosPontos()", ctx);
+      eq(oRisco().fotosOutras.join("|"), "idbfoto:idVelhoDaA|" + B);
     });
     await ta("ponto no formato antigo (foto embutida) tambem serve", async ()=>{
       cenario({ atual: arv({ id:"r1", foto:null }), ponto: arv({ id:"r1", foto:A }), bytes:{} });
@@ -8295,12 +8322,24 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
        fotoPlaqueta:null, que quase nunca e preenchida. Resultado: quase todo
        equipamento virava candidato, baixava seu pacote de fotos (varios MB)
        da nuvem, e nao tinha nada para receber. */
-    const ctxC = vm.createContext({ Array, Object, String, console });
-    vm.runInContext('var CAMPO_FOTOS_LISTA = "fotosOutras"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas";', ctxC);
+    const ctxC = vm.createContext({ Array, Object, String, console, Set });
+    vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var STATE = { fotosLiberadas:{ rl:{ em:1 } } }; var __fotosNoBanco = new Set(["boa"]); var CAMPO_FOTOS_LISTA = "fotosOutras"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas";', ctxC);
     vm.runInContext(constante("CAMPOS_FOTO_UNICA"), ctxC);
-    ["__ehFotoEmbutida","itemTemEspacoDeFotoVazio"].forEach(n=> vm.runInContext(funcao(n), ctxC));
+    ["__ehFotoEmbutida","ehFotoRefPersist","__fotoEstaAqui","fotoFaltaNoItem"].forEach(n=> vm.runInContext(funcao(n), ctxC));
     const F = "data:image/jpeg;base64,AAAA";
-    const entra = (item)=>{ ctxC.__i = item; return vm.runInContext("itemTemEspacoDeFotoVazio(__i)", ctxC); };
+    const falta = (item)=>{ ctxC.__i = item; return vm.runInContext("fotoFaltaNoItem(__i)", ctxC); };
+    const entra = (item)=> falta(item) !== "";
+    t("24/12/2026 — A CAUSA DA BUSCA INFINITA: foto guardada por referencia E foto, nao espaco vazio", ()=>{
+      eq(falta({ foto:"idbfoto:boa", fotosOutras:["idbfoto:boa"] }), "");
+      eq(falta({ fotoGeral:"idbfoto:boa", fotoPlaqueta:null }), "");
+      eq(falta({ foto:"idbfoto:sumiu" }), "perdida"); eq(falta({ foto:F, fotosOutras:["idbfoto:sumiu"] }), "perdida");
+    });
+    t("e separa os motivos: esperando a nuvem, liberada de proposito, nunca teve", ()=>{
+      eq(falta({ id:"r1", foto:null, __fotosOmitidas:true }), "esperando");
+      eq(falta({ id:"rl", foto:null, __fotosOmitidas:true }), "liberada");
+      eq(falta({ id:"r2", foto:null, fotosOutras:[] }), "vazio");
+      eq(falta({ id:"r3", foto:F, __fotosOmitidas:true }), "");
+    });
 
     t("O CASO REAL: equipamento COM foto e sem plaqueta NAO entra mais na busca", ()=>{
       ok(entra({ fotoGeral:F, fotoPlaqueta:null, fotosOutras:[] }) === false,
@@ -10742,8 +10781,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
        dia ela passar a usar o filtro, uma foto perdida dentro de um projeto
        arquivado deixaria de ser encontrada. */
     t("mas a RECUPERACAO de fotos continua varrendo tudo, inclusive o arquivado", ()=>{
-      const f = funcao("recuperarFotosVarrendoNuvem");
-      ok(f.indexOf("pularPastaDeProjetoArquivado") < 0,
+      const f = funcao("fotosItensQueFaltam") + funcao("buscaFotosLocalizar");
+      ok(f.indexOf("rojetoArquivado") < 0,
          "a recuperacao passou a pular o arquivado — foto perdida la dentro nao seria mais achada");
     });
     t("e o classificador do download ignora o projeto arquivado", ()=>{
@@ -16981,7 +17020,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     const FOTOS = { "f1": "data:image/jpeg;base64,QUFBQQ==", "f2": "data:image/png;base64,QkJCQkJC", "f3": "data:image/jpeg;base64,Q0ND" };
     const mkX = (fotosNoBanco, cancelar)=>{
       const X = vm.createContext({ Blob, JSON, Math, String, Number, Set, Map, Array, Object, Promise, setTimeout, Uint8Array, atob, decodeURIComponent });
-      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas"; var BACKUP_LOTE_BYTES = 64; var CANCELAR = ' + (cancelar ? "true" : "false") + ';'
+      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas"; var BACKUP_LOTE_BYTES = 64; var CAMPO_FOTOS_LISTA = "fotosOutras"; var CAMPOS_FOTO_UNICA = ["foto","fotoGeral","fotoPlaqueta"]; var __fotosNoBanco = null; var CANCELAR = ' + (cancelar ? "true" : "false") + ';'
         + ' Date.now = function(){ return 1700000000000; };'
         + ' function temIndexedDB(){ return true; } async function dbOpen(){ return {}; }'
         + ' function progressoCancelado(){ return CANCELAR; }'
@@ -16989,7 +17028,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         + ' async function fotosLerLote(db, refs){ var m = new Map(); refs.forEach(function(id){ if(NO_BANCO[id]) m.set(id, NO_BANCO[id]); }); return m; }', X);
       vm.runInContext(HTML.match(/\nconst __BACKUP_CAMPOS_EXCLUIR = new Set\(\[[^\]]*\]\);/)[0].replace("const ", "var "), X);
       vm.runInContext(HTML.match(/\nconst __BACKUP_V2_MARCA = [^\n]*/)[0].replace("const ", "var "), X);
-      for(const f of ["ehFotoRefPersist", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "fotosColetarRefs", "__fotosTrocarNoLugar", "jsonEmPartes", "backupV2ParaCadaLinha", "backupV2EmPartes", "backupV2AnotarNome", "backupV2Rotulo", "backupV2EmBlobs", "__backupV2NovoEstado", "__backupV2AplicarLinha", "interpretarTextoBackup"]) vm.runInContext(funcao(f), X);
+      for(const f of ["ehFotoRefPersist", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "fotosColetarRefs", "__fotosTrocarNoLugar", "jsonEmPartes", "backupV2ParaCadaLinha", "backupV2EmPartes", "backupV2AnotarNome", "backupV2Rotulo", "__ehFotoEmbutida", "__fotoEstaAqui", "fotoFaltaNoItem", "backupV2EmBlobs", "__backupV2NovoEstado", "__backupV2AplicarLinha", "interpretarTextoBackup"]) vm.runInContext(funcao(f), X);
       X.STATE = { ui:{ screen:"x" }, chave:"cfg", oneDrivePendentes:[1,2],
         projetosSimples:[{ id:"p1", nome:"Vylor", areas:[{ id:"a1", nome:"Classificação", maquinas:[{ id:"m1", nome:"Classificadora", foto:"idbfoto:f1",
           tarefas:[{ id:"t1", nome:"Operação", riscos:[
@@ -17115,18 +17154,21 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
     await ta("item marcado com foto perdida entra na conta do backup, com o caminho", async ()=>{
       const X = vm.createContext({ Blob, JSON, Math, String, Number, Set, Map, Array, Object, Promise, setTimeout });
-      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas"; var BACKUP_LOTE_BYTES = 64;'
+      vm.runInContext('var FOTO_REF_PREFIXO = "idbfoto:"; var CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas"; var BACKUP_LOTE_BYTES = 64; var CAMPO_FOTOS_LISTA = "fotosOutras"; var CAMPOS_FOTO_UNICA = ["foto","fotoGeral","fotoPlaqueta"]; var __fotosNoBanco = null;'
         + ' function temIndexedDB(){ return true; } async function dbOpen(){ return {}; } function progressoCancelado(){ return false; }'
         + ' async function fotosLerLote(){ return new Map(); }', X);
       vm.runInContext(HTML.match(/\nconst __BACKUP_CAMPOS_EXCLUIR = new Set\(\[[^\]]*\]\);/)[0].replace("const ", "var "), X);
-      for(const f of ["ehFotoRefPersist", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "fotosColetarRefs", "__fotosTrocarNoLugar", "jsonEmPartes", "backupV2ParaCadaLinha", "backupV2AnotarNome", "backupV2Rotulo", "backupV2EmBlobs"]) vm.runInContext(funcao(f), X);
+      for(const f of ["ehFotoRefPersist", "ehFotoDataUrlPersist", "clonarCompartilhandoFotos", "fotosColetarRefs", "__fotosTrocarNoLugar", "jsonEmPartes", "backupV2ParaCadaLinha", "backupV2AnotarNome", "backupV2Rotulo", "__ehFotoEmbutida", "__fotoEstaAqui", "fotoFaltaNoItem", "backupV2EmBlobs"]) vm.runInContext(funcao(f), X);
       X.STATE = { projetosSimples:[{ id:"p", nome:"Vylor", areas:[{ id:"a", nome:"Classificação 3º piso", maquinas:[{ id:"m", nome:"Classificadora SZ-5254", tarefas:[{ id:"t", nome:"Operação normal", riscos:[
-        { id:"r", nome:"Prensamento dos dedos", foto:null, __fotosPerdidas:true } ] }] }] }] }], projetos:[] };
+        { id:"r", nome:"Prensamento dos dedos", foto:null, __fotosPerdidas:true }, { id:"r2", nome:"Queda", foto:null, __fotosOmitidas:true }, { id:"r3", nome:"Ruído", foto:null, __fotosOmitidas:true } ] }] }] }] }], projetos:[],
+        fotosLiberadas:{ r3:{ em:1 } } };
       const res = await vm.runInContext("backupV2EmBlobs()", X);
       eq(res.marcados, 1); eq(res.foraN, 0);
       eq(res.perdidas[0], "Vylor › Classificação 3º piso › Classificadora SZ-5254 › Operação normal › Prensamento dos dedos");
       const ultima = JSON.parse((await res.blob.text()).trim().split("\n").pop());
       eq(ultima.t, "fim"); eq(ultima.totalComFotoPerdida, 1);
+      // 24/12/2026: texto que chegou sem a foto tambem falta no arquivo, e o backup avisa; a liberada de proposito conta a parte
+      eq(res.esperando, 1); eq(res.liberadas, 1); eq(ultima.totalComFotoSoNaNuvem, 1); ok(/› Queda$/.test(res.naNuvem[0]), res.naNuvem[0]);
     });
     const mkE = (passadas, devolve)=>{
       const X = vm.createContext({ JSON, Math, String, Number, Array, Object, Promise });
@@ -17141,31 +17183,49 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       vm.runInContext(funcao("__exportarBackupInterno"), X);
       return X;
     };
-    const P = (id, foraN, marcados)=>({ blob:{ id, size:10 }, fotos:1, foraN, fora:[], marcados, perdidas:[] });
+    const P = (id, foraN, marcados, esperando)=>({ blob:{ id, size:10 }, fotos:1, foraN, fora:[], marcados, perdidas:[], esperando:esperando||0, naNuvem:[], liberadas:0 });
+    const saiu = X => X.LOG.filter(l => l.startsWith("baixa")).join(",");
     await ta("sem foto faltando: nao chama a recuperacao, um arquivo", async ()=>{
       const X = mkE([P("b1", 0, 0)], 0);
       await vm.runInContext("__exportarBackupInterno()", X);
-      ok(!X.LOG.some(l => l.startsWith("recupera"))); eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b1");
+      ok(!X.LOG.some(l => l.startsWith("recupera"))); eq(saiu(X), "baixa b1");
       eq(X.STATE.ultimoBackupResumo.recuperacao, null);
     });
-    await ta("faltou foto e a recuperacao devolveu: gera de novo e entrega SO o segundo arquivo", async ()=>{
-      const X = mkE([P("b1", 2, 1), P("b2", 0, 0)], 3);
-      await vm.runInContext("__exportarBackupInterno()", X);
-      ok(X.LOG.indexOf("recupera 0 true") > 0, "chamou o Devolver fotos do projeto inteiro, sem pergunta");
-      eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b2"); eq(X.LOG.filter(l => l.startsWith("pasta")).join(","), "pasta b2");
-      eq(X.STATE.ultimoBackupResumo.recuperacao.devolvidas, 3); eq(X.STATE.ultimoBackupResumo.foraN, 0);
-      ok(X.LOG.some(l => /completo — a recuperação automática devolveu 3 fotos/.test(l)));
-    });
-    await ta("faltou foto e nada voltou: entrega o da primeira passada, sem gerar de novo", async ()=>{
+    await ta("24/12/2026 — O PONTO: o arquivo e entregue ANTES da busca de fotos", async ()=>{
       const X = mkE([P("b1", 0, 2)], 0);
       await vm.runInContext("__exportarBackupInterno()", X);
-      eq(X.LOG.filter(l => l.startsWith("gera")).length, 1); eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b1");
-      eq(X.STATE.ultimoBackupResumo.marcados, 2);
+      ok(X.LOG.indexOf("baixa b1") >= 0 && X.LOG.indexOf("baixa b1") < X.LOG.indexOf("recupera 0 true"), X.LOG.join(" > "));
+      ok(X.LOG.indexOf("pasta b1") < X.LOG.indexOf("recupera 0 true"));
+      eq(X.LOG.filter(l => l.startsWith("gera")).length, 1, "nada voltou: nao gera de novo"); eq(saiu(X), "baixa b1");
+      eq(X.STATE.ultimoBackupResumo.marcados, 2); eq(X.STATE.ultimoBackupResumo.recuperacao.mensagem, "ok"); eq(X.STATE.ultimoBackupResumo.recuperacao.segundo, "");
     });
-    await ta("segunda passada parada: sai o arquivo da primeira", async ()=>{
+    await ta("a busca presa ou com erro nao tira o arquivo ja entregue", async ()=>{
+      const X = mkE([P("b1", 1, 0)], 0); let parou = null;
+      vm.runInContext('App.recuperarFotosPerdidas = function(){ return new Promise(()=>{}); }', X);
+      vm.runInContext("__exportarBackupInterno()", X); await new Promise(r=> setTimeout(r, 20)); eq(saiu(X), "baixa b1"); ok(X.STATE.ultimoBackupLocalEm > 0);
+      const Y = mkE([P("b1", 1, 0)], 0); vm.runInContext('App.recuperarFotosPerdidas = async function(){ throw new Error("x"); }', Y);
+      await vm.runInContext("__exportarBackupInterno()", Y); eq(saiu(Y), "baixa b1");
+    });
+    await ta("a recuperacao devolveu foto: sai um SEGUNDO arquivo, com outro nome, e o resumo manda usar ele", async ()=>{
+      const X = mkE([P("b1", 2, 1), P("b2", 0, 0)], 3); X.NOMES = [];
+      vm.runInContext('downloadBlobDireto = function(b, n){ LOG.push("baixa " + b.id); NOMES.push(n); }', X);
+      await vm.runInContext("__exportarBackupInterno()", X);
+      ok(X.LOG.indexOf("recupera 0 true") > 0, "chamou o Devolver fotos do projeto inteiro, sem pergunta");
+      eq(saiu(X), "baixa b1,baixa b2"); ok(X.NOMES[0] !== X.NOMES[1], "o segundo nao pode substituir o primeiro"); ok(/_com_fotos_devolvidas\.json$/.test(X.NOMES[1]) && /^backup_apr_/.test(X.NOMES[1]), X.NOMES[1]);
+      eq(X.STATE.ultimoBackupResumo.recuperacao.devolvidas, 3); eq(X.STATE.ultimoBackupResumo.foraN, 0); eq(X.STATE.ultimoBackupResumo.recuperacao.segundo, X.NOMES[1]);
+      ok(X.LOG.some(l => /3 fotos de volta — use o segundo arquivo/.test(l)), X.LOG.join(" > "));
+    });
+    await ta("item esperando foto da nuvem tambem dispara a busca", async ()=>{
+      const X = mkE([P("b1", 0, 0, 32)], 0); await vm.runInContext("__exportarBackupInterno()", X);
+      ok(X.LOG.indexOf("recupera 0 true") > 0); eq(X.STATE.ultimoBackupResumo.esperando, 32);
+    });
+    await ta("segundo arquivo parado no meio: fica valendo o primeiro", async ()=>{
       const X = mkE([P("b1", 1, 0)], 1);
       await vm.runInContext("__exportarBackupInterno()", X);
-      eq(X.LOG.filter(l => l.startsWith("baixa")).join(","), "baixa b1");
+      eq(saiu(X), "baixa b1"); eq(X.STATE.ultimoBackupResumo.recuperacao.segundo, "");
+    });
+    await ta("parado antes de ficar pronto: nenhum arquivo, e avisa", async ()=>{
+      const X = mkE([], 0); await vm.runInContext("__exportarBackupInterno()", X); eq(saiu(X), ""); ok(X.LOG.some(l => /interrompido/.test(l)));
     });
     await ta("tocado a mao, o Devolver fotos continua perguntando", async ()=>{
       const i = HTML.indexOf("  async recuperarFotosPerdidas(dias, automatico){");
@@ -17668,6 +17728,71 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(r[0].filhos.find(f=>f.nome === "_area.json").caminho, "p/Nova/Area renomeada (abc123)/_area.json");
       eq(r[0].filhos.some(f=>f.nome === "so_antiga.json"), true, "o que so existe na antiga continua visivel");
       eq(v('onedriveRaizPrimeiro(__n.slice(1), "p/Nova", null) === __n'), false); eq(v('(function(){ var u = __n.slice(1); return onedriveRaizPrimeiro(u, "p/Nova", null) === u; })()'), true, "sem repeticao nada muda");
+    });
+  }
+
+  /* 24/12/2026: a rede da busca de fotos que faltam — prazo, corte e "nao sei" != "nao existe" */
+  {
+    console.log("\n[t249] busca de fotos na nuvem: prazo, Parar e resposta que nao veio");
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    const relogio = ()=> Number(process.hrtime.bigint() / 1000000n);   // outro teste congela o Date.now
+    const mkN = (responde)=>{
+      const X = vm.createContext({ JSON, Math, String, Number, Array, Object, Promise, Map, Set, Error, AbortController, setTimeout, clearTimeout, encodeURIComponent, console });
+      X.CHAMADAS = []; X.TOKENS = [];
+      X.fetch = (url, o)=>{ X.CHAMADAS.push({ url, metodo:o.method, corpo:o.body ? JSON.parse(o.body) : null, auth:o.headers.Authorization, sinal:o.signal }); return Promise.resolve().then(()=> responde(X.CHAMADAS[X.CHAMADAS.length-1], X.CHAMADAS.length)); };
+      vm.runInContext('var ONEDRIVE_BATCH_TAMANHO = 20; var BUSCA_FOTOS_GRAPH = "https://graph.microsoft.com/v1.0"; var BUSCA_FOTOS_PRAZO_LISTA_MS = 200; var BUSCA_FOTOS_PRAZO_ARQUIVO_MS = 200; var BUSCA_FOTOS_FALHAS_SEGUIDAS = 4;'
+        + ' async function onedriveObterToken(renovar){ TOKENS.push(!!renovar); return "tk" + TOKENS.length; } function onedriveModDoItem(x){ return Date.parse(x.lastModifiedDateTime)/1000 || 0; }', X);
+      for(const f of ["buscaFotosControle","buscaFotosComPrazo","buscaFotosPedir","__buscaFotosPedir","buscaFotosListar","buscaFotosBaixar"]) vm.runInContext(funcao(f), X);
+      vm.runInContext("var ctl = buscaFotosControle(20000);", X);
+      return X;
+    };
+    const resp = (status, corpo, cab)=> ({ status, ok: status >= 200 && status < 300, headers:{ get:k=> (cab||{})[k] || null }, json:async()=> corpo, text:async()=> typeof corpo === "string" ? corpo : JSON.stringify(corpo) });
+    const arq = (name, extra)=> Object.assign({ name, size:10, file:{}, lastModifiedDateTime:"2026-12-20T10:00:00Z" }, extra||{});
+    await ta("20 pastas por pedido; pasta que nao existe vem vazia", async ()=>{
+      const X = mkN(c=> resp(200, { responses: c.corpo.requests.map(r=> r.id === "1" ? { id:"1", status:404 } : { id:r.id, status:200, body:{ value:[arq("a" + r.id), { name:"P (abc123)", folder:{} }] } }) }));
+      X.L = Array.from({ length:25 }, (_, i)=> "raiz/Área nº" + i);
+      const m = await vm.runInContext("buscaFotosListar(L, ctl)", X);
+      eq(X.CHAMADAS.length, 2); eq(X.CHAMADAS[0].corpo.requests.length, 20); eq(m.size, 25);
+      eq(m.get("raiz/Área nº1").length, 0); eq(m.get("raiz/Área nº0")[0].nome, "a0"); eq(m.get("raiz/Área nº0")[1].pasta, true); ok(m.get("raiz/Área nº0")[0].mod > 0);
+      ok(X.CHAMADAS[0].corpo.requests[0].url.indexOf("%C3%81rea") > 0, "acento precisa ir codificado");
+      vm.runInContext("ctl.soltar()", X);
+    });
+    await ta("pasta com mais de uma pagina vem inteira", async ()=>{
+      const X = mkN((c, n)=> n === 1 ? resp(200, { value:[arq("x")], "@odata.nextLink":"https://graph.microsoft.com/v1.0/pag2" }) : resp(200, { value:[arq("y")] }));
+      const m = await vm.runInContext('buscaFotosListar(["raiz"], ctl)', X);
+      eq(m.get("raiz").map(f=> f.nome).join(), "x,y"); vm.runInContext("ctl.soltar()", X);
+    });
+    await ta("pasta que NAO respondeu volta null, nunca vazia", async ()=>{
+      const X = mkN(c=> resp(500, {}));
+      const m = await vm.runInContext('buscaFotosListar(["a", "b"], ctl)', X);
+      eq(m.get("a"), null); eq(m.get("b"), null); ok(vm.runInContext("ctl.erro", X).length > 0); vm.runInContext("ctl.soltar()", X);
+    });
+    await ta("conexao pendurada: o prazo corta, com o pedido cancelado", async ()=>{
+      const X = mkN(()=> new Promise(()=>{})); const t0 = relogio(); let erro = "";
+      try{ await vm.runInContext('buscaFotosBaixar("raiz/fotos_x.json", ctl)', X); }catch(e){ erro = e.message; }
+      ok(/não respondeu a tempo/.test(erro), erro); ok(relogio() - t0 < 2000); ok(X.CHAMADAS[0].sinal.aborted, "o pedido ficou aberto"); vm.runInContext("ctl.soltar()", X);
+    });
+    await ta("Parar corta na hora, no meio da espera", async ()=>{
+      const X = mkN(()=> new Promise(()=>{})); vm.runInContext("BUSCA_FOTOS_PRAZO_ARQUIVO_MS = 60000", X); const t0 = relogio(); let erro = "";
+      setTimeout(()=> vm.runInContext('ctl.parar("parado")', X), 30);
+      try{ await vm.runInContext('buscaFotosBaixar("raiz/fotos_x.json", ctl)', X); }catch(e){ erro = e.message; }
+      eq(erro, "parado"); ok(relogio() - t0 < 1000); ok(X.CHAMADAS[0].sinal.aborted); vm.runInContext("ctl.soltar()", X);
+    });
+    await ta("sessao vencida renova uma vez; arquivo que nao existe devolve null", async ()=>{
+      const X = mkN((c, n)=> n === 1 ? resp(401, {}) : resp(200, "{}"));
+      eq(await vm.runInContext('buscaFotosBaixar("raiz/f.json", ctl)', X), "{}"); eq(X.TOKENS.join(), "false,true"); eq(X.CHAMADAS[1].auth, "Bearer tk2");
+      const Y = mkN(()=> resp(404, {})); eq(await vm.runInContext('buscaFotosBaixar("raiz/f.json", ctl)', Y), null);
+      vm.runInContext("ctl.soltar()", X); vm.runInContext("ctl.soltar()", Y);
+    });
+    await ta("nuvem ocupada (429): espera o que ela pede e tenta de novo", async ()=>{
+      const X = mkN((c, n)=> n === 1 ? resp(429, {}, { "Retry-After":"1" }) : resp(200, "ok")); const t0 = relogio();
+      eq(await vm.runInContext('buscaFotosBaixar("raiz/f.json", ctl)', X), "ok"); ok(relogio() - t0 >= 900); vm.runInContext("ctl.soltar()", X);
+    });
+    await ta("4 falhas seguidas = rede caida: a busca para; uma resposta boa zera a conta", async ()=>{
+      const X = mkN((c, n)=> { if(n === 4) return resp(200, "ok"); throw new Error("Failed to fetch"); });
+      const tenta = ()=> vm.runInContext('buscaFotosBaixar("raiz/f.json", ctl).catch(()=>{})', X);
+      for(let k = 0; k < 7; k++) await tenta();
+      eq(vm.runInContext("ctl.motivo", X), ""); await tenta(); eq(vm.runInContext("ctl.motivo", X), "rede"); vm.runInContext("ctl.soltar()", X);
     });
   }
 

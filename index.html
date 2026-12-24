@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "23/12/2026 18:17";
+const APP_BUILD = "24/12/2026 09:02";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -7256,19 +7256,22 @@ function marcarFotosPendentesParaEnvio(chave){
 }
 /* Só conta, sem mexer em nada — alimenta o botão da tela ("N fotos podem
    voltar") para a pessoa saber o que esperar antes de tocar. */
-async function contarFotosRecuperaveis(desde){
-  return await __recuperarFotosDosPontos(true, null, desde);
+async function contarFotosRecuperaveis(desde, so){
+  return await __recuperarFotosDosPontos(true, null, desde, so);
 }
-async function recuperarFotosDosPontos(onProgresso, desde){
-  return await __recuperarFotosDosPontos(false, onProgresso, desde);
+async function recuperarFotosDosPontos(onProgresso, desde, so){
+  return await __recuperarFotosDosPontos(false, onProgresso, desde, so);
 }
 const RECUPERACAO_LOTE_ITENS = 20; // ver comentário sobre memória abaixo
 /* "desde" recorta por data de CRIAÇÃO do item: 0 = tudo. Serve para começar
    pequeno — devolver primeiro as fotos do levantamento recente, conferir na
    tela que voltaram certas, e só então soltar o resto. Numa operação que
    mexe em centenas de itens de uma vez, poder testar em um pedaço pequeno
-   antes vale mais do que a pressa. */
-async function __recuperarFotosDosPontos(apenasContar, onProgresso, desde){
+   antes vale mais do que a pressa.
+   "so" (opcional) = ids dos itens a olhar. É o que o backup usa: só quem perdeu
+   foto. Sem isso, uma foto que a pessoa apagou de propósito voltava sozinha a
+   cada backup, porque o ponto de restauração ainda a tinha. (24/12/2026) */
+async function __recuperarFotosDosPontos(apenasContar, onProgresso, desde, so){
   const res = { itens:0, fotos:0, semBytes:0, pontos:0, lotes:0 };
   if(!temIndexedDB()) return res;
   const pontos = await listarPontosDeRestauracao();
@@ -7299,6 +7302,7 @@ async function __recuperarFotosDosPontos(apenasContar, onProgresso, desde){
   __percorrerItensSimples(STATE.projetosSimples, (item, tipo)=>{
     const reg = item && item.id ? porItem.get(item.id) : null;
     if(!reg) return;
+    if(so && !so.has(item.id)) return;
     // Recorte por data de criação. Item sem criadoEm (dado antigo) fica de
     // fora do recorte estreito — aparece na passada "tudo", que não recorta.
     if(corte && (Number(item.criadoEm) || 0) < corte) return;
@@ -7315,10 +7319,9 @@ async function __recuperarFotosDosPontos(apenasContar, onProgresso, desde){
        sob demanda a lista quase sempre guarda referências, e contá-las como
        zero faria a recuperação concluir que o ponto tem mais fotos e
        SUBSTITUIR a lista inteira — apagando fotos boas do item. */
-    const aqui = Array.isArray(item[CAMPO_FOTOS_LISTA]) ? item[CAMPO_FOTOS_LISTA].filter(__ehFotoOuRef).length : 0;
-    let daLista = 0;
-    reg.lista.forEach(v=>{ if(existeArquivo(v)) daLista++; else faltou++; });
-    if(daLista > aqui) ganhou += (daLista - aqui);
+    const existem = reg.lista.filter(v=>{ if(existeArquivo(v)) return true; faltou++; return false; });
+    const junta = juntarFotosDaLista(item, existem);
+    if(junta) ganhou += junta.length - new Set((item[CAMPO_FOTOS_LISTA] || []).filter(__fotoEstaAqui).map(fotoIdParaTroca)).size;
     if(ganhou > 0){
       res.itens++; res.fotos += ganhou; res.semBytes += faltou;
       alvos.push({ item, tipo, reg, faltou });
@@ -7334,6 +7337,7 @@ async function __recuperarFotosDosPontos(apenasContar, onProgresso, desde){
      seguinte: o pico de memória não cresce com o tamanho do acervo, e uma
      interrupção no meio não desfaz o que já voltou. */
   for(let ini = 0; ini < alvos.length; ini += RECUPERACAO_LOTE_ITENS){
+    if(progressoCancelado()) break;   // Parar: o que já voltou está gravado
     const lote = alvos.slice(ini, ini + RECUPERACAO_LOTE_ITENS);
     const refs = new Set();
     lote.forEach(alvo=>{
@@ -7341,6 +7345,7 @@ async function __recuperarFotosDosPontos(apenasContar, onProgresso, desde){
       alvo.reg.lista.forEach(v=>{ if(ehFotoRefPersist(v)) refs.add(v.slice(FOTO_REF_PREFIXO.length)); });
     });
     const mapa = await fotosLerLote(db, refs);
+    const idsReais = await fotosIdsPeloConteudo(lote.map(a=> a.item));   // para não repetir foto que já está aqui
     const resolver = (v)=>{
       if(ehFotoDataUrlPersist(v)) return v;
       if(ehFotoRefPersist(v)) return mapa.get(v.slice(FOTO_REF_PREFIXO.length)) || null;
@@ -7359,7 +7364,8 @@ async function __recuperarFotosDosPontos(apenasContar, onProgresso, desde){
       const aqui = Array.isArray(item[CAMPO_FOTOS_LISTA]) ? item[CAMPO_FOTOS_LISTA].filter(__ehFotoOuRef) : [];
       const doPonto = [];
       reg.lista.forEach(v=>{ const foto = resolver(v); if(foto) doPonto.push(foto); });
-      if(doPonto.length > aqui.length){ item[CAMPO_FOTOS_LISTA] = doPonto; mexeu = true; }
+      const junta = juntarFotosDaLista(item, doPonto, idsReais);   // acrescenta; foto daqui nunca sai (24/12/2026)
+      if(junta){ item[CAMPO_FOTOS_LISTA] = junta; mexeu = true; }
       else if(Array.isArray(item[CAMPO_FOTOS_LISTA]) && item[CAMPO_FOTOS_LISTA].length !== aqui.length){
         // Espaço vazio que não tem de onde voltar: some, para o cartão parar
         // de mostrar um quadro que nunca vai carregar.
@@ -7383,238 +7389,368 @@ async function __recuperarFotosDosPontos(apenasContar, onProgresso, desde){
   return res;
 }
 
-/* RECUPERAR FOTO PERDIDA DIRETO DA NUVEM — para quando NEM os pontos de
-   restauração deste aparelho têm mais a foto (a função acima já não acha
-   nada), mas a nuvem, se ninguém sobrescreveu o arquivo por cima, ainda tem.
-   Só entra em jogo em item marcado __fotosPerdidas: a referência existia e
-   não resolveu mais neste aparelho — é o único jeito de saber ONDE procurar
-   (o endereço atual do item na árvore). Só preenche campo vazio — nunca
-   sobrescreve foto que já esteja aqui, mesma regra de sempre. */
-async function recuperarFotosPerdidasDaNuvem(onProgresso){
-  const alvos = [];
-  /* MESMO ID DUAS VEZES NA ÁRVORE (duplicata estrutural ainda não resolvida)
-     — quando as duas cópias carregam a marca de dano, são o MESMO risco
-     perdido, não dois riscos diferentes. Baixar o pacote da nuvem duas
-     vezes para o mesmo id é trabalho e dado gastos à toa — e, pior, quem
-     olha a barra de progresso vê um número inflado que não corresponde a
-     itens realmente distintos. Só a primeira ocorrência de cada id entra;
-     a segunda fica esperando "Juntar duplicatas" (que já preserva foto no
-     merge) resolver de vez, em vez de tentar as duas pela metade aqui. */
-  const idsJaAlvo = new Set();
-  let duplicadosIgnorados = 0;
-  /* A TRAVA DE 24 HORAS FOI REMOVIDA EM 27/08/2026 — ela só atrapalhava.
+/* =========================================================================
+   BUSCAR NA NUVEM SÓ AS FOTOS QUE FALTAM (24/12/2026)
 
-     O que existia: item conferido na nuvem sem resultado ganhava um carimbo
-     e não era reconferido por 24 h. A intenção era não repetir as mesmas
-     centenas de chamadas de rede a cada toque do botão.
+   O QUE ESTAVA ERRADO. Desde a carga sob demanda, o campo de foto guarda uma
+   referência (o id da foto), não a foto. A busca antiga lia referência como
+   "sem foto": bastava 1 item com foto perdida para ela listar a nuvem inteira
+   e baixar o pacote de quase todos os itens. Medido no backup de 23/12/2026:
+   faltava foto em 4 itens e ela baixaria 1.599 pacotes, 1,8 GB — a "busca
+   infinita". E, ao encaixar, trocava a lista de fotos daqui pela de lá.
 
-     Por que estava errado, e o erro é meu:
-     1. Esta função é chamada de UM lugar só — o botão "Devolver fotos".
-        Não existe rotina automática. Ou seja, a trava nunca economizou
-        chamada de rotina nenhuma: ela só bloqueava o usuário, exatamente
-        quando ele pedia para tentar de novo.
-     2. Pior, ela apostava que a nuvem não muda entre um toque e outro. Muda:
-        o envio contínuo sobe fotos o tempo todo. Depois de uma noite
-        enviando, a nuvem TEM o que não tinha ontem — e a trava garantia que
-        o app não fosse olhar justamente aí.
+   COMO FICOU.
+   1. A lista do que falta é montada AQUI, antes de tocar na rede
+      (fotosItensQueFaltam).
+   2. Na nuvem só são abertas as pastas que levam a esses itens, descendo pelo
+      código entre parênteses do nome da pasta. Pasta renomeada ou repetida
+      também é achada, porque o código não muda.
+   3. Só entra em espaço vazio. A lista de fotos é JUNTADA, nunca trocada.
+   4. Toda espera tem prazo, a busca inteira tem limite, e "Parar" corta na
+      hora (buscaFotosControle).
+   Não usa as funções de rede da sincronização de propósito: elas não têm
+   prazo nem corte, e marcam a varredura dela como incompleta quando falham. */
+const BUSCA_FOTOS_GRAPH = "https://graph.microsoft.com/v1.0";
+const BUSCA_FOTOS_PRAZO_LISTA_MS = 30 * 1000;         // resposta de uma leitura de pastas
+const BUSCA_FOTOS_PRAZO_ARQUIVO_MS = 90 * 1000;       // um pacote de fotos
+const BUSCA_FOTOS_LIMITE_AUTO_MS = 3 * 60 * 1000;     // busca inteira, quando roda sozinha depois do backup
+const BUSCA_FOTOS_LIMITE_MANUAL_MS = 20 * 60 * 1000;  // busca inteira, pelo botão
+const BUSCA_FOTOS_REPETIR_MS = 7 * 24 * 60 * 60 * 1000; // procurada e não achada: a automática só repete depois disto
+const BUSCA_FOTOS_REPETIR_ESPERANDO_MS = 24 * 60 * 60 * 1000; // idem, para foto que ainda pode subir do outro aparelho
+const BUSCA_FOTOS_FALHAS_SEGUIDAS = 4;                 // sem nenhuma resposta boa no meio: a rede caiu, para tudo
 
-     Em campo isso apareceu assim: "30 não foram checados de novo — já tinham
-     sido conferidos nas últimas 24h", com zero itens recuperados, num dia em
-     que as fotos tinham acabado de subir.
-
-     Custo de tirar: alguns segundos a mais de rede por toque. É explícito,
-     foi pedido, e a pessoa está esperando o resultado na tela. */
-  const adicionar = (alvo) => {
-    if(idsJaAlvo.has(alvo.id)){ duplicadosIgnorados++; return; }
-    idsJaAlvo.add(alvo.id);
-    alvos.push(alvo);
+/* O que falta neste item. "" = nada.
+   perdida   = havia foto e ela não está neste aparelho
+   esperando = o texto chegou de outro aparelho e as fotos ainda não
+   liberada  = tirada daqui de propósito, para ganhar espaço (projeto arquivado)
+   vazio   = nenhuma foto e nenhum indício de que houve */
+function fotoFaltaNoItem(obj){
+  if(!obj) return "";
+  const lista = Array.isArray(obj[CAMPO_FOTOS_LISTA]) ? obj[CAMPO_FOTOS_LISTA] : [];
+  if(obj[CAMPO_MARCA_FOTO_PERDIDA]) return "perdida";
+  if(CAMPOS_FOTO_UNICA.some(c=> ehFotoRefPersist(obj[c]) && !__fotoEstaAqui(obj[c]))) return "perdida";
+  if(lista.some(v=> !__fotoEstaAqui(v))) return "perdida";
+  if(lista.length || CAMPOS_FOTO_UNICA.some(c=> __fotoEstaAqui(obj[c]))) return "";
+  if((STATE.fotosLiberadas||{})[obj.id]) return "liberada";
+  return obj.__fotosOmitidas ? "esperando" : "vazio";
+}
+/* Antes de dizer que uma foto não está aqui, pergunta ao banco pela chave dela.
+   A lista de fotos em memória pode ter vindo vazia de uma leitura que falhou, e
+   aí toda foto boa pareceria perdida. Sem resposta do banco, a busca não roda. */
+async function fotosConferirIndice(){
+  if(!temIndexedDB()) return;
+  const db = await dbOpen(), indice = await fotosCarregarIndice(db), refs = new Set();
+  fotosColetarRefs(STATE.projetosSimples, refs);
+  const fora = [...refs].filter(id=> !indice.has(id));
+  if(fora.length === 0) return;
+  await new Promise((ok, erro)=>{
+    const falhou = ()=> erro(new Error("não foi possível ler as fotos guardadas neste aparelho"));
+    const tx = db.transaction(DB_STORE, "readonly"), loja = tx.objectStore(DB_STORE);
+    fora.forEach(id=>{ const rq = loja.getKey(FOTO_KEY_PREFIXO + id); rq.onsuccess = ()=>{ if(rq.result !== undefined) indice.add(id); }; });
+    tx.oncomplete = ()=> ok(); tx.onerror = falhou; tx.onabort = falhou;
+  });
+}
+/* Os itens a procurar, um por id. "amplo" (só pelo botão) inclui também quem
+   não tem foto nenhuma: foto que sumiu sem deixar marca. O mesmo item em dois
+   lugares da árvore é UM alvo com dois lugares — baixa uma vez, serve os dois. */
+function fotosItensQueFaltam(amplo, desde){
+  const porChave = new Map(), corte = Number(desde) || 0;
+  const ver = (tipo, obj, cadeia, arquivo, ids)=>{
+    const motivo = fotoFaltaNoItem(obj);
+    if(!motivo || motivo === "liberada") return;
+    if(motivo === "vazio" && (!amplo || !((CAMPO_FOTOS_LISTA in obj) || CAMPOS_FOTO_UNICA.some(c=> c in obj)))) return;
+    if(corte && (Number(obj.criadoEm) || 0) < corte) return;
+    const chave = tipo + ":" + obj.id;
+    let alvo = porChave.get(chave);
+    if(!alvo){
+      const nome = tipo === "maquina" ? nomeMaquinaS(obj) : valOuOutro(obj.nome, obj.nomeOutro);
+      alvo = { chave, tipo, id:obj.id, motivo, nome: nome || tipo, arquivo:"fotos_" + arquivo, lugares:[], pacotes:[], falhou:false, conferido:false, fotos:0 };
+      porChave.set(chave, alvo);
+    }else if(alvo.motivo === "vazio") alvo.motivo = motivo;
+    alvo.lugares.push({ obj, cadeia, ids, motivo });
   };
-  (STATE.projetosSimples||[]).forEach(proj=>{
-    const segProj = segmentoPastaComId(proj.empresa || proj.nome || "Projeto", proj.id);
-    (proj.areas||[]).forEach(area=>{
-      const segArea = segmentoPastaComId(area.nome || "Área", area.id);
-      const caminhoArea = [segProj, segArea];
-      if(area[CAMPO_MARCA_FOTO_PERDIDA]) adicionar({ id:"area:"+area.id, dados:area, pasta:caminhoArea, arquivo:"_area.json" });
-      (area.maquinas||[]).forEach(maquina=>{
-        const segMaquina = segmentoPastaComId(nomeMaquinaS(maquina) || "Máquina", maquina.id);
-        const caminhoMaquina = [...caminhoArea, segMaquina];
-        if(maquina[CAMPO_MARCA_FOTO_PERDIDA]) adicionar({ id:"maquina:"+maquina.id, dados:maquina, pasta:caminhoMaquina, arquivo:"_maquina.json" });
-        (maquina.tarefas||[]).forEach(tarefa=>{
-          const tarefaTxt = tarefa.tarefa===OUTRO ? tarefa.tarefaOutro : tarefa.tarefa;
-          const segTarefa = segmentoPastaComId(tarefaTxt || "Tarefa", tarefa.id);
-          const caminhoTarefa = [...caminhoMaquina, segTarefa];
-          if(tarefa[CAMPO_MARCA_FOTO_PERDIDA]) adicionar({ id:"tarefa:"+tarefa.id, dados:tarefa, pasta:caminhoTarefa, arquivo:"_tarefa.json" });
-          (tarefa.riscos||[]).forEach(risco=>{
-            if(risco[CAMPO_MARCA_FOTO_PERDIDA]) adicionar({ id:"risco:"+risco.id, dados:risco, pasta:caminhoTarefa, arquivo:`risco_${risco.id}.json` });
-          });
+  (STATE.projetosSimples||[]).forEach(p=>{
+    ver("projeto", p, [p.id], "_projeto.json", {});
+    (p.areas||[]).forEach(a=>{
+      ver("area", a, [p.id, a.id], "_area.json", { projId:p.id });
+      (a.maquinas||[]).forEach(m=>{
+        ver("maquina", m, [p.id, a.id, m.id], "_maquina.json", { projId:p.id, areaId:a.id });
+        (m.tarefas||[]).forEach(t=>{
+          const ids = { projId:p.id, areaId:a.id, maquinaId:m.id };
+          ver("tarefa", t, [p.id, a.id, m.id, t.id], "_tarefa.json", ids);
+          (t.riscos||[]).forEach(r=> ver("risco", r, [p.id, a.id, m.id, t.id], `risco_${r.id}.json`, { ...ids, tarefaId:t.id }));
         });
       });
     });
   });
-  const res = { itens: alvos.length, recuperados: 0, semNadaNaNuvem: 0, duplicadosIgnorados };
-  if(alvos.length === 0) return res;
-  /* PROJETO GRANDE PODE TER CENTENAS DE ITENS MARCADOS — cada um é uma
-     chamada de rede. Sem isto, uma interrupção no meio (tela apagou, app foi
-     para segundo plano, o celular matou a aba) perdia TUDO que já tinha sido
-     recuperado, porque só se gravava no disco no final do lote inteiro —
-     exatamente o mesmo erro que já existia (e já foi corrigido) em
-     onedriveBaixarPendentes. Aqui a gravação acontece a cada poucos segundos
-     durante o processo, então o que já voltou fica guardado mesmo que o
-     resto seja interrompido — e rodar de novo continua de onde parou (os
-     itens já recuperados não têm mais a marca de dano, então não entram na
-     lista da próxima vez). manterTelaAcesa ajuda a evitar a interrupção mais
-     comum em campo: a tela apagando sozinha por inatividade. */
-  await manterTelaAcesa();
-  let feito = 0, ultimaGravacao = Date.now();
-  const gravarSePassouTempo = async () => {
-    if(Date.now() - ultimaGravacao < 4000) return;
-    ultimaGravacao = Date.now();
-    marcarAlterado();
-    await dbSet(STATE);
-  };
-  try{
-    await executarComConcorrencia(alvos, 3, async (alvo) => {
-      /* Parada pedida pelo usuário: não inicia mais nenhum item novo — o que
-         já foi recuperado até aqui já está gravado (gravarSePassouTempo +
-         a gravação final no finally), então parar no meio nunca desfaz o
-         que já voltou. */
-      if(progressoCancelado()) return;
-      const caminho = `${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado/${alvo.pasta.join("/")}/fotos_${alvo.arquivo}`;
-      const texto = await onedriveBaixarTexto(caminho);
-      let pacote = null;
-      if(texto){ try{ pacote = JSON.parse(texto); }catch(e){ pacote = null; } }
-      if(!pacote){ res.semNadaNaNuvem++; }
-      else{
-        let mexeu = false;
-        for(const campo of CAMPOS_FOTO_UNICA){
-          if(alvo.dados[campo]) continue; // já tem foto boa aqui — não se toca
-          if(__ehFotoEmbutida(pacote[campo])){ alvo.dados[campo] = pacote[campo]; mexeu = true; }
-        }
-        if(Array.isArray(pacote[CAMPO_FOTOS_LISTA])){
-          const chegaram = pacote[CAMPO_FOTOS_LISTA].filter(__ehFotoEmbutida);
-          const aqui = Array.isArray(alvo.dados[CAMPO_FOTOS_LISTA]) ? alvo.dados[CAMPO_FOTOS_LISTA].filter(__ehFotoEmbutida) : [];
-          if(chegaram.length > aqui.length){ alvo.dados[CAMPO_FOTOS_LISTA] = chegaram; mexeu = true; }
-        }
-        if(mexeu){
-          res.recuperados++;
-          /* A nuvem não tinha mais do que o que acabamos de trazer — não há
-             risco em liberar o envio de novo: subir agora não apaga nada que
-             a própria nuvem já não soubesse. */
-          delete alvo.dados[CAMPO_MARCA_FOTO_PERDIDA];
-          delete alvo.dados.__fotoNuvemVerificadaEm; // limpa o carimbo da trava de 24h, que existiu ate 27/08 e nao e mais usada
-          marcarFotosPendentesParaEnvio(alvo.id);
-        } else {
-          res.semNadaNaNuvem++;
-        }
+  const ordem = { perdida:0, esperando:1, vazio:2 };
+  return [...porChave.values()].sort((x,y)=> ordem[x.motivo] - ordem[y.motivo]);
+}
+/* Já procurada na nuvem há pouco (7 dias; 1 dia se ainda pode subir do outro
+   aparelho), sem achar? Só a busca automática consulta isto. O botão
+   "Devolver fotos" sempre procura de novo. */
+function fotoProcuradaHaPouco(alvo){
+  const prazo = alvo.motivo === "esperando" ? BUSCA_FOTOS_REPETIR_ESPERANDO_MS : BUSCA_FOTOS_REPETIR_MS;
+  return alvo.lugares.every(l=> (Date.now() - (Number(l.obj.__fotoNuvemVerificadaEm) || 0)) < prazo);
+}
+/* Junta à lista daqui as fotos que chegaram: nenhuma foto daqui sai, e a mesma
+   foto não entra duas vezes (o id vem do conteúdo). Foto que a pessoa trocou
+   por outra (fotosTrocadas) não volta. null = nada a acrescentar.
+   idsReais (ver fotosIdsPeloConteudo): foto guardada com id de versão antiga do
+   app é a mesma foto — sem isso ela entraria repetida. */
+function juntarFotosDaLista(obj, chegaram, idsReais){
+  const idDe = v=>{ const id = fotoIdParaTroca(v); return (idsReais && idsReais.get(id)) || id; };
+  const lista0 = Array.isArray(obj[CAMPO_FOTOS_LISTA]) ? obj[CAMPO_FOTOS_LISTA] : [];
+  const aqui = lista0.filter(__fotoEstaAqui);
+  const faltaAlguma = aqui.length < lista0.length || !!obj[CAMPO_MARCA_FOTO_PERDIDA];
+  if(!faltaAlguma && chegaram.length <= aqui.length) return null;
+  const daqui = new Map(aqui.map(v=> [idDe(v), v]));
+  const trocadas = new Set((Array.isArray(obj.fotosTrocadas) ? obj.fotosTrocadas : []).map(t=> t && t.de));
+  const vistos = new Set(), lista = [];
+  const por = (id, v)=>{ if(id && !vistos.has(id)){ vistos.add(id); lista.push(v); } };
+  chegaram.forEach(v=>{ const id = idDe(v); if(daqui.has(id)) por(id, daqui.get(id)); else if(!trocadas.has(id)) por(id, v); });
+  daqui.forEach((v, id)=> por(id, v));
+  return lista.length > daqui.size ? lista : null;
+}
+/* id guardado -> id calculado pelo conteúdo, para as fotos da lista destes itens. */
+async function fotosIdsPeloConteudo(objs){
+  const refs = new Set(), ids = new Map();
+  objs.forEach(o=> fotosColetarRefs(o[CAMPO_FOTOS_LISTA], refs));
+  if(refs.size > 0 && temIndexedDB()) (await fotosLerLote(await dbOpen(), refs)).forEach((dados, id)=> ids.set(id, fotoCalcularId(dados)));
+  return ids;
+}
+function preencherFotosQueFaltam(obj, pacote, idsReais){
+  let mexeu = false;
+  for(const campo of CAMPOS_FOTO_UNICA){
+    if(__fotoEstaAqui(obj[campo])) continue;           // já tem foto boa aqui — não se toca
+    if(__ehFotoEmbutida(pacote[campo])){ obj[campo] = pacote[campo]; mexeu = true; }
+  }
+  const lista = juntarFotosDaLista(obj, (Array.isArray(pacote[CAMPO_FOTOS_LISTA]) ? pacote[CAMPO_FOTOS_LISTA] : []).filter(__ehFotoEmbutida), idsReais);
+  if(lista){ obj[CAMPO_FOTOS_LISTA] = lista; mexeu = true; }
+  return mexeu;
+}
+function contarFotosDoItem(obj){
+  return CAMPOS_FOTO_UNICA.filter(c=> __fotoEstaAqui(obj[c])).length
+    + (Array.isArray(obj[CAMPO_FOTOS_LISTA]) ? obj[CAMPO_FOTOS_LISTA].filter(__fotoEstaAqui).length : 0);
+}
+/* Encaixa um pacote da nuvem no item. Devolve quantas fotos voltaram. */
+function encaixarPacoteDeFotos(alvo, pacote, dados, idsReais){
+  const reais = CAMPOS_FOTO_UNICA.filter(c=> __ehFotoEmbutida(dados[c])).length
+    + (Array.isArray(dados[CAMPO_FOTOS_LISTA]) ? dados[CAMPO_FOTOS_LISTA].filter(__ehFotoEmbutida).length : 0);
+  if(reais === 0) return 0;
+  let voltaram = 0;
+  alvo.lugares.forEach(({ obj, ids, motivo })=>{
+    const antes = contarFotosDoItem(obj);
+    if(motivo === "esperando"){
+      /* É um recebimento comum que ainda não tinha acontecido: segue o mesmo
+         caminho da sincronização, que também anota o pacote como recebido. */
+      const d = { tipo:"fotos", alvoTipo:alvo.tipo, itemId:alvo.id, chaveAssinatura:alvo.chave, ...ids, caminho:pacote.caminho, nome:pacote.nome, tamanho:pacote.tamanho };
+      if(onedriveMesclarItemNovo(d, dados)){
+        registrarEventoSync("down", d.nome, "fotos", d.tamanho||0, true, undefined, rotuloCaminhoNuvem(d.caminho));
+        journalGravarItem(d, dados);
       }
-      feito++;
-      if(onProgresso) onProgresso(feito, alvos.length);
-      await gravarSePassouTempo();
-    });
-  } finally{
-    if(res.recuperados > 0){ marcarAlterado(); await dbSet(STATE); }
-    await liberarTelaAcesa();
+    }else if(preencherFotosQueFaltam(obj, dados, idsReais)){
+      /* A marca segura o envio, para não regravar o pacote da nuvem sem a foto.
+         Sai quando o que a nuvem tinha já está aqui e nada ficou quebrado. */
+      delete obj[CAMPO_MARCA_FOTO_PERDIDA];
+      if(fotoFaltaNoItem(obj) === "perdida") obj[CAMPO_MARCA_FOTO_PERDIDA] = true;
+      marcarFotosPendentesParaEnvio(alvo.chave);
+    }
+    const ganho = contarFotosDoItem(obj) - antes;
+    if(ganho > 0) delete obj.__fotoNuvemVerificadaEm;
+    if(ganho > voltaram) voltaram = ganho;
+  });
+  if(voltaram > 0 && alvo.lugares.some(l=> l.motivo === "esperando"))
+    STATE.oneDrivePendentes = (STATE.oneDrivePendentes||[]).filter(p=> !(p && p.tipo === "fotos" && p.itemId === alvo.id));
+  return voltaram;
+}
+
+/* ---- rede desta busca: tudo com prazo e com corte ---- */
+function buscaFotosControle(limiteMs){
+  const ac = new AbortController();
+  const ctl = { sinal:ac.signal, motivo:"", erro:"", falhas:0, parar(motivo){ if(!ctl.motivo){ ctl.motivo = motivo; ac.abort(); } }, soltar(){ clearTimeout(relogio); } };
+  const relogio = setTimeout(()=> ctl.parar("tempo"), limiteMs);
+  return ctl;
+}
+/* Espera "fazer" no máximo "ms". Parar, ou o limite da busca, corta na hora —
+   inclusive quando a conexão está pendurada e não responde nada. */
+function buscaFotosComPrazo(fazer, ms, ctl){
+  if(ctl.motivo) return Promise.reject(new Error("parado"));
+  const ac = new AbortController();
+  return new Promise((ok, erro)=>{
+    let relogio = null;
+    const cortar = ()=>{ ac.abort(); fim(erro, new Error("parado")); };
+    const fim = (como, v)=>{ clearTimeout(relogio); ctl.sinal.removeEventListener("abort", cortar); como(v); };
+    relogio = setTimeout(()=>{ ac.abort(); fim(erro, new Error("a nuvem não respondeu a tempo")); }, ms);
+    ctl.sinal.addEventListener("abort", cortar);
+    Promise.resolve().then(()=> fazer(ac.signal)).then(v=> fim(ok, v), e=> fim(erro, e));
+  });
+}
+/* Um pedido ao OneDrive. null = não existe (404). Erro = não deu para saber.
+   Várias falhas seguidas, sem nenhuma resposta boa no meio = a rede caiu: a
+   busca para em vez de esperar o prazo de cada item. */
+async function buscaFotosPedir(url, corpo, prazoMs, ctl, ler){
+  try{
+    const dados = await __buscaFotosPedir(url, corpo, prazoMs, ctl, ler);
+    ctl.falhas = 0;
+    return dados;
+  }catch(e){
+    if(!ctl.motivo){ ctl.erro = (e && e.message) || "sem resposta da nuvem"; if(++ctl.falhas >= BUSCA_FOTOS_FALHAS_SEGUIDAS) ctl.parar("rede"); }
+    throw e;
+  }
+}
+async function __buscaFotosPedir(url, corpo, prazoMs, ctl, ler){
+  let renovar = false;
+  for(let tentativa = 0; ; tentativa++){
+    const token = await buscaFotosComPrazo(()=> onedriveObterToken(renovar), BUSCA_FOTOS_PRAZO_LISTA_MS, ctl);
+    if(!token) throw new Error("a sessão do OneDrive expirou");
+    const r = await buscaFotosComPrazo(async sinal=>{
+      const cabec = { "Authorization": `Bearer ${token}` };
+      if(corpo) cabec["Content-Type"] = "application/json";
+      const resp = await fetch(url, { method: corpo ? "POST" : "GET", headers: cabec, body: corpo ? JSON.stringify(corpo) : undefined, signal: sinal });
+      if(resp.status === 404) return { dados:null };
+      if(resp.status === 401) return { renovar:true };
+      if(resp.status === 429 || resp.status === 503) return { esperar: Math.min(30, Number(resp.headers.get("Retry-After")) || (1 + tentativa)) };
+      if(!resp.ok) throw new Error("a nuvem respondeu com erro " + resp.status);
+      return { dados: await ler(resp) };
+    }, prazoMs, ctl);
+    if("dados" in r) return r.dados;
+    if(tentativa >= 3) throw new Error(r.renovar ? "a sessão do OneDrive expirou" : "a nuvem está ocupada");
+    if(r.renovar) renovar = true;
+    else await buscaFotosComPrazo(()=> new Promise(ok=> setTimeout(ok, r.esperar * 1000)), 60 * 1000, ctl);
+  }
+}
+/* O conteúdo de várias pastas, 20 por pedido. Pasta que não respondeu volta
+   como null — nunca como vazia: "não sei" não pode virar "não existe". */
+async function buscaFotosListar(caminhos, ctl, aoLer){
+  const res = new Map();
+  const urlDe = c=> `/me/drive/root:/${c.split("/").map(encodeURIComponent).join("/")}:/children?$select=name,size,file,folder,lastModifiedDateTime&$top=200`;
+  for(let i = 0; i < caminhos.length; i += ONEDRIVE_BATCH_TAMANHO){
+    const lote = caminhos.slice(i, i + ONEDRIVE_BATCH_TAMANHO), respostas = new Map();
+    if(aoLer) aoLer(i, caminhos.length, lote[0]);
+    if(lote.length > 1){
+      try{
+        const d = await buscaFotosPedir(BUSCA_FOTOS_GRAPH + "/$batch", { requests: lote.map((c, k)=> ({ id:String(k), method:"GET", url:urlDe(c) })) }, BUSCA_FOTOS_PRAZO_LISTA_MS, ctl, r=> r.json());
+        ((d && d.responses) || []).forEach(r=> respostas.set(String(r.id), r));
+      }catch(e){ if(ctl.motivo) throw e; lote.forEach(c=> res.set(c, null)); continue; }
+    }
+    for(let k = 0; k < lote.length; k++){
+      const r = respostas.get(String(k));
+      if(r && r.status === 404){ res.set(lote[k], []); continue; }
+      let itens = [], proxima = BUSCA_FOTOS_GRAPH + urlDe(lote[k]);
+      if(r && r.status >= 200 && r.status < 300 && r.body){ itens = r.body.value || []; proxima = r.body["@odata.nextLink"] || null; }
+      try{
+        while(proxima){
+          const d = await buscaFotosPedir(proxima, null, BUSCA_FOTOS_PRAZO_LISTA_MS, ctl, x=> x.json());
+          itens = itens.concat((d && d.value) || []);
+          proxima = (d && d["@odata.nextLink"]) || null;
+        }
+        res.set(lote[k], itens.map(x=> ({ nome:x.name, tamanho:x.size||0, pasta:!!x.folder, mod:onedriveModDoItem(x) })));
+      }catch(e){ if(ctl.motivo) throw e; res.set(lote[k], null); }
+    }
   }
   return res;
 }
-
-/* =========================================================================
-   VARREDURA AMPLA — RECUPERAR FOTO DE ITEM QUE NEM SABE QUE PERDEU
-
-   POR QUE ISTO PRECISOU EXISTIR. Todas as recuperações acima só olham para
-   item marcado com CAMPO_MARCA_FOTO_PERDIDA. Essa marca é posta quando uma
-   REFERÊNCIA de foto existe e não resolve neste aparelho (dbGet →
-   marcarItensComFotoPerdida). Só que a perda causada pela mesclagem da
-   sincronização (corrigida em 26/08/2026 21:39: um aparelho sem a foto
-   sobrescrevia a foto boa de quem recebia) NÃO deixava marca nenhuma: o
-   campo simplesmente recebia null, e o item passava a ser, para todos os
-   efeitos, idêntico a um item que nunca foi fotografado. Resultado prático
-   em campo: dezenas de equipamentos com o quadro cinza de "Pendente", cuja
-   foto continuava guardada na nuvem, e que NENHUMA das recuperações
-   encontrava — porque nenhuma delas tinha motivo para olhar para eles.
-
-   COMO ESTA FUNCIONA, SEM TORRAR REDE. Em vez de perguntar à nuvem item por
-   item (milhares de chamadas num projeto grande), lista a árvore de pastas
-   UMA vez — a mesma listagem em lote que a sincronização já usa — e procura
-   os pacotes "fotos_*.json" que existem lá. Cada pacote encontrado é a prova
-   de que aquele item TEVE foto. Aí, e só aí, confere o item local: se ele
-   está com espaço de foto vazio, o pacote é baixado e encaixado.
-
-   SEGURANÇA: só preenche vazio. Reaproveita a mesma regra das outras
-   recuperações — campo de foto única só é preenchido se estiver vazio, e a
-   lista de fotos só é trocada por uma que traga MAIS fotos reais. Texto,
-   medidas, HRN e decisões do laudo não são tocados em nenhum momento. */
-function __itemLocalDoCaminhoFotosNuvem(caminho){
-  /* Espelha deliberadamente o passo a passo de onedriveDescritorDeCaminho,
-     mas com outra REGRA DE DECISÃO: lá o objetivo é decidir se vale baixar
-     numa sincronização; aqui é só localizar o objeto local, custe o que
-     custar, para a recuperação decidir por conta própria. */
-  const prefixo = `${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado/`;
-  if(!caminho || caminho.length <= prefixo.length) return null;
-  const seg = caminho.slice(prefixo.length).split("/");
-  const arq = seg[seg.length-1];
-  const pastas = seg.slice(0,-1);
-  if(!arq.startsWith("fotos_")) return null;
-  const nomeAlvo = arq.slice("fotos_".length);
-  const proj = (STATE.projetosSimples||[]).find(p=>idBateComSufixo(p.id, extrairSufixoDoNome(pastas[0])));
-  if(!proj) return null;
-  if(pastas.length===1 && nomeAlvo==="_projeto.json") return { obj:proj, tipo:"projeto", id:"projeto:"+proj.id };
-  const area = (proj.areas||[]).find(a=>idBateComSufixo(a.id, extrairSufixoDoNome(pastas[1])));
-  if(!area) return null;
-  if(pastas.length===2 && nomeAlvo==="_area.json") return { obj:area, tipo:"area", id:"area:"+area.id };
-  const maq = (area.maquinas||[]).find(m=>idBateComSufixo(m.id, extrairSufixoDoNome(pastas[2])));
-  if(!maq) return null;
-  if(pastas.length===3 && nomeAlvo==="_maquina.json") return { obj:maq, tipo:"maquina", id:"maquina:"+maq.id };
-  const tar = (maq.tarefas||[]).find(t=>idBateComSufixo(t.id, extrairSufixoDoNome(pastas[3])));
-  if(!tar) return null;
-  if(pastas.length===4 && nomeAlvo==="_tarefa.json") return { obj:tar, tipo:"tarefa", id:"tarefa:"+tar.id };
-  const m = /^risco_(.+)\.json$/.exec(nomeAlvo);
-  if(pastas.length===4 && m){
-    const risco = (tar.riscos||[]).find(r=>r.id===m[1]);
-    if(risco) return { obj:risco, tipo:"risco", id:"risco:"+risco.id };
+async function buscaFotosBaixar(caminho, ctl){
+  return await buscaFotosPedir(`${BUSCA_FOTOS_GRAPH}/me/drive/root:/${caminho.split("/").map(encodeURIComponent).join("/")}:/content`, null, BUSCA_FOTOS_PRAZO_ARQUIVO_MS, ctl, r=> r.text());
+}
+/* Acha na nuvem o pacote de cada alvo, abrindo só as pastas do caminho dele. */
+async function buscaFotosLocalizar(alvos, ctl, avisar){
+  const novoNo = ()=> ({ filhos:new Map(), arquivos:new Map() });
+  const raiz = novoNo();
+  alvos.forEach(alvo=> alvo.lugares.forEach(({ cadeia })=>{
+    let no = raiz;
+    cadeia.forEach(id=>{ if(!no.filhos.has(id)) no.filhos.set(id, novoNo()); no = no.filhos.get(id); });
+    no.arquivos.set(alvo.arquivo, alvo);
+  }));
+  const naoDeuParaVer = (no)=>{ no.arquivos.forEach(a=>{ a.falhou = true; }); no.filhos.forEach(naoDeuParaVer); };
+  let nivel = [{ caminho:`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, no:raiz }];
+  for(let fundo = 1; nivel.length > 0; fundo++){
+    const lidas = await buscaFotosListar(nivel.map(x=> x.caminho), ctl, (feitas, total, atual)=>
+      avisar(`Lendo pastas da nuvem — etapa ${fundo} de 5, ${feitas} de ${total}: ${String(atual).split("/").pop()}`));
+    const proximo = [];
+    nivel.forEach(({ caminho, no })=>{
+      const itens = lidas.get(caminho);
+      if(!itens){ naoDeuParaVer(no); return; }
+      itens.forEach(f=>{
+        if(!f.pasta){
+          const alvo = no.arquivos.get(f.nome);
+          if(alvo) alvo.pacotes.push({ caminho:`${caminho}/${f.nome}`, nome:f.nome, tamanho:f.tamanho, mod:f.mod||0 });
+          return;
+        }
+        const suf = extrairSufixoDoNome(f.nome);
+        no.filhos.forEach((filho, id)=>{ if(idBateComSufixo(id, suf)) proximo.push({ caminho:`${caminho}/${f.nome}`, no:filho }); });
+      });
+    });
+    nivel = proximo;
   }
-  return null;
+  /* Mais de um pacote (pasta repetida ou antiga): primeiro o da pasta que este
+     aparelho usa, depois o mais novo. */
+  alvos.forEach(alvo=>{
+    const daqui = onedriveCaminhoDoRegistro(onedriveAssinaturaDe(alvo.chave));
+    const pasta = daqui.slice(0, daqui.lastIndexOf("/") + 1);
+    const oficial = p=> (pasta && p.caminho.toLowerCase().startsWith(pasta)) ? 1 : 0;
+    alvo.pacotes.sort((a, b)=> (oficial(b) - oficial(a)) || (b.mod - a.mod));
+  });
 }
-/* Tem espaço de foto vazio? É o gatilho da varredura ampla: só faz sentido
-   baixar um pacote da nuvem para um item que tenha onde encaixar. */
-/* QUEM VALE A PENA CONFERIR NA NUVEM — e por que o critério anterior era
-   inútil.
-
-   A primeira versão (22:04 de 26/08) considerava candidato todo item com
-   QUALQUER campo de foto vazio:
-
-     for(const campo of CAMPOS_FOTO_UNICA)              // foto, fotoGeral, fotoPlaqueta
-       if(campo in obj && !__ehFotoEmbutida(obj[campo])) return true;
-
-   Só que todo equipamento nasce com `fotoPlaqueta: null`, e a grande maioria
-   nunca recebe foto de plaqueta — fotografa-se a máquina, não a placa. O
-   critério, então, marcava quase TODO equipamento como candidato.
-
-   O estrago era triplo, e foi exatamente o relatado em campo:
-     · LENTO   — baixava o pacote de fotos (vários MB) de centenas de itens
-                 que não tinham nada a receber;
-     · TRAVA   — esse volume de download acumulado estourava a memória;
-     · NÃO RECUPERA — os itens baixados não tinham plaqueta na nuvem também,
-                 então nada era preenchido: o famoso "0 de 185".
-
-   Agora só entra quem tem indício REAL de que falta algo:
-     1. marca de dano — havia foto e ela não abre mais neste aparelho;
-     2. lista de fotos com espaço que não resolve ([null] significa que
-        existia uma foto ali);
-     3. nenhuma foto de verdade no item — e, como só chegam aqui itens que
-        TÊM pacote na nuvem, é certo que há algo para trazer.
-
-   Ficou de fora, de propósito, o caso que inflava tudo: item que tem a foto
-   principal e apenas nunca teve plaqueta. Ele não perdeu nada. */
-function itemTemEspacoDeFotoVazio(obj){
-  if(!obj) return false;
-  if(obj[CAMPO_MARCA_FOTO_PERDIDA]) return true;                      // 1
-  const lista = obj[CAMPO_FOTOS_LISTA];
-  if(Array.isArray(lista) && lista.some(f=>!__ehFotoEmbutida(f))) return true;   // 2
-  const temAlgumaFotoDeVerdade = CAMPOS_FOTO_UNICA.some(c=>__ehFotoEmbutida(obj[c]))
-    || (Array.isArray(lista) && lista.some(__ehFotoEmbutida));
-  return !temAlgumaFotoDeVerdade;                                     // 3
+/* A busca inteira. Nunca lança erro: devolve o que conseguiu e por que parou.
+   O que voltou é gravado a cada poucos segundos — parar no meio não desfaz. */
+async function buscarFotosQueFaltam(alvos, ctl, aoAvancar){
+  const res = { itens:alvos.length, recuperados:0, fotos:0, semNada:0, naoConferidos:0, parado:"", erro:"" };
+  if(alvos.length === 0) return res;
+  const avisar = (texto, feito, total)=>{ if(aoAvancar) aoAvancar(texto, feito, total); };
+  await manterTelaAcesa();
+  let ultimaGravacao = Date.now();
+  try{
+    await buscaFotosLocalizar(alvos, ctl, avisar);
+    const comPacote = alvos.filter(a=> a.pacotes.length > 0);
+    alvos.forEach(a=>{ if(a.pacotes.length === 0 && !a.falhou) a.conferido = true; });
+    let feito = 0;
+    await executarComConcorrencia(comPacote, 2, async (alvo)=>{
+      for(const pacote of alvo.pacotes){
+        if(ctl.motivo) return;
+        avisar(`Baixando as fotos de: ${alvo.nome}`, feito, comPacote.length);
+        let dados = null;
+        try{ const texto = await buscaFotosBaixar(pacote.caminho, ctl); dados = texto ? JSON.parse(texto) : {}; }
+        catch(e){ if(ctl.motivo) return; ctl.erro = (e && e.message) || "arquivo ilegível"; alvo.falhou = true; continue; }
+        const idsReais = await fotosIdsPeloConteudo(alvo.lugares.map(l=> l.obj));
+        const voltaram = encaixarPacoteDeFotos(alvo, pacote, dados || {}, idsReais);
+        if(voltaram > 0){ alvo.fotos = voltaram; break; }
+      }
+      if(!alvo.falhou || alvo.fotos > 0) alvo.conferido = true;
+      feito++;
+      avisar(`Baixando as fotos de: ${alvo.nome}`, feito, comPacote.length);
+      if(alvo.fotos > 0 && Date.now() - ultimaGravacao >= 4000){ ultimaGravacao = Date.now(); marcarAlterado(); await dbSet(STATE); }
+    });
+  }catch(e){ if(!ctl.motivo) ctl.erro = (e && e.message) || "erro desconhecido"; }
+  finally{ await liberarTelaAcesa(); }
+  let anotou = false;
+  alvos.forEach(alvo=>{
+    if(alvo.fotos > 0){ res.recuperados++; res.fotos += alvo.fotos; return; }
+    if(!alvo.conferido){ res.naoConferidos++; return; }
+    if(alvo.motivo === "vazio") return;   // nunca teve indício de foto, então não é perda, não entra na conta
+    res.semNada++;
+    alvo.lugares.forEach(l=>{ l.obj.__fotoNuvemVerificadaEm = Date.now(); });
+    anotou = true;
+  });
+  res.parado = ctl.motivo; res.erro = res.naoConferidos > 0 ? ctl.erro : "";
+  if(res.recuperados > 0) marcarAlterado();
+  if(res.recuperados > 0 || anotou) await dbSet(STATE);
+  return res;
 }
+/* O resultado em uma frase, para a tela e para o resumo do backup. */
+function fotosResultadoTexto(r){
+  if(!r) return "";
+  const s = (n, um, varios)=> `${n} ${n === 1 ? um : varios}`;
+  let t = r.fotos > 0 ? `${s(r.fotos, "foto voltou", "fotos voltaram")} da nuvem, em ${s(r.recuperados, "item", "itens")}.` : "Nenhuma foto voltou da nuvem.";
+  if(r.semNada > 0) t += ` ${s(r.semNada, "item não tem", "itens não têm")} cópia da foto na nuvem: só sincronizando o aparelho que tirou a foto, ou refotografando.`;
+  if(r.naoConferidos > 0){
+    const porque = r.parado === "parado" ? "parado a seu pedido" : r.parado === "tempo" ? "limite de tempo da busca" : (r.erro || "sem resposta da nuvem");
+    t += ` ${s(r.naoConferidos, "item não foi conferido", "itens não foram conferidos")} (${porque}).${r.fotos > 0 ? " O que já voltou está salvo." : ""} Para continuar, toque em Devolver fotos.`;
+  }
+  return t;
+}
+
 /* =========================================================================
    DIAGNÓSTICO DAS FOTOS GUARDADAS NESTE APARELHO — SOMENTE LEITURA
 
@@ -7813,86 +7949,6 @@ async function diagnosticarFotosDoAparelho(){
     orfasIds: orfas.slice(0, 400)
   };
 }
-async function recuperarFotosVarrendoNuvem(onProgresso, onLendoNuvem){
-  const res = { candidatos:0, recuperados:0, semNadaNaNuvem:0, erro:false };
-  let arvore;
-  try{
-    /* A listagem é a parte demorada (minutos num projeto grande) e não tem
-       item nenhum para contar ainda — daí o aviso separado, para o painel
-       não passar esse tempo todo mudo. */
-    arvore = await onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4,
-      onLendoNuvem ? (lidas, total, nivel)=>onLendoNuvem(lidas, total, nivel) : undefined);
-  }catch(e){ res.erro = true; return res; }
-  if(!arvore){ res.erro = true; return res; }
-  /* Achata a árvore atrás dos pacotes de foto. Um pacote na nuvem é a prova
-     de que o item TEVE foto — é esse o sinal que substitui a marca de dano
-     que a perda por mesclagem nunca chegou a deixar. */
-  const pacotes = [];
-  const varrer = (nos) => {
-    (nos||[]).forEach(no=>{
-      if(no.pasta){ varrer(no.filhos); return; }
-      if(typeof no.nome === "string" && no.nome.startsWith("fotos_")) pacotes.push(no);
-    });
-  };
-  varrer(arvore);
-  const idsJaAlvo = new Set();
-  const alvos = [];
-  pacotes.forEach(p=>{
-    const local = __itemLocalDoCaminhoFotosNuvem(p.caminho);
-    if(!local) return;                                   // item não existe mais aqui — não é assunto desta função
-    if(idsJaAlvo.has(local.id)) return;                   // mesmo item em duas pastas (renomeação antiga): um alvo só
-    if(!itemTemEspacoDeFotoVazio(local.obj)) return;      // já está completo aqui — não se toca
-    idsJaAlvo.add(local.id);
-    alvos.push({ ...local, caminho:p.caminho });
-  });
-  res.candidatos = alvos.length;
-  if(alvos.length === 0) return res;
-  await manterTelaAcesa();
-  let feito = 0, ultimaGravacao = Date.now();
-  const gravarSePassouTempo = async () => {
-    if(Date.now() - ultimaGravacao < 4000) return;
-    ultimaGravacao = Date.now();
-    marcarAlterado();
-    await dbSet(STATE);
-  };
-  try{
-    await executarComConcorrencia(alvos, 3, async (alvo) => {
-      if(progressoCancelado()) return;
-      const texto = await onedriveBaixarTexto(alvo.caminho);
-      let pacote = null;
-      if(texto){ try{ pacote = JSON.parse(texto); }catch(e){ pacote = null; } }
-      if(pacote){
-        /* MESMA regra de preenchimento das outras recuperações: só entra em
-           espaço vazio, e a lista só é trocada por uma que traga MAIS fotos
-           reais. Nunca reduz, nunca sobrescreve foto boa. */
-        let mexeu = false;
-        for(const campo of CAMPOS_FOTO_UNICA){
-          if(__ehFotoEmbutida(alvo.obj[campo])) continue;
-          if(__ehFotoEmbutida(pacote[campo])){ alvo.obj[campo] = pacote[campo]; mexeu = true; }
-        }
-        if(Array.isArray(pacote[CAMPO_FOTOS_LISTA])){
-          const chegaram = pacote[CAMPO_FOTOS_LISTA].filter(__ehFotoEmbutida);
-          const aqui = Array.isArray(alvo.obj[CAMPO_FOTOS_LISTA]) ? alvo.obj[CAMPO_FOTOS_LISTA].filter(__ehFotoEmbutida) : [];
-          if(chegaram.length > aqui.length){ alvo.obj[CAMPO_FOTOS_LISTA] = chegaram; mexeu = true; }
-        }
-        if(mexeu){
-          res.recuperados++;
-          delete alvo.obj[CAMPO_MARCA_FOTO_PERDIDA];
-          delete alvo.obj.__fotoNuvemVerificadaEm;
-          marcarFotosPendentesParaEnvio(alvo.id);
-        } else res.semNadaNaNuvem++;
-      } else res.semNadaNaNuvem++;
-      feito++;
-      if(onProgresso) onProgresso(feito, alvos.length);
-      await gravarSePassouTempo();
-    });
-  } finally{
-    if(res.recuperados > 0){ marcarAlterado(); await dbSet(STATE); }
-    await liberarTelaAcesa();
-  }
-  return res;
-}
-
 /* LISTA, EM TEXTO, TUDO QUE AINDA ESTÁ COM A MARCA DE DANO — depois de
    tentar as duas fontes (pontos de restauração e nuvem) e nenhuma ter
    achado a foto, é isto que sobra: os itens que precisam ser refotografados
@@ -32266,14 +32322,14 @@ function screenSimplesConfigBackup(){
   <button class="btn btn-primary btn-block" style="margin-top:8px" onclick="App.escolherPastaBase()">${ic('folder')} Escolher pasta</button>
   `}
   <div class="section-title">Backup · Arquivo completo (.json) <button type="button" class="info-btn" onclick="App.alternarAjudaBackup('ajudaBackupArquivo')" title="O que vai no arquivo">${ic('info')}</button></div>
-  <div id="ajudaBackupArquivo" class="info-box" style="margin:0 0 8px;${ajudaBackupAberta('ajudaBackupArquivo') ? '' : 'display:none'}"><b>O que vai no arquivo:</b> todos os projetos deste aparelho, com textos, decisões do laudo e as fotos dentro do próprio arquivo. Ele é montado item por item, então funciona mesmo com vários GB; um painel mostra o andamento e dá para parar. <b>Se faltar foto</b> (perdida aqui ou ainda não baixada da nuvem), o app roda sozinho o <b>Devolver fotos — o projeto inteiro</b>, sem perguntar: procura nos pontos de restauração e na nuvem. Se trouxer alguma de volta, gera o arquivo de novo já com ela e entrega só esse. O que não voltar fica listado abaixo do botão. Exemplo: <i>Recuperação automática: 3 fotos devolvidas. 1 item continua com foto perdida: Vylor › Classificação 3º piso › Classificadora SZ-5254 › Operação normal › Prensamento dos dedos</i> — esse só refotografando. O arquivo abre e importa no computador.</div>
+  <div id="ajudaBackupArquivo" class="info-box" style="margin:0 0 8px;${ajudaBackupAberta('ajudaBackupArquivo') ? '' : 'display:none'}"><b>O que vai no arquivo:</b> todos os projetos deste aparelho, com textos, decisões do laudo e as fotos dentro do próprio arquivo. Ele é montado item por item, então funciona mesmo com vários GB; um painel mostra o andamento e dá para parar. <br><br><b>O arquivo é entregue assim que fica pronto.</b> Só depois, se faltou foto (perdida aqui ou ainda não baixada da nuvem), o app procura sozinho, e <b>só por essas</b>: nos pontos de restauração e na nuvem. A busca para em no máximo 3 minutos, e <b>Parar</b> encerra na hora.<br><br>Se alguma voltar, sai um <b>segundo arquivo</b>, com o nome terminado em <i>com_fotos_devolvidas</i>: é o mais completo, e o primeiro pode ser apagado por você. Foto já procurada e que não existe na nuvem não é procurada de novo por 7 dias; o botão <b>Devolver fotos</b> procura sempre. O que não voltar fica listado abaixo do botão.<br><br>Exemplo: <i>3 fotos voltaram da nuvem, em 2 itens. 1 item não tem cópia da foto na nuvem</i> — nesse, sincronize o aparelho que tirou a foto ou refotografe.<br><br>O arquivo abre e importa no computador.</div>
   <button class="btn btn-primary btn-block" onclick="App.exportarBackup()">${ic('download')} Exportar backup (.json) — ${STATE.projetosSimples.length} projeto(s) / ${linhas.length} risco(s)</button>
   ${backupResumoHtml()}
   <button class="btn btn-secondary btn-block" style="margin-top:8px" onclick="document.getElementById('fileImport').click()">${ic('upload')} Importar backup (.json)</button>
   <p style="text-align:center;font-size:11px;color:var(--ink-faint);margin-top:16px">Versão ${APP_BUILD}</p>
   <div class="section-title">Backup · Recuperar fotos perdidas</div>
   <div class="card card-pad">
-    <p style="font-size:12.5px;color:var(--ink-dim)">Se algum risco ou equipamento está mostrando <b>quadro vermelho</b> ou <b>"Pendente"</b> onde havia foto, ela pode estar guardada dentro dos pontos de restauração deste aparelho — ou, se nem lá tiver mais, ainda pode estar <b>na nuvem</b>. Um toque tenta as duas fontes em sequência e devolve aos espaços vazios — <b>não desfaz nada</b>: texto, medidas, HRN e decisões do laudo ficam exatamente como estão. Foto que já está boa nunca é substituída. Se no fim nenhuma das duas tiver a foto, é perda de verdade — o resultado abaixo avisa exatamente quais itens caíram nesse caso.</p>
+    <p style="font-size:12.5px;color:var(--ink-dim)">Se algum risco ou equipamento está mostrando <b>quadro vermelho</b> ou <b>"Pendente"</b> onde havia foto, ela pode estar guardada dentro dos pontos de restauração deste aparelho — ou, se nem lá tiver mais, ainda pode estar <b>na nuvem</b>. Um toque tenta as duas fontes em sequência e devolve aos espaços vazios — <b>não desfaz nada</b>: texto, medidas, HRN e decisões do laudo ficam exatamente como estão. Foto que já está boa nunca é substituída. Na nuvem, só são abertas as pastas dos itens que estão sem foto; o painel mostra o que está sendo lido, e <b>Parar</b> encerra na hora. Se nenhuma das duas tiver a foto, é perda de verdade: use <b>Copiar lista dos itens que ainda precisam de foto</b>.</p>
     ${__ultimaRecuperacaoFotos ? `<div class="field-hint" style="margin-top:8px;color:${__ultimaRecuperacaoFotos.erro?'var(--danger, #c0392b)':'var(--ok, #2e7d32)'}">${escapeHtml(__ultimaRecuperacaoFotos.mensagem)}</div>` : ""}
   </div>
   <button class="btn btn-primary btn-block" style="margin-top:8px" onclick="App.recuperarFotosPerdidas(7)">${ic('shield')} Devolver fotos — só o que foi criado nos últimos 7 dias</button>
@@ -32837,6 +32893,7 @@ async function backupV2EmBlobs(aoAvancar){
   const db = temIndexedDB() ? await dbOpen() : null;
   const blobs = [], fora = [], perdidas = [], nomes = {};
   let lote = [], loteTam = 0, fotos = 0, foraN = 0, marcados = 0;
+  const naNuvem = []; let esperando = 0, liberadas = 0;
   const descarregar = () => { if(lote.length){ blobs.push(new Blob(lote)); lote = []; loteTam = 0; } };
   const escrever = (obj) => {
     const partes = [];
@@ -32853,6 +32910,12 @@ async function backupV2EmBlobs(aoAvancar){
        seguinte, então não sobra nada para contar como "fora" — mas é
        exatamente o que "Devolver fotos" procura. Conta à parte. */
     if(original && original.d && original.d[CAMPO_MARCA_FOTO_PERDIDA]){ marcados++; if(perdidas.length < 50) perdidas.push(backupV2Rotulo(nomes, original)); }
+    /* Fotos que nunca chegaram a este aparelho (24/12/2026): o texto veio, as
+       fotos continuam só na nuvem. Também não estão no arquivo, e antes o
+       backup não dizia nada. As liberadas de propósito contam à parte. */
+    const falta = (original && original.d) ? fotoFaltaNoItem(original.d) : "";
+    if(falta === "esperando"){ esperando++; if(naNuvem.length < 50) naNuvem.push(backupV2Rotulo(nomes, original)); }
+    else if(falta === "liberada") liberadas++;
     const refs = new Set();
     fotosColetarRefs(original, refs);
     if(refs.size > 0){
@@ -32874,9 +32937,9 @@ async function backupV2EmBlobs(aoAvancar){
       await new Promise(r => setTimeout(r, 0));
     }
   }
-  if(foraN > 0 || marcados > 0) escrever({ t:"fim", fotosForaDoArquivo: foraN, itens: fora, itensComFotoPerdida: perdidas, totalComFotoPerdida: marcados });
+  if(foraN > 0 || marcados > 0 || esperando > 0) escrever({ t:"fim", fotosForaDoArquivo: foraN, itens: fora, itensComFotoPerdida: perdidas, totalComFotoPerdida: marcados, itensComFotoSoNaNuvem: naNuvem, totalComFotoSoNaNuvem: esperando });
   descarregar();
-  return { blob: new Blob(blobs, { type:"application/json" }), linhas: total, fotos, foraN, fora, marcados, perdidas };
+  return { blob: new Blob(blobs, { type:"application/json" }), linhas: total, fotos, foraN, fora, marcados, perdidas, esperando, naNuvem, liberadas };
 }
 function __backupV2NovoEstado(cabecalho){
   const data = Object.assign({}, (cabecalho && cabecalho.resto) || {});
@@ -33009,41 +33072,46 @@ async function __exportarBackupInterno(){
         progressoAtualizar(feito, total, `${fotos} foto${fotos===1?'':'s'} já no arquivo`));
     }finally{ progressoFechar(meu); }
   };
+  /* O ARQUIVO SAI PRIMEIRO; A BUSCA VEM DEPOIS (24/12/2026). Antes, faltando
+     uma foto, o backup só era entregue no fim da busca na nuvem — e, com a
+     busca presa, não era entregue nunca. Agora o arquivo é salvo assim que
+     fica pronto. Se a busca trouxer alguma foto, sai um SEGUNDO arquivo, com
+     outro nome: o primeiro não é substituído nem apagado. */
+  const entregar = (r, nome, recuperacao) => {
+    salvarBlobNaPasta(SUBPASTA_BACKUP, r.blob, nome); // silencioso e em paralelo — já envia também ao OneDrive
+    downloadBlobDireto(r.blob, nome);
+    // Guarda quando foi o último backup local de verdade (arquivo baixado no aparelho,
+    // não apenas o que já está salvo no IndexedDB) — é o que permite avisar a pessoa
+    // antes que ela vá pra campo sem internet com um backup desatualizado.
+    STATE.ultimoBackupLocalEm = Date.now();
+    STATE.ultimoBackupResumo = { em: STATE.ultimoBackupLocalEm, arquivo: nome, bytes: r.blob.size,
+      fotos: r.fotos, foraN: r.foraN, fora: r.fora.slice(0, 50),
+      marcados: r.marcados, perdidas: r.perdidas.slice(0, 50),
+      esperando: r.esperando, naNuvem: r.naNuvem.slice(0, 50), liberadas: r.liberadas, recuperacao };
+    dbSet(STATE);
+    renderAdiavelSeDigitando();
+  };
   let res = await gerar("Gerando o backup completo");
   if(!res){ toast("Backup interrompido — nenhum arquivo foi gerado", false); return; }
-  /* RECUPERAÇÃO AUTOMÁTICA (pedido do engenheiro, 11/12/2026): terminou e
-     faltou foto → roda sozinho o mesmo "Devolver fotos — o projeto inteiro"
-     do botão (pontos de restauração e nuvem), sem a pergunta. Se voltou
-     alguma, o arquivo é gerado de novo e só esse é entregue — um arquivo
-     só, e completo até onde der. A primeira passada só fica de reserva:
-     se a segunda for parada, é ela que sai. */
-  let recuperacao = null;
-  if(res.foraN > 0 || res.marcados > 0){
-    toast("Faltou foto no backup — buscando nos pontos de restauração e na nuvem…");
-    let devolvidas = 0;
-    try{ devolvidas = Number(await App.recuperarFotosPerdidas(0, true)) || 0; }catch(e){ devolvidas = 0; }
-    recuperacao = { devolvidas, mensagem: (__ultimaRecuperacaoFotos && __ultimaRecuperacaoFotos.mensagem) || "" };
-    if(devolvidas > 0){
-      const res2 = await gerar("Gerando o backup de novo, com as fotos devolvidas");
-      if(res2) res = res2;
-      else toast("Segunda passada parada — sai o arquivo da primeira, sem as fotos devolvidas", false);
-    }
+  entregar(res, filename, null);
+  const faltas = (r) => r.foraN + r.marcados + r.esperando;
+  if(faltas(res) === 0){ toast("Backup exportado"); return; }
+  /* RECUPERAÇÃO AUTOMÁTICA (pedido do engenheiro, 11/12/2026): faltou foto →
+     procura sozinho nos pontos de restauração e na nuvem, sem a pergunta. */
+  toast("Backup entregue. Faltou foto — procurando agora…");
+  let devolvidas = 0;
+  try{ devolvidas = Number(await App.recuperarFotosPerdidas(0, true)) || 0; }catch(e){ devolvidas = 0; }
+  const recuperacao = { devolvidas, mensagem: (__ultimaRecuperacaoFotos && __ultimaRecuperacaoFotos.mensagem) || "", segundo: "" };
+  if(devolvidas > 0){
+    const segundo = filename.replace(".json", "_com_fotos_devolvidas.json");
+    const res2 = await gerar("Gerando o segundo arquivo, com as fotos que voltaram");
+    if(res2){ res = res2; recuperacao.segundo = segundo; entregar(res, segundo, recuperacao); }
   }
-  salvarBlobNaPasta(SUBPASTA_BACKUP, res.blob, filename); // silencioso e em paralelo — já envia também ao OneDrive
-  downloadBlobDireto(res.blob, filename);
-  // Guarda quando foi o último backup local de verdade (arquivo baixado no aparelho,
-  // não apenas o que já está salvo no IndexedDB) — é o que permite avisar a pessoa
-  // antes que ela vá pra campo sem internet com um backup desatualizado.
-  STATE.ultimoBackupLocalEm = Date.now();
-  STATE.ultimoBackupResumo = { em: STATE.ultimoBackupLocalEm, arquivo: filename, bytes: res.blob.size,
-    fotos: res.fotos, foraN: res.foraN, fora: res.fora.slice(0, 50),
-    marcados: res.marcados, perdidas: res.perdidas.slice(0, 50), recuperacao };
-  dbSet(STATE);
-  renderAdiavelSeDigitando();
-  const faltando = res.foraN + res.marcados;
-  if(faltando > 0) toast(`Backup exportado — ainda falta foto em ${faltando} ponto${faltando===1?'':'s'}, mesmo depois da recuperação automática. A lista está na tela de Backup.`, false);
-  else if(recuperacao && recuperacao.devolvidas > 0) toast(`Backup exportado completo — a recuperação automática devolveu ${recuperacao.devolvidas} foto${recuperacao.devolvidas===1?'':'s'}`);
-  else toast("Backup exportado");
+  if(!recuperacao.segundo && STATE.ultimoBackupResumo){ STATE.ultimoBackupResumo.recuperacao = recuperacao; dbSet(STATE); renderAdiavelSeDigitando(); }
+  const faltando = faltas(res);
+  const falta = faltando > 0 ? ` Ainda falta foto em ${faltando} ponto${faltando===1?'':'s'}: a lista está na tela de Backup.` : "";
+  if(recuperacao.segundo) toast(`${devolvidas} foto${devolvidas===1?'':'s'} de volta — use o segundo arquivo, "com_fotos_devolvidas".${falta}`, faltando === 0);
+  else toast(`Backup exportado.${falta}`, false);
 }
 /* Tela de Backup: ajudas "i" (abertas só enquanto a pessoa quiser) e o
    resumo do último backup, com o que ficou de fora. */
@@ -33058,7 +33126,10 @@ function backupResumoHtml(){
   const r = STATE.ultimoBackupResumo;
   if(!r) return "";
   let h = `Último backup: ${escapeHtml(fmtQuandoSync(r.em))} · ${backupTamanhoTexto(r.bytes)} · ${r.fotos} foto${r.fotos===1?'':'s'} dentro do arquivo.`;
-  if(r.recuperacao) h += ` Recuperação automática: ${r.recuperacao.devolvidas} foto${r.recuperacao.devolvidas===1?' devolvida':'s devolvidas'}.`;
+  if(r.recuperacao){
+    h += ` <b>Busca das fotos que faltavam:</b> ${escapeHtml(r.recuperacao.mensagem || (r.recuperacao.devolvidas + " foto(s) devolvida(s)."))}`;
+    if(r.recuperacao.segundo) h += ` <b>Use o segundo arquivo</b>, ${escapeHtml(r.recuperacao.segundo)}: é o que tem as fotos devolvidas.`;
+  }
   const lista = (itens, fmt) => {
     const resto = itens.length - 5;
     return itens.slice(0, 5).map(fmt).join("; ") + (resto > 0 ? ` e mais ${resto} ite${resto===1?'m':'ns'}` : "");
@@ -33066,6 +33137,10 @@ function backupResumoHtml(){
   if(r.foraN > 0){
     h += ` <b>${r.foraN} foto${r.foraN===1?' ficou':'s ficaram'} fora</b>, por não estar${r.foraN===1?'':'em'} neste aparelho: ${lista(r.fora || [], x => escapeHtml(x.onde) + (x.n > 1 ? ` (${x.n} fotos)` : ""))}.`;
   }
+  if(r.esperando > 0){
+    h += ` <b>${r.esperando} ite${r.esperando===1?'m está':'ns estão'} com as fotos só na nuvem</b>, ainda não baixadas neste aparelho: ${lista(r.naNuvem || [], x => escapeHtml(x))}. Toque em Sincronizar agora e exporte de novo.`;
+  }
+  if(r.liberadas > 0) h += ` ${r.liberadas} ite${r.liberadas===1?'m':'ns'} com as fotos liberadas deste aparelho de propósito: elas estão na nuvem, não no arquivo.`;
   if(r.marcados > 0){
     h += ` <b>${r.marcados} ite${r.marcados===1?'m continua':'ns continuam'} com foto perdida</b> neste aparelho: ${lista(r.perdidas || [], x => escapeHtml(x))}. Se nem os pontos de restauração nem a nuvem têm a foto, só refotografando.`;
   }
@@ -35027,91 +35102,75 @@ Os pontos de restauração continuam disponíveis se quiser voltar atrás.`)) re
     render();
   },
   async recuperarFotosPerdidas(dias, automatico){
-    /* DUAS FONTES, UM BOTÃO SÓ. Primeiro tenta os pontos de restauração
-       deste aparelho (rápido, não depende de rede); o que ainda sobrar
-       marcado como danificado, tenta direto na nuvem em seguida — mesmo
-       quando os pontos de restauração não acharam nada, porque são fontes
-       independentes: o que já não existe mais aqui pode ainda existir lá,
-       se ninguém tiver regravado o arquivo por cima. Rodar as duas de uma
-       vez só, sem pedir para tocar de novo, é o que faz o resultado final
-       já dizer o que é recuperável e o que é perda de verdade. */
+    /* DUAS FONTES, UM BOTÃO SÓ: os pontos de restauração deste aparelho e, para
+       o que ainda faltar, a nuvem. automatico = chamado pelo backup quando
+       faltou foto; não pergunta nada, procura só os itens que perderam a foto
+       ou esperam por ela, e não repete o que já foi procurado nos últimos 7
+       dias. Pelo botão, procura sempre, e também em quem está sem foto
+       nenhuma (foto que sumiu sem deixar marca). */
     const desde = (Number(dias) > 0) ? (Date.now() - Number(dias)*24*60*60*1000) : 0;
     const rotulo = desde ? `criados nos últimos ${Number(dias)} dias` : "do projeto inteiro";
-    toast("Procurando fotos nos pontos de restauração…");
-    let msgLocal = "", devolvidas = 0, souDono = false;
+    const ctl = buscaFotosControle(automatico ? BUSCA_FOTOS_LIMITE_AUTO_MS : BUSCA_FOTOS_LIMITE_MANUAL_MS);
+    let msgLocal = "", devolvidas = 0, souDono = false, falhouRede = false;
+    const painel = (titulo, total)=>{
+      if(progressoAbrir(titulo, total)) souDono = true;
+      __progresso.feito = 0; __progresso.total = total;
+      __progresso.aoParar = ()=> ctl.parar("parado");   // corta a espera da nuvem na hora
+      progressoAtualizar(0, total, "");
+    };
+    const aProcurar = ()=>{ const l = fotosItensQueFaltam(!automatico, desde); return automatico ? l.filter(a=> !fotoProcuradaHaPouco(a)) : l; };
     try{
-      const prev = await contarFotosRecuperaveis(desde);
+      await fotosConferirIndice();
+      let so = null;
+      if(automatico){
+        painel("Procurando as fotos que faltam", 0);
+        so = new Set(aProcurar().filter(a=> a.motivo === "perdida").map(a=> a.id));
+      }else toast("Procurando fotos nos pontos de restauração…");
+      const prev = (so && so.size === 0) ? null : await buscaFotosComPrazo(()=> contarFotosRecuperaveis(desde, so), BUSCA_FOTOS_LIMITE_MANUAL_MS, ctl);
       if(!prev || prev.fotos === 0){
-        msgLocal = (prev && prev.pontos===0)
-          ? "Não há pontos de restauração neste aparelho."
-          : ("Nada para devolver dos pontos de restauração (" + rotulo + ").");
+        if(!automatico) msgLocal = (prev && prev.pontos===0)
+          ? "Não há pontos de restauração neste aparelho. "
+          : ("Nada para devolver dos pontos de restauração (" + rotulo + "). ");
       }else{
-        // automatico: chamado pelo backup quando faltou foto (11/12/2026) — o pedido já foi feito uma vez, para sempre.
         if(!automatico && !confirm(`Encontrei ${prev.fotos} foto${prev.fotos===1?'':'s'} em ${prev.itens} ${prev.itens===1?'item':'itens'} ${rotulo}.
 
 Só os espaços vazios são preenchidos — nenhuma foto boa é substituída, e nada mais do cadastro é alterado.
 
 Devolver agora?`)) return;
-        /* Painel visual em vez de toast: com centenas de itens (um projeto
-           real chegou a 580), o toast reaparecendo a cada item pisca sem
-           dar noção real de quanto falta. O painel mostra barra, contagem,
-           tempo decorrido/estimado e um "Parar" seguro — o que já foi
-           devolvido até o toque em Parar continua salvo. */
-        if(progressoAbrir("Devolvendo fotos deste aparelho", prev.itens)) souDono = true;
+        painel("Devolvendo fotos deste aparelho", prev.itens);
         const r = await recuperarFotosDosPontos((feitos, total)=>{
           progressoAtualizar(feitos, total, feitos + " de " + total + " itens");
-        }, desde);
+        }, desde, so);
         devolvidas += r.fotos;
-        msgLocal = r.fotos + " foto" + (r.fotos===1?"":"s") + " devolvida" + (r.fotos===1?"":"s") + " deste aparelho, em " + r.itens + " " + (r.itens===1?"item":"itens") + ".";
-        if(r.semBytes) msgLocal += " " + r.semBytes + " referência(s) sem o arquivo aqui.";
+        msgLocal = r.fotos + " foto" + (r.fotos===1?"":"s") + " devolvida" + (r.fotos===1?"":"s") + " deste aparelho, em " + r.itens + " " + (r.itens===1?"item":"itens") + ". ";
+        if(r.semBytes) msgLocal += r.semBytes + " referência(s) sem o arquivo aqui. ";
       }
-      let rn = { itens:0, recuperados:0, semNadaNaNuvem:0 };
-      if(!progressoCancelado()){
-        if(progressoAbrir("Buscando fotos direto na nuvem", 0)) souDono = true;
-        rn = await recuperarFotosPerdidasDaNuvem((feitos, total)=>{
-          progressoAtualizar(feitos, total, feitos + " de " + total + " itens na nuvem");
-        });
+      let msgNuvem = "";
+      const alvos = ctl.motivo ? [] : aProcurar();
+      if(ctl.motivo) msgNuvem = "Parado a seu pedido antes de olhar a nuvem — o que já tinha voltado continua salvo.";
+      else if(alvos.length === 0){
+        if(automatico && fotosItensQueFaltam(false, desde).length > 0) msgNuvem = "As fotos que ainda faltam já foram procuradas há pouco, e a nuvem não tem cópia. Para procurar de novo agora, toque em Devolver fotos.";
+        else if(!automatico) msgNuvem = "Nenhum item está sem foto.";
       }
-      devolvidas += rn.recuperados;
-      /* TERCEIRA FONTE, AINDA NO MESMO BOTÃO — a varredura ampla. As duas
-         etapas acima só enxergam item MARCADO como danificado; a perda
-         causada pela mesclagem da sincronização (corrigida em 26/08 21:39)
-         não deixava marca nenhuma, então dezenas de equipamentos ficavam
-         com "Pendente" na tela e foto guardada na nuvem, sem ninguém nunca
-         ir buscar. Esta etapa não depende de marca: lista a nuvem uma vez e
-         devolve para qualquer espaço vazio cujo pacote ainda exista lá. */
-      let rv = { candidatos:0, recuperados:0, semNadaNaNuvem:0, erro:false };
-      if(!progressoCancelado() && getOneDriveConta()){
-        if(progressoAbrir("Procurando na nuvem fotos de itens sem marca", 0)) souDono = true;
-        progressoAtualizar(0, 0, "lendo a lista de arquivos da nuvem…");
-        rv = await recuperarFotosVarrendoNuvem(
-          (feitos, total)=>{
-            progressoAtualizar(feitos, total, feitos + " de " + total + " itens conferidos");
-          },
-          (lidas, total, nivel)=>{
-            /* Fase de leitura: ainda não há itens para contar, então o número
-               que anda é o de pastas lidas. Sem isto o painel ficava mudo por
-               minutos e parecia travado. */
-            progressoAtualizar(0, 0, `lendo a lista da nuvem — nível ${nivel}, ${lidas} de ${total} pastas`);
-          });
+      else if(!getOneDriveConta()) msgNuvem = "O OneDrive não está conectado neste aparelho: a nuvem não foi conferida.";
+      else if(automatico && !ehComputadorDeMesa() && !onedriveEstaEmWifi()) msgNuvem = "Fora do Wi-Fi a busca na nuvem não roda sozinha. Toque em Devolver fotos quando estiver no Wi-Fi.";
+      else{
+        painel("Buscando na nuvem as fotos que faltam", 0);
+        const rn = await buscarFotosQueFaltam(alvos, ctl, (texto, feito, total)=> progressoAtualizar(feito, total, texto));
+        devolvidas += rn.fotos;
+        falhouRede = rn.parado === "rede";
+        msgNuvem = fotosResultadoTexto(rn);
       }
-      devolvidas += rv.recuperados;
-      const msgVarredura = rv.erro
-        ? " Não foi possível ler a lista de arquivos da nuvem agora — tente de novo com a conexão estável."
-        : (rv.candidatos === 0 ? "" :
-           ` Varredura ampla da nuvem: ${rv.recuperados} de ${rv.candidatos} equipamento(s)/risco(s) que estavam sem foto e nem marcados como danificados foram recuperados.`);
-      const msgNuvem = (rn.itens === 0 ? "" :
-        ` Direto na nuvem: ${rn.recuperados} de ${rn.itens} item${rn.itens===1?'':'s'} ainda danificado${rn.itens===1?'':'s'} recuperado${rn.recuperados===1?'':'s'}` +
-        (rn.semNadaNaNuvem ? `, ${rn.semNadaNaNuvem} sem nada na nuvem — essa(s) é perda de verdade, só refotografando.` : ".") +
-        (rn.duplicadosIgnorados ? ` (${rn.duplicadosIgnorados} não entraram na conta por serem duplicata do mesmo item — resolva com "Juntar duplicatas" e tente de novo.)` : "")) +
-        "";
-      const msgParado = progressoCancelado() ? " Parado a seu pedido — o que já tinha voltado continua salvo; toque de novo para continuar." : "";
-      __ultimaRecuperacaoFotos = { erro:false, mensagem: msgLocal + msgNuvem + msgVarredura + msgParado };
+      __ultimaRecuperacaoFotos = { erro:falhouRede, mensagem: (msgLocal + msgNuvem).trim() };
       if(!automatico) toast(devolvidas + " foto(s) devolvida(s) no total");
     }catch(e){
-      __ultimaRecuperacaoFotos = { erro:true, mensagem:"Não foi possível concluir: " + (e && e.message ? e.message : "erro desconhecido") };
-      toast("Não foi possível concluir a recuperação", false);
+      if(ctl.motivo) __ultimaRecuperacaoFotos = { erro:false, mensagem: msgLocal + "Parado antes de terminar — o que já tinha voltado continua salvo." };
+      else{
+        __ultimaRecuperacaoFotos = { erro:true, mensagem:"Não foi possível concluir: " + (e && e.message ? e.message : "erro desconhecido") };
+        toast("Não foi possível concluir a recuperação", false);
+      }
     } finally{
+      ctl.soltar();
       progressoFechar(souDono);
     }
     render();
@@ -35800,6 +35859,7 @@ Devolver agora?`)) return;
   progressoParar(){
     if(!__progresso) return;
     __progresso.cancelado = true;
+    if(typeof __progresso.aoParar === "function") __progresso.aoParar();
     progressoDesenhar();
   },
   onDraftSelectChange(field, value){ __draftEntity[field]=value; renderModalEntidade(); },

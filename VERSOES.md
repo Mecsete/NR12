@@ -64,6 +64,21 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 24/12/2026 09:02
+
+**Backup: o arquivo sai primeiro, e a busca procura só as fotos que faltam.**
+
+A busca antiga confundia foto guardada no aparelho com foto faltando: bastava um item com foto perdida para ela baixar da nuvem o pacote de fotos de quase todos os itens.
+
+1. A lista do que falta é montada no aparelho, e na nuvem só são abertas as pastas desses itens (também em pasta antiga ou renomeada do projeto).
+2. O backup é entregue assim que fica pronto. Se a busca trouxer alguma foto, sai um segundo arquivo, terminado em "com_fotos_devolvidas"; o primeiro não é substituído.
+3. "Parar" encerra na hora, mesmo com a nuvem sem responder.
+4. Cada pedido à nuvem tem prazo, e a busca inteira também: 3 minutos depois do backup, 20 minutos pelo botão.
+5. Foto procurada e que não existe na nuvem não é procurada de novo a cada backup por 7 dias (1 dia se ainda pode subir de outro aparelho). O botão "Devolver fotos" procura sempre.
+6. O painel mostra a pasta que está sendo lida e o item que está sendo baixado.
+
+Também: item cujo texto chegou de outro aparelho sem as fotos entra na busca e aparece no resumo do backup (antes não havia aviso). A lista de fotos do item é juntada à da nuvem ou do ponto de restauração, nunca trocada. Depois do backup, os pontos de restauração só devolvem foto a item que perdeu foto: a que foi apagada de propósito não volta sozinha.
+
 ## 23/12/2026 18:17
 
 **Sincronização com o OneDrive: compara a versão de cada item, e não o tamanho do arquivo.**
