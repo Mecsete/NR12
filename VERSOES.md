@@ -64,6 +64,31 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 24/12/2026 16:48
+
+**O celular envia sozinho e só baixa quando você pede. Vale para APR NR-12 e Linhas de Vida.**
+
+No celular:
+
+1. O que você faz em campo sobe sozinho, em qualquer rede: cerca de 1 minuto depois de salvar, na hora ao sair do app ou ao tocar em "Enviar agora". Nas Linhas de Vida, 45 segundos sem mexer na linha; foto nova e linha finalizada sobem na hora.
+2. Nada é baixado sem você pedir. De tempos em tempos o app faz uma consulta leve e, só quando há novidade, mostra quantos itens são e o tamanho, com "Baixar tudo", "Só textos" e "Agora não". Projeto arquivado não entra na conta.
+3. A foto de um item é baixada tocando no cartão, lendo só a pasta dele.
+4. Exclusões feitas em outro aparelho continuam chegando sozinhas.
+5. Em Configurações, Backup, há um cartão com as novidades, "Conferir agora", "Enviar agora", os dados gastos no dia e a chave para o aparelho voltar a receber tudo sozinho. O computador continua recebendo sozinho.
+
+Nos dois lados, para nada se perder:
+
+6. O mesmo item mexido em dois aparelhos é juntado campo a campo. Se o mesmo campo tiver dois textos, vale o mais novo e o outro fica guardado em Configurações, Backup.
+7. Fotos dos dois aparelhos se juntam: antes de trocar o pacote de fotos da nuvem, o app lê o que está lá.
+8. Cada arquivo diz em que versões se baseou, para o app reconhecer quando alguém gravou sem ter visto a alteração do outro.
+9. Exclusão feita sem rede não apaga mais o que outro aparelho editou depois.
+10. O que é digitado ou fotografado no instante em que o item sobe ou é lido não é mais dado como enviado. O que tinha ficado para trás por isso nas Linhas de Vida volta para a fila sozinho, uma vez por aparelho.
+11. Nas Linhas de Vida, lista da nuvem que não respondeu não é mais tratada como pasta vazia.
+
+Atualize o computador e o celular antes de usar os dois juntos.
+
+---
+
 ## 24/12/2026 13:22
 
 **Correção: foto nova em risco que já tinha foto podia não ir para a nuvem.**

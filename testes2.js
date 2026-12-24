@@ -37,7 +37,20 @@ const FUNCOES_VERSAO = ["__fotoEstaAqui","ehFotoRefPersist","onedriveModDoItem",
   "onedriveRaizPrimeiro","__fundirFilhosDeNos","onedriveFundirDuplicatas","onedriveDuplicatasParaIgnorar","__arquivosNoNo","onedriveVersaoDesde","onedriveSituacaoDoArquivo","onedriveCaminhoDoRegistro","onedriveGravarAssinatura","onedriveFecharConferencia","onedriveSepararEdicoesRecentes",
   "copiaIrmaJaConferida","onedriveMapaPastasReais","onedrivePastaReal","onedriveEsperandoReceber","syncConferenciaHtml",
   "enderecoLogicoDaPasta","extrairSufixoDoNome","idBateComSufixo","separarFotosDoItem","__ehFotoEmbutida","__ehFotoOuRef","ehFotoDataUrlPersist"];
+/* CELULAR SÓ ENVIA e JUNTAR EDIÇÕES (24/12/2026): o motor passou a chamar estas
+   também. Nos testes antigos o aparelho é o computador (recebe tudo sozinho). */
+const FUNCOES_CELULAR = ["__fotosDoPacote", "__listaDestinoDoDescritor", "celularLimitarEnvio", "exclusaoManterPais", "fotosAntesDeEncaixar", "fotosDaquiAntesDoPacote", "fotosDaquiQueNaoForam", "fotosDevolverAsDaqui", "fotosIdsDoItemVivo", "fotosIdsDoTexto", "fotosJuntarPacotes", "fotosNaoEnviadas", "fotosPorNoItem", "fotosTrazerAsQueFaltam", "juntarAnotarContida", "juntarAnotarEnvio", "juntarCamposDe", "juntarCamposMudados", "juntarChave", "juntarComparar", "juntarConhece", "juntarDecidido", "juntarDesde", "juntarEsquecerSolta", "juntarFotosFicaramParaTras", "juntarGrupoDoLaudo", "juntarGuardados", "juntarHistorico", "juntarItemLocal", "juntarLerCampos", "juntarListaDeTrocas", "juntarMarcarBase", "juntarMesmoLugar", "juntarMudouDepois", "juntarNaoVoltar", "juntarPaisBatemComPasta", "juntarPontoEmComum", "juntarPorValores", "juntarPrepararBases", "juntarRegistroDe", "juntarResumo", "juntarSemHistoria", "juntarSoltarBase", "juntarTexto", "juntarUnidades", "juntarVazio", "juntarVersoesVistas", "juntarVistasDoAutor", "juntarVoltarBase", "novidadesDepoisDeLerTudo", "novidadesEmDia", "novidadesHerdar", "novidadesLeuTudo", "novidadesMarcadorAndou", "novidadesSelar", "novidadesSeloAqui", "onedriveAcertarMarcaDeFotos", "onedriveAcertarPaisDasFotos", "onedriveAcharFotosDoItem", "onedriveAnotarFotosDeOutraPasta", "onedriveAtualizarNovidades", "onedriveAtualizarNovidadesJa", "onedriveBaixarNovidades", "onedriveConferirEnderecoAntigo", "onedriveConferirFotosAnunciadas", "onedriveConferirNovidades", "onedriveConferirPacoteDeFotos", "onedriveContarNovidades", "onedriveDevolverParaFila", "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosDaOutraPasta", "onedriveFotosFicaramNaOutra", "onedriveGuardarNovidades", "onedriveItemIncompletoDeFotos", "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta", "onedriveLerCorpo", "onedriveLevarParaOLugarNovo", "onedrivePaiMovido", "onedriveProcurarItemMovido", "onedriveReceberPorInteiro", "onedriveTamanhoDoLido", "onedriveTrazerPais", "onedrivePaisDoItem"];
+const VARS_CELULAR = {JUNTAR_LAUDO:`["escopo","tarefa","nome","risco","existente","solucao"]`, JUNTAR_GUARDADOS_MAX:`30`, JUNTAR_PAIS:`[["projId",0],["areaId",1],["maquinaId",2],["tarefaId",3]]`, JUNTAR_HIST_MAX:`8`, JUNTAR_VIU_MAX:`12`, __juntandoFotos:`false`, __pacotesNaoBaixadosVistos:`false`, __novidadesEm:`0`, __novidadesVoo:`null`, __paisPorSufixo:`null`, __soContarNovidades:`false`,
+  __novidadesConta:"null", ENVIO_LIMITADO_MINIMO:"50", ENVIO_LIMITADO_DIAS_MS:"604800000", __chkEspera:"new Map()", __chkSyncRetry:"null", __sincronizandoAgora:"false",
+  __fotosParaTrasVistas:"false", agoraSync:"function(){ return Date.now(); }", rotuloCaminhoNuvem:"function(c){ return c; }", CAMPOS_FOTO_UNICA:'["foto","fotoGeral","fotoPlaqueta"]',
+  celularSoEnvia:"function(){ return false; }", receberSozinhoAqui:"function(){ return true; }", onedriveStatusParaTela:"function(){ return STATE.oneDriveStatusPendente; }",
+  onedriveTamanhoNaNuvem:"async function(){ return { ok:false, naoExiste:true, tamanho:0 }; }" };
+function comCelularNoContexto(ctx){
+  for(const k in VARS_CELULAR) if(vm.runInContext(`typeof ${k}`, ctx) === "undefined") vm.runInContext(`globalThis.${k} = ${VARS_CELULAR[k]};`, ctx);
+  FUNCOES_CELULAR.forEach(n=>{ if(vm.runInContext(`typeof ${n}`, ctx) === "undefined") vm.runInContext(funcao(n), ctx); });
+}
 function comVersaoDoArquivo(ctx){
+  comCelularNoContexto(ctx);
   const padrao = { FOTO_REF_PREFIXO:'"idbfoto:"', __fotosNoBanco:"null", __fotoIdCache:"new Map()", __conferirFila:"[]", __esperandoEdicao:"new Map()",
     __enviarJa:"false", __envioSemEspera:"false", __reenviosAgendados:"0", CAMPO_FOTOS_LISTA:'"fotosOutras"',
     ENVIO_ESPERA_EDICAO_MS:"60000", ENVIO_ESPERA_MAXIMA_MS:"300000", registrarEventoSync:"function(){}" };
@@ -5075,7 +5088,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       mesclar(descPara(itR), itR.dados); // chega a versão ANTIGA da nuvem
       const depois = ctxS.STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[0];
       eq(depois.descricao, "EDICAO DE CAMPO AINDA NAO ENVIADA", "a versão da nuvem sobrescreveu a edição local");
-      ok(!ctxS.STATE.oneDriveAssinaturasSimples["risco:"+IDS.risco],
+      const assinado = ctxS.STATE.oneDriveAssinaturasSimples["risco:"+IDS.risco];
+      ok(!assinado || (assinado.atualizadoEm === itR.dados.atualizadoEm && depois.atualizadoEm > assinado.atualizadoEm),
          "assinou uma versão que nunca subiu — a edição de campo ficaria perdida para sempre");
       ok(pendIds().includes("risco:"+IDS.risco), "a edição local precisa continuar na fila de envio");
     });
@@ -5302,6 +5316,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
      "__areaDoItemNuvem","__areaTeveFalhaNaListagem",
      "lapideGuardada","lapideDe","lapideVenceDadosRemotos"]
       .forEach(n=> vm.runInContext(funcao(n), ctxR));
+    comCelularNoContexto(ctxR);
     vm.runInContext(`function listarItensSincronizaveisSimples(){ return [
       { id:"risco:r1", tipo:"risco", atualizadoEm:1, pasta:["Proj","AreaOk","Maq","Tar"], arquivo:"risco_r1.json", dados:{} },
       { id:"risco:r2", tipo:"risco", atualizadoEm:1, pasta:["Proj","AreaFalhou","Maq","Tar"], arquivo:"risco_r2.json", dados:{} },
@@ -6876,6 +6891,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       var __onProgresso = null;
     `, ctx);
     ["onedriveEstaEmWifi","podeSincronizarAutomaticoAgora"].forEach(n=> vm.runInContext(funcao(n), ctx));
+    vm.runInContext("function celularSoEnvia(){ return false; }", ctx);
     /* A decisao em si, recortada do arquivo entregue: e a linha que define
        se a foto pode subir agora. */
     const linha = HTML.match(/const podeSubirFotos = [^;]+;/);
@@ -6918,7 +6934,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(pode(function(){}) === true, "mas o botao manual deveria continuar enviando");
     });
     t("RECEBER foto automaticamente continua exigindo Wi-Fi confirmado", ()=>{
-      ok(HTML.indexOf("if(STATE.baixarFotosAutoWifi && onedriveEstaEmWifi()){") > 0,
+      ok(HTML.indexOf("if(STATE.baixarFotosAutoWifi && onedriveEstaEmWifi() && !celularSoEnvia()){") > 0,
          "o download automatico de fotos deixou de exigir Wi-Fi -- sao dezenas de MB");
     });
     t("o aviso de consumo so aparece em volume grande, e nao afirma a rede", ()=>{
@@ -10778,7 +10794,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("a exclusao inferida NUNCA alcanca um projeto arquivado", ()=>{
       const f = funcao("onedriveSincronizarModulo");
       ok(f.indexOf("const idsArquivados = idsProtegidosPorArquivamento();") > 0);
-      ok(f.indexOf("if(!idsAtuais.has(id) && !idsArquivados.has(id)) idsExcluidosTodos.push(id);") > 0,
+      ok(f.indexOf("if(!soEstes && !idsAtuais.has(id) && !idsArquivados.has(id)) idsExcluidosTodos.push(id);") > 0,
          "esta e a linha que separa arquivar de apagar — ver ENSAIO 31");
     });
     t("a varredura da nuvem nao abre a pasta do projeto arquivado", ()=>{
@@ -14301,7 +14317,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(f.indexOf("await sincronizarDownloadOneDriveUmaPassada();") > 0, "precisa varrer a nuvem");
       ok(f.indexOf("As fotos deste item ainda não subiram do outro aparelho") < 0, "a frase que afirmava sem olhar voltou");
       ok(f.indexOf("Não achei as fotos deste item na nuvem agora") > 0, "o aviso final precisa ser honesto");
-      ok(f.indexOf("if(!__downloadAutoRodando)") > 0, "nao pode disputar com a varredura automatica");
+      ok(f.indexOf("if(!(direto && direto.caminho) && !__downloadAutoRodando)") > 0, "nao pode disputar com a varredura automatica");
       ok(f.indexOf("As fotos deste item já chegaram.") > 0, "se chegaram durante a procura, avisa");
     });
     t("__itemSimplesPorId acha o item em qualquer nivel", ()=>{
@@ -14348,7 +14364,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
     t("gravar e apagar na nuvem so sao anotados depois de confirmados", ()=>{
       const e = funcao("onedriveEnviarBlob"), a = funcao("onedriveApagarBlob");
-      ok(e.indexOf("if(resp) onedriveAnotarGravacao(") > 0 && e.indexOf("if(respFinal) onedriveAnotarGravacao(") > 0);
+      ok(e.indexOf('if(resp){ contarDados("env", blob.size); onedriveAnotarGravacao(') > 0 && e.indexOf("if(respFinal) onedriveAnotarGravacao(") > 0);
       ok(a.indexOf("if(saiu) onedriveAnotarGravacao(subpasta, filename, null);") > 0);
     });
     /* Tela da lista, com o codigo do app e dados inventados. */
@@ -16124,7 +16140,9 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       preparar(risco(100, "pend", ""));
       ciclo(montar({ "Vylor (p00001)": risco(100, "pend", ""), "Corteva Agriscience (p00001)": risco(200, "ok", "Primeira") }));
       const l = ciclo(montar({ "Vylor (p00001)": risco(100, "pend", ""), "Corteva Agriscience (p00001)": risco(250, "edit", "Segunda versao do texto") }));
-      eq(l.length, 1); eq(localR().laudoIA.riscoFin, "Segunda versao do texto"); eq(localR().atualizadoEm, 250);
+      eq(l.length, 1); eq(localR().laudoIA.riscoFin, "Segunda versao do texto");
+      ok(localR().atualizadoEm >= 250, "ficou com data mais velha que a versao recebida");
+      eq((localR().camposGuardados||[]).map(g=> g.v.riscoFin).join(), "Primeira", "o texto anterior precisa ficar guardado");
     });
     t("sem pasta irma nada muda: nenhuma copia extra proposta", ()=>{
       preparar(risco(100, "pend", ""));
@@ -16488,7 +16506,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
 
     t("o caminho real chama a troca logo depois do encaixe de sempre, sem mexer nele", ()=>{
       const src = funcao("__onedriveMesclarItemNovoInterno");
-      ok(src.indexOf("const encaixou = completarFotosDeItem(alvo, dados);\n    const trocou = aplicarFotosTrocadas(alvo, dados);\n    return encaixou || trocou;") > 0);
+      ok(src.indexOf("const encaixou = completarFotosDeItem(alvo, dados);\n    const trocou = aplicarFotosTrocadas(alvo, dados);\n    const devolveu = fotosDevolverAsDaqui(daqui, dados);") > 0);
       eq(src.split("completarFotosDeItem(").length - 1, 1);
     });
     t("ANTES: so com o encaixe de sempre, a foto trocada nao chegava (mesma quantidade de fotos)", ()=>{
@@ -17068,7 +17086,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
     t("o ciclo com janela escondida vale so no computador, e a volta ao app confere o recebimento", ()=>{
       ok(HTML.indexOf('if(document.visibilityState !== "visible" && ehComputadorDeMesa()){ sincronizarIncrementalOneDrive(); sincronizarDownloadOneDrive(); }') > 0);
-      ok(HTML.indexOf('if(document.visibilityState === "visible") sincronizarDownloadOneDrive();') > 0);
+      ok(HTML.indexOf('if(document.visibilityState === "visible"){ __novidadesVoltou = true; sincronizarDownloadOneDrive(); }') > 0);
       ok(HTML.indexOf("setInterval(syncAutoVigiar, 60000);") > 0);
     });
   }
@@ -17853,6 +17871,100 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const tenta = ()=> vm.runInContext('buscaFotosBaixar("raiz/f.json", ctl).catch(()=>{})', X);
       for(let k = 0; k < 7; k++) await tenta();
       eq(vm.runInContext("ctl.motivo", X), ""); await tenta(); eq(vm.runInContext("ctl.motivo", X), "rede"); vm.runInContext("ctl.soltar()", X);
+    });
+  }
+
+  /* CELULAR SÓ ENVIA (24/12/2026): as regras que decidem o que sobe, o que espera e o que nunca volta atrás. */
+  {
+    const F = (id)=> "idbfoto:" + id;
+    const mk = (mesa)=>{
+      const X = { console, STATE:{ projetosSimples:[], oneDriveAssinaturasSimples:{} }, Map, Set, Date, JSON, Math, Array, Object, Infinity, ls:{} };
+      X.globalThis = X; vm.createContext(X);
+      vm.runInContext(`globalThis.CAMPOS_FOTO_UNICA = ["foto","fotoGeral","fotoPlaqueta"]; globalThis.CAMPO_FOTOS_LISTA = "fotosOutras"; globalThis.JUNTAR_VIU_MAX = 12; globalThis.JUNTAR_HIST_MAX = 40;
+        globalThis.CHAVE_RECEBER_SOZINHO = "k"; globalThis.ENVIO_LIMITADO_MINIMO = 200; globalThis.ENVIO_LIMITADO_DIAS_MS = 7*86400000; globalThis.__sincronizandoAgora = false; globalThis.CHK_VIU_MAX = 12;
+        globalThis.CHK_ESPERA_EDICAO_MS = 45000; globalThis.CHK_ESPERA_MAXIMA_MS = 180000; globalThis.__chkEspera = new Map(); globalThis.__chkFotosNoEnvio = new Map();
+        function __ehFotoOuRef(v){ return typeof v === "string" && /^(idbfoto:|data:)/.test(v); } function __ehFotoEmbutida(v){ return typeof v === "string" && /^data:/.test(v); }
+        function fotoIdParaTroca(v){ return String(v||"").replace(/^idbfoto:|^data:/, ""); }
+        function ehComputadorDeMesa(){ return ${!!mesa}; } function __lsLer(k){ return ls[k] || null; }
+        function chkSyncVista(e){ return { chave:e.chave, obj:e.obj }; } function chkSyncSig(v){ return JSON.stringify(v.obj.txt || ""); } function chkContarFotos(o){ return o.n || 0; }`, X);
+      ["juntarDesde","juntarVersoesVistas","juntarVistasDoAutor","juntarMarcarBase","juntarPontoEmComum","fotosJuntarPacotes","receberSozinhoAqui","celularSoEnvia","celularLimitarEnvio","chkViuFalta","chkSepararEmEdicao"]
+        .forEach(n=> vm.runInContext(funcao(n), X));
+      X.c = (exp, v)=>{ X.__v = v; return vm.runInContext(exp, X); };
+      return X;
+    };
+    const X = mk(false), PC = mk(true);
+    t("computador recebe sozinho; celular so envia, ate a pessoa ligar a chave", ()=>{
+      eq(PC.c("celularSoEnvia()"), false); eq(X.c("celularSoEnvia()"), true);
+      const Y = mk(false); Y.ls.k = "1"; eq(Y.c("celularSoEnvia()"), false);
+    });
+    t("aparelho sem registro nenhum e com muitos itens: sobe so o recente, nunca o acervo inteiro", ()=>{
+      const Y = mk(false), hoje = Date.now(), l = [{ id:"a", atualizadoEm:hoje }, { id:"b", atualizadoEm:hoje - 90*86400000 }];
+      eq(Y.c("celularLimitarEnvio(__v, 500, 0).map(i=>i.id).join()", l), "a");
+      eq(Y.c("celularLimitarEnvio(__v, 500, 300).map(i=>i.id).join()", l), "a", "a passada seguinte soltou o acervo");
+      eq(mk(false).c("celularLimitarEnvio(__v, 500, 300).length", l), 2, "aparelho normal nao pode ser limitado");
+      eq(mk(true).c("celularLimitarEnvio(__v, 500, 0).length", l), 2, "o computador nao muda");
+    });
+    t("o arquivo leva as versoes que o autor ja viu, e o item de origem nao e tocado", ()=>{
+      const corpo = { id:"r1", nome:"x", __baseEm:1, __viu:[1] };
+      const c = X.c("juntarMarcarBase(__v[0], __v[1])", [corpo, { atualizadoEm:300, camposEm:300, hist:[{ de:100, em:200 }], vistas:[250], contidas:[150] }]);
+      eq(c.__baseEm, 300); eq(c.__viu.join(), "100,150,200,250,300"); eq(corpo.__baseEm, 1);
+      const n = X.c("juntarMarcarBase(__v, null)", corpo); ok(!("__baseEm" in n) && !("__viu" in n), "item nunca enviado nao pode dizer que se baseou em algo");
+    });
+    t("a lista de versoes vistas fica limitada as 12 mais novas", ()=>{
+      const hist = []; for(let i = 1; i <= 30; i++) hist.push({ de:i*10, em:i*10 + 10 });
+      const c = X.c("juntarMarcarBase({id:'r'}, __v)", { atualizadoEm:310, camposEm:310, hist });
+      eq(c.__viu.length, 12); eq(c.__viu[11], 310);
+    });
+    t("ponto em comum: quem ja viu a minha versao nao conflita; quem nao viu volta ate a ultima em comum", ()=>{
+      const reg = { atualizadoEm:300, camposEm:300, hist:[{ de:100, em:200 }, { de:200, em:300 }] };
+      eq(X.c("juntarPontoEmComum(__v[0], __v[1])", [reg, { __baseEm:300, __viu:[200, 300] }]), 300);
+      eq(X.c("juntarPontoEmComum(__v[0], __v[1])", [reg, { __baseEm:250, __viu:[200, 250] }]), 200, "duas gravacoes seguidas do outro sem ver a minha");
+      eq(X.c("juntarPontoEmComum(__v[0], __v[1])", [reg, {}]), null, "arquivo antigo, sem a marca: segue a regra de antes");
+      eq(X.c("juntarPontoEmComum(__v[0], __v[1])", [reg, { __baseEm:900, __viu:[800, 900] }]), 300, "mais antiga que a memoria do autor: ja estava contida");
+    });
+    const A = "data:a", B = "data:b", C = "data:c";
+    t("juntar fotos: a daqui e a de la ficam as duas; nenhuma toma o lugar da outra", ()=>{
+      const s = X.c("fotosJuntarPacotes(__v[0], __v[1], __v[2], [])", [{ id:"r", foto:A, fotosOutras:[B] }, { id:"r", foto:A, fotosOutras:[C] }, new Set(["a"])]);
+      eq(s.foto, A); eq([...s.fotosOutras].sort().join(), "data:b,data:c");
+    });
+    t("juntar fotos: a apagada aqui nao volta; a que so tem referencia usa os bytes da nuvem", ()=>{
+      const s = X.c("fotosJuntarPacotes(__v[0], __v[1], __v[2], [])", [{ id:"r", foto:F("a"), fotosOutras:[] }, { id:"r", foto:A, fotosOutras:[B] }, new Set(["a", "b"])]);
+      eq(s.foto, A); eq((s.fotosOutras||[]).length, 0);
+    });
+    t("juntar fotos: sem saber o que ja tinha subido, nada e tirado", ()=>{
+      const s = X.c("fotosJuntarPacotes(__v[0], __v[1], null, [])", [{ id:"r", foto:A, fotosOutras:[] }, { id:"r", foto:A, fotosOutras:[B] }]);
+      eq((s.fotosOutras||[]).join(), B);
+    });
+    t("juntar fotos: a trocada la nao reaparece ao lado da nova", ()=>{
+      const s = X.c("fotosJuntarPacotes(__v[0], __v[1], null, [{de:'b',para:'c'}], new Set(['a','b']))", [{ id:"r", foto:A, fotosOutras:[B] }, { id:"r", foto:A, fotosOutras:[C] }]);
+      eq((s.fotosOutras||[]).join(), C);
+    });
+    t("Linhas de Vida: versao que o autor nao tinha visto e reconhecida", ()=>{
+      eq(X.c("chkViuFalta([100,300], 200)"), true); eq(X.c("chkViuFalta([100,200,300], 200)"), false);
+      eq(X.c("chkViuFalta([100,300], 50)"), false, "mais antiga que a memoria do autor"); eq(X.c("chkViuFalta(undefined, 200)"), false);
+    });
+    t("Linhas de Vida: a linha espera a pessoa parar de mexer; foto nova e finalizar sobem na hora", ()=>{
+      const Y = mk(false), e = { chave:"l:1", tipo:"l", obj:{ txt:"a", n:0, status:"andamento" } }, q = (ag, ja)=> Y.c("chkSepararEmEdicao([__v[0]], __v[1], __v[2]).length", [e, !!ja, ag]);
+      eq(q(1000), 0); e.obj.txt = "ab"; eq(q(30000), 0); eq(q(60000), 0); eq(q(76000), 1, "45 s sem mexer");
+      eq(q(100000), 0); e.obj.n = 1; eq(q(101000), 1, "foto nova");
+      eq(q(200000), 0); e.obj.status = "finalizado"; eq(q(201000), 1, "finalizada");
+      e.obj.status = "andamento"; eq(q(300000), 0); for(let s = 1; s < 6; s++){ e.obj.txt += "x"; eq(q(300000 + s*30000), 0); } e.obj.txt += "x"; eq(q(480000), 1, "3 minutos no maximo");
+      eq(q(500000), 0); eq(q(500001, true), 1, "saindo do app nao espera");
+    });
+    t("texto preso na versao anterior volta para a fila, uma vez, e so ele", ()=>{
+      const Y = mk(false);
+      vm.runInContext(`function chkSyncSementeIntocada(){ return false; } function chkSyncLocais(){ return __v[0]; } function chkSyncSig(v, sem){ return (sem ? "c" : "t" + v.obj.ts) + v.obj.txt; }`, Y);
+      vm.runInContext(funcao("chkSyncResgatarTexto"), Y);
+      const l = [{ chave:"l:preso", obj:{ ts:2, txt:"ab" } }, { chave:"l:ok", obj:{ ts:1, txt:"x" } }, { chave:"l:novo", obj:{ ts:1, txt:"n" } }, { chave:"l:mudou", obj:{ ts:5, txt:"zz" } }];
+      const sy = { vistos:{ "l:preso":{ ts:1, sig:"t1a", sigc:"cab" }, "l:ok":{ ts:1, sig:"t1x", sigc:"cx" }, "l:mudou":{ ts:1, sig:"t1z", sigc:"cz" } } }, res = {};
+      eq(Y.c("chkSyncResgatarTexto(__v[1], __v[2])", [l, sy, res]), 1); eq(sy.vistos["l:preso"].sigc, "?"); eq(sy.vistos["l:ok"].sigc, "cx"); eq(sy.vistos["l:mudou"].sigc, "cz"); eq(res.mudouLocal, true);
+      sy.vistos["l:preso"].sigc = "cab"; eq(Y.c("chkSyncResgatarTexto(__v[1], __v[2])", [l, sy, {}]), 0, "roda uma vez por aparelho");
+    });
+    t("o que se digita durante o envio nao pode ser dado por enviado", ()=>{
+      const m = funcao("onedriveSincronizarModulo"), c = funcao("chkSyncEnviar");
+      ok(m.indexOf("const camposDaqui =") > 0 && m.indexOf("const camposDaqui =") < m.indexOf("await onedriveConferirAntesDeGravar("), "a marca do risco saiu depois da rede");
+      ok(c.indexOf("sigConteudo = chkSyncSig(") > 0 && c.indexOf("sigConteudo = chkSyncSig(") < c.indexOf("await "), "a marca da linha saiu depois da rede");
+      ok(c.indexOf("sigc: sigConteudo") > 0);
     });
   }
 

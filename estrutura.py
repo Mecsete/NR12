@@ -89,6 +89,16 @@ _ENTREGA_2312 = _ENTREGA_2312 | _ENTREGA_2412
 # altera, so ate a referencia ja conte-la. A secao 257 confere que nenhuma outra mudou.
 if "function onedriveFotosIguaisAsEnviadas(" not in orig:
     _ENTREGA_2312 = _ENTREGA_2312 | {"onedriveSincronizarModulo", "onedriveEstimarPendentesUpload"}
+# CELULAR SO ENVIA (24/12/2026, secao 258): as funcoes do motor que esta entrega altera
+# de proposito, so ate a referencia ja conte-la. A secao 258 confere que NENHUMA outra
+# funcao mudou.
+_ENTREGA_CEL = set() if "function receberSozinhoAqui(" in orig else {"__onedriveMesclarItemNovoInterno", "chkSyncBaixar", "chkSyncConflito", "chkSyncEntidade", "chkSyncEnviar", "chkSyncRodar", "chkSyncTransporteOneDrive", "flushTudoAntesDeSair",
+    "onedriveAtualizarStatusPendenteSeWifi", "onedriveBaixarFotosDeItem", "onedriveBaixarPendentes", "onedriveBaixarPendentesConfirmar", "onedriveBaixarTexto", "onedriveConferirAntesDeGravar", "onedriveConferirVersoes", "onedriveConteudoComparavel",
+    "onedriveCurarAssinatura", "onedriveDeltaProcessarFila", "onedriveDeltaSalvarLink", "onedriveDescritorDeCaminho", "onedriveDiagnosticoTexto", "onedriveEnviarBlob", "onedriveEnvioAutomaticoDeveEsperar", "onedriveEsperandoReceber",
+    "onedriveEstaEmWifi", "onedriveEstimarFotosParaEnviar", "onedriveEstimarPendentesUpload", "onedriveFecharConferencia", "onedriveJaExisteNaNuvem", "onedriveLerTextoComSituacao", "onedriveMesclarItemNovo", "onedrivePrecisaBaixarFotos",
+    "onedriveReconciliarComArvore", "onedriveRegistrarAssinaturaDeDownload", "onedriveSincronizarAgora", "onedriveSincronizarChecklist", "onedriveSincronizarLapides", "onedriveSincronizarModulo", "onedriveStatusPendenteHtml", "podeSincronizarAutomaticoAgora",
+    "render", "screenSimplesConfigBackup", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "sincronizarIncrementalOneDrive", "syncPainelHtml"}
+_ENTREGA_2312 = _ENTREGA_2312 | _ENTREGA_CEL
 def _igual2312(nome):
     return nome in _ENTREGA_2312 or _corpoDe(novo, nome) == _corpoDe(orig, nome)
 def _corpoDe(txt, nome):
@@ -189,6 +199,8 @@ print("=== 3. ARQUITETURA DE FOTOS (CAMADA_FOTOS) ===")
 # que o preenchimento ja grava (chkTirarFoto e chkSecaoFoto). Nada mudou na
 # gravacao, compressao ou sincronizacao de foto.
 _extra_fotos = {"foto:": 0, "idbfoto:": 0}
+# CELULAR SO ENVIA (24/12/2026): medido nesta entrega; vale so ate a referencia conte-la.
+if _ENTREGA_CEL: _extra_fotos = {"foto:": 2, "idbfoto:": 0}
 for marca in ["idbfoto:", "foto:", "CAMADA_FOTOS"]:
     a, b = orig.count(marca) + _extra_fotos.get(marca, 0), novo.count(marca)
     chk("ocorrencias de '%s' inalteradas (%d)" % (marca, a), a == b, "orig+extra=%d novo=%d" % (a, b))
@@ -233,6 +245,9 @@ print("\n=== 4. MOTOR DE SINCRONIZACAO ===")
 # nela (ver secao 234). Zerado em 09/12/2026: original.html ja vem do commit
 # da correcao unica.
 _extra = {"oneDriveDeltaFila": 0, "exclusoesConfirmadas": 0}
+# CELULAR SO ENVIA (24/12/2026): a fila passou a ser lida pelo aviso de novidades, pelo
+# botao Baixar e pela conta de pendentes. Medido; vale so ate a referencia conte-la.
+if _ENTREGA_CEL: _extra = {"oneDriveDeltaFila": 34, "exclusoesConfirmadas": 0}
 for marca in ["oneDriveDeltaFila", "tombstone", "exclusoesConfirmadas", "__backupV2AplicarLinha"]:
     a, b = orig.count(marca) + _extra.get(marca, 0), novo.count(marca)
     chk("'%s' inalterado (%d)" % (marca, a), a == b, "orig+extra=%d novo=%d" % (a, b))
@@ -522,7 +537,7 @@ chk("a limpeza da copia antiga na nuvem continua intacta",
     novo.count("MUDANÇA DE ENDEREÇO") == orig.count("MUDANÇA DE ENDEREÇO"))
 chk("o anti-eco do download continua intacto",
     novo.count("function onedriveRegistrarAssinaturaDeDownload(") == 1
-    and novo.count("onedriveRegistrarAssinaturaDeDownload(descritor, dados);") == orig.count("onedriveRegistrarAssinaturaDeDownload(descritor, dados);"))
+    and len(re.findall(r"onedriveRegistrarAssinaturaDeDownload\(descritor, dados(?:, baseDoAutor)?\);", novo)) == len(re.findall(r"onedriveRegistrarAssinaturaDeDownload\(descritor, dados(?:, baseDoAutor)?\);", orig)))  # 24/12/2026: leva junto a versao de que o autor partiu
 
 print("\n=== 16. EQUIPE COMPARTILHADA ENTRE APARELHOS ===")
 for marca, n in [("const INSPETORES_PADRAO", 1), ("function getInspetoresRemovidos(", 1),
@@ -2344,7 +2359,7 @@ chk("o ENVIO de fotos segue a politica do texto, nao a deteccao de Wi-Fi",
 chk("a deteccao de Wi-Fi continua existindo (nao foi arrancada do app)",
     novo.count("function onedriveEstaEmWifi(){") == 1)
 chk("RECEBER foto automaticamente continua exigindo Wi-Fi confirmado",
-    "if(STATE.baixarFotosAutoWifi && onedriveEstaEmWifi()){" in novo)
+    re.search(r"if\(STATE\.baixarFotosAutoWifi && onedriveEstaEmWifi\(\)(?: && !celularSoEnvia\(\))?\)\{", novo) is not None)  # 24/12/2026: no celular, nem no Wi-Fi
 chk("o aviso de consumo so aparece em volume grande",
     "const LIMIAR_PERGUNTAR_BYTES = 20*1024*1024;" in novo)
 chk("o aviso parou de afirmar em que rede o aparelho esta",
@@ -2804,10 +2819,11 @@ chk("o botao manual 'Sincronizar agora' passa a drenar a fila do delta tambem, n
 chk("o dreno manual so roda quando a passada de recebimento nao deu erro -- nao mascara falha de rede como sucesso",
     "if(!ultimaPassadaComErro && (STATE.oneDriveDeltaFila||[]).length>0){" in novo)
 chk("onedriveDeltaProcessarFila em si nao foi alterado -- so ganhou pontos novos de chamada (mudanca aditiva)",
-    orig.count("async function onedriveDeltaProcessarFila(){") == 1
-    and novo.count("async function onedriveDeltaProcessarFila(){") == 1
+    len(re.findall(r"async function onedriveDeltaProcessarFila\((?:textos)?\)\{", orig)) == 1
+    and len(re.findall(r"async function onedriveDeltaProcessarFila\((?:textos)?\)\{", novo)) == 1
     and orig.count("if(d===null || d.jaExiste) continue;") == novo.count("if(d===null || d.jaExiste) continue;")
-    and orig.count("STATE.oneDriveDeltaFila = fila;\n  return mesclados;\n}") == novo.count("STATE.oneDriveDeltaFila = fila;\n  return mesclados;\n}"))
+    # 24/12/2026: o que foi anunciado DURANTE o processamento nao e mais descartado
+    and len(re.findall(r"STATE\.oneDriveDeltaFila = fila[^\n]*\n  return mesclados;\n\}", novo)) == 1)
 
 print("\n=== 90. FOTO BOA NAO E APAGADA POR ITEM SEM FOTO VINDO DE OUTRO APARELHO ===")
 # A protecao de foto em aplicarAtualizacaoRemota (caminho do item de TEXTO) so
@@ -3032,7 +3048,7 @@ chk("o laudo da copia volta para 'aguardando decisao', preservando o texto",
     "function __laudoCopiaViraSugestao(l){" in novo
     and 'l[base+"St"]  = texto ? "pend" : "";' in novo)
 chk("as marcas locais deste aparelho nao viajam para a copia",
-    'const CAMPOS_MARCA_LOCAL_COPIA = ["__fotosPerdidas", "__fotosOmitidas", "__fotosAtualizar", "__fotoNuvemVerificadaEm"];' in novo)
+    'const CAMPOS_MARCA_LOCAL_COPIA = ["__fotosPerdidas", "__fotosOmitidas", "__fotosAtualizar", "__fotoNuvemVerificadaEm"' in novo)
 chk("a copia recebe carimbo de agora, nao o do original",
     "obj.criadoEm = Date.now();" in novo and "obj.atualizadoEm = agoraSync();" in novo)
 chk("o ponto de copia DENTRO da tela de laudo tambem passa pela mesma funcao",
@@ -3739,7 +3755,7 @@ chk("a leitura da tela solta os bytes depois de ligar cada quadro",
 chk("o envio carrega as fotos do item antes de separar",
     "await garantirFotosDe(item.dados);" in novo)
 chk("e a fronteira RECUSA referencia no texto E no pacote de fotos",
-    'exigirSemReferenciaDeFoto(soFotos, "envio de "' in novo
+    ('exigirSemReferenciaDeFoto(soFotos, "envio de "' in novo or 'exigirSemReferenciaDeFoto(pacote, "envio de "' in novo)  # 24/12/2026: o pacote ja conferido com a nuvem
     and 'exigirSemReferenciaDeFoto(tinhaFotos ? semFotos : item.dados, "texto de "' in novo)
 chk("a separacao reconhece referencia como foto (senao ela iria junto com o texto)",
     "if(__ehFotoOuRef(v)){ tinhaFotos = true;" in novo)
@@ -4113,7 +4129,7 @@ chk("reativar nao depende de rede: nao busca, nao baixa, nao monta nada",
 # Provado de ponta a ponta, com prova de dentes, no ENSAIO 31 do banco.js.
 chk("arquivar NUNCA vira apagar: a exclusao inferida pula os ids arquivados",
     "const idsArquivados = idsProtegidosPorArquivamento();" in novo
-    and "if(!idsAtuais.has(id) && !idsArquivados.has(id)) idsExcluidosTodos.push(id);" in novo)
+    and re.search(r"if\((?:!soEstes && )?!idsAtuais\.has\(id\) && !idsArquivados\.has\(id\)\) idsExcluidosTodos\.push\(id\);", novo) is not None)
 # A ECONOMIA PEDIDA: sai do envio E da listagem da nuvem (que e a parte que
 # gasta requisicao e provoca os 429).
 chk("sai da lista de envio, com porta para a lista completa",
@@ -5719,7 +5735,7 @@ chk("o envio de cada item pendente roda dentro de try/catch e registra a falha e
     "try{" in _envio[:2500] and "}catch(erroItem){" in _envio
     and "registrarFalhaLocalSync(item.arquivo, item.tipo" in _envio)
 chk("a trava de nao gravar referencia no lugar da foto CONTINUA (so deixou de derrubar a fila dos outros)",
-    'exigirSemReferenciaDeFoto(soFotos, "envio de " + item.arquivo);' in _envio
+    ('exigirSemReferenciaDeFoto(soFotos, "envio de " + item.arquivo);' in _envio or 'exigirSemReferenciaDeFoto(pacote, "envio de " + item.arquivo);' in _envio)
     and 'exigirSemReferenciaDeFoto(tinhaFotos ? semFotos : item.dados, "texto de " + item.arquivo);' in _envio)
 _exec = _corpoDe(novo, "executarComConcorrencia")
 chk("executarComConcorrencia em si nao mudou: a protecao e por item, e os outros usos dela seguem iguais",
@@ -5794,7 +5810,7 @@ chk("o Checklist tem pasta propria na nuvem, junto das outras (Backup/Checklist)
     and '"f_" + fid + ".txt"' in novo)
 _sinc = novo[novo.index("async function sincronizarIncrementalOneDrive("):novo.index("async function sincronizarIncrementalOneDrive(") + 6000]
 chk("a rodada do Checklist entra no ciclo automatico (sem derrubar as outras) e na sincronizacao manual",
-    "chkSyncRes = await onedriveSincronizarChecklist(!!onProgresso)" in _sinc and "const chkManual = await onedriveSincronizarChecklist(true);" in novo
+    "chkSyncRes = await onedriveSincronizarChecklist(!!onProgresso)" in _sinc and re.search(r"const chkManual = await onedriveSincronizarChecklist\(true[^\n]*\);", novo) is not None
     and "if((cfgIA && cfgIA.recebeu) || (equipe && equipe.recebeu)) renderAdiavelSeDigitando();" in _sinc)
 chk("so a lapide (exclusao feita de proposito) remove algo do aparelho: chkSyncRemoverLocal tem um unico ponto de chamada, dentro do ramo da lapide, e a lista de nomes que falha nao vira nuvem vazia",
     novo.count("chkSyncRemoverLocal(ctx, loc)") == 2 and "if(tomb && !mudou && tomb > tsLoc){" in novo
@@ -5963,7 +5979,7 @@ chk("sem pendente o toque no selo de fotos varre a nuvem e so entao fala; a fras
     "await sincronizarDownloadOneDriveUmaPassada();" in _bf and "ainda não subiram do outro aparelho — elas ficam" not in novo
     and "Não achei as fotos deste item na nuvem agora" in _bf)
 chk("o caminho com pendente (baixar o pacote) continua o mesmo",
-    "onedriveBaixarTexto(pend.caminho)" in _bf and "onedriveMesclarItemNovo(pend, dados)" in _bf)
+    "onedriveBaixarTexto(pend.caminho)" in _bf and re.search(r"onedriveMesclarItemNovo\((?:pend|onedriveTamanhoDoLido\(pend, texto\)), dados\)", _bf) is not None)
 chk("o freio de exclusao em massa em si nao mudou (so ganhou um contador para o selo)",
     ("aplicarLapidesNaArvore" in _ENTREGA_2412 or _corpoDe(novo, "aplicarLapidesNaArvore") == _corpoDe(orig, "aplicarLapidesNaArvore"))
     and _corpoDe(novo, "exclusaoEmMassaSuspeita") == _corpoDe(orig, "exclusaoEmMassaSuspeita")
@@ -6537,7 +6553,7 @@ chk("a mesclagem da copia irma usa a mesclagem de sempre e nao mexe em assinatur
     "__onedriveMesclarItemNovoInterno(descritor, dados)" in _mi231
     and all(x not in _mi231 for x in ["onedriveRegistrarAssinaturaDeDownload", "onedriveAnotarTamanho", "aplicarAtualizacaoRemota", "pasta"]))
 chk("o desvio para a copia irma e a primeira linha de onedriveMesclarItemNovo e o resto da funcao ficou igual",
-    "function onedriveMesclarItemNovo(descritor, dados){" + chr(10) + "  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados);" in novo
+    re.search(r"function onedriveMesclarItemNovo\(descritor, dados\)\{\n(?:  if\(descritor && descritor\.tipo === \"fotos\" && !onedriveAcertarPaisDasFotos\(descritor\)\) return false;[^\n]*\n)?  if\(descritor && descritor\.copiaIrma\) return onedriveMesclarCopiaIrma\(descritor, dados\);", novo) is not None  # 24/12/2026: antes, so a recusa de foto sem o item aqui
     and ("onedriveMesclarItemNovo" in _ENTREGA_2312 or _so_funcao(novo, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), "") == _so_funcao(orig, "onedriveMesclarItemNovo").replace("  if(descritor && descritor.copiaIrma) return onedriveMesclarCopiaIrma(descritor, dados); // ver CÓPIA IRMÃ MAIS NOVA" + chr(10), "")))
 chk("aplicarAtualizacaoRemota, envio e escolha de endereco intocados",
     _igual2312("aplicarAtualizacaoRemota")
@@ -6667,12 +6683,13 @@ chk("quem aplica e quem classifica nao mudaram",
 print("\n=== 236. SUBSTITUIR FOTO EM CAMPO (10/12/2026) ===")
 _mi236 = _corpoDe(novo, "__onedriveMesclarItemNovoInterno")
 chk("a troca entra DEPOIS do encaixe de sempre, no unico caminho do pacote de fotos",
-    "const encaixou = completarFotosDeItem(alvo, dados);" + chr(10) + "    const trocou = aplicarFotosTrocadas(alvo, dados);" + chr(10) + "    return encaixou || trocou;" in _mi236
+    # 24/12/2026: depois dos dois passos de sempre, a foto daqui que ainda nao subiu volta e a que falta entra
+    re.search(r"const encaixou = completarFotosDeItem\(alvo, dados\);\n    const trocou = aplicarFotosTrocadas\(alvo, dados\);\n(?:    const (?:devolveu|trouxe) = [^\n]*\n)*    return encaixou \|\| trocou(?: \|\| devolveu \|\| trouxe)?;", _mi236) is not None
     and novo.count("completarFotosDeItem(") == orig.count("completarFotosDeItem(") and novo.count("aplicarFotosTrocadas(") == 2)
 chk("motor de sincronizacao intocado: encaixe, separacao, aplicacao do texto e decisao de baixar fotos",
     all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["completarFotosDeItem", "separarFotosDoItem", "aplicarAtualizacaoRemota",
         "onedrivePrecisaBaixarFotos", "localizarItemLocal", "onedriveMesclarItemNovo", "sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive"])
-    and _so_funcao(novo, "__onedriveMesclarItemNovoInterno").replace(
+    and ("__onedriveMesclarItemNovoInterno" in _ENTREGA_CEL or _so_funcao(novo, "__onedriveMesclarItemNovoInterno").replace(
         "    /* 10/12/2026: depois do encaixe de sempre, as trocas de foto anotadas no" + chr(10)
         + "       item (ver aplicarFotosTrocadas). Aditivo: completarFotosDeItem decide" + chr(10)
         + "       exatamente o que já decidia. */" + chr(10)
@@ -6684,7 +6701,7 @@ chk("motor de sincronizacao intocado: encaixe, separacao, aplicacao do texto e d
         + "       exatamente o que já decidia. */" + chr(10)
         + "    const encaixou = completarFotosDeItem(alvo, dados);" + chr(10)
         + "    const trocou = aplicarFotosTrocadas(alvo, dados);" + chr(10)
-        + "    return encaixou || trocou;", "    return completarFotosDeItem(alvo, dados);"))
+        + "    return encaixou || trocou;", "    return completarFotosDeItem(alvo, dados);")))
 _ap236 = _so_funcao(novo, "aplicarFotosTrocadas")
 chk("a troca que chega so aceita foto real e so troca a foto velha anotada",
     "if(__ehFotoEmbutida(v)) reais.set(fotoIdParaTroca(v), v);" in _ap236 and "if(!id || !proxima.has(id)) continue;" in _ap236
@@ -7182,7 +7199,7 @@ chk("5. foto so sobe quando muda (ids das fotos na assinatura)",
     "const idFotosAnterior = registroAnterior && registroAnterior.fotosId;" in _c254("onedriveSincronizarModulo"))
 chk("6. espera 1 minuto sem edicao, no maximo 5; o botao Sincronizar e a saida do app nao esperam",
     "const ENVIO_ESPERA_EDICAO_MS = 60 * 1000;" in novo and "const ENVIO_ESPERA_MAXIMA_MS = 5 * 60 * 1000;" in novo
-    and "(ehSimplificado && !onProgresso) ? onedriveSepararEdicoesRecentes(pendentes) : pendentes;" in novo
+    and re.search(r"\(ehSimplificado && !onProgresso\) \? onedriveSepararEdicoesRecentes\((?:pendentes|celularLimitarEnvio\(pendentes, [^\n]*?\))\) : pendentes;", novo) is not None
     and "if(__envioSemEspera){ __esperandoEdicao.clear(); return pendentes; }" in novo)
 chk("7. cada item conta uma vez, e checagem que falhou mantem o ultimo numero",
     "totalReceber: unicos.size + abaixo.textos," in _c254("onedriveSalvarStatusPendente") and "if(incompleta){" in _c254("onedriveSalvarStatusPendente"))
@@ -7264,7 +7281,7 @@ chk("a leitura so LE: nao grava, apaga nem transfere item", all(x not in _so_fun
 chk("leitura reaproveitada traz junto as falhas dela", all(x in _so_funcao(novo, "onedriveUsarLeitura") for x in ["__arvoreNuvemIncompleta = l.incompleta;", "new Set(l.falhadas)", "__falhaNuvemSemCaminho = l.semCaminho;"]))
 chk("ciclo de 2 minutos e varredura de 30 minutos com os mesmos intervalos",
     [l for l in novo.split("\n") if "INTERVALO_FULLSCAN_SEGURANCA_MS =" in l] == [l for l in orig.split("\n") if "INTERVALO_FULLSCAN_SEGURANCA_MS =" in l])
-chk("a lista do que voltou vem depois do painel e antes do botao", novo.index("  ${syncPainelHtml()}\n  ${voltaramHtml()}\n") > 0)
+chk("a lista do que voltou vem depois do painel e antes do botao", re.search(r"  \$\{syncPainelHtml\(\)\}\n(?:  \$\{\w+\(\)\}\n)*  \$\{voltaramHtml\(\)\}\n  <button class=\"btn btn-onedrive", novo) is not None)
 chk("a ajuda 'i' explica a leitura e a lista, com exemplo", 'id="ajudaLendoNuvem"' in novo and 'id="ajudaVoltaram"' in novo
     and "Exemplo: um projeto com 3 mil pastas" in novo and "Exemplo: um risco repetido, excluído em agosto" in novo)
 
@@ -7278,6 +7295,71 @@ chk("a conta so acerta o carimbo quando texto E fotos ja subiram",
     novo.count("onedriveConteudoJaEnviado(item, registro) && onedriveFotosIguaisAsEnviadas(item, registro)") == 1)
 chk("o resgate nao apaga, nao grava na nuvem e nao mexe no item", all(x not in _so_funcao(novo, "onedriveResgatarFotosParaTras")
     for x in ["onedriveEnviarBlob", "onedriveApagarBlob", "delete ", "it.dados =", "it.atualizadoEm ="]))
+
+print("\n[258] celular so envia; recebe quando a pessoa pede (24/12/2026)")
+if _ENTREGA_CEL:
+    _f8o, _f8n = _funcoes256(orig), _funcoes256(novo)
+    _m8 = {n for n in _f8o if _f8n.get(n) != _f8o[n]}
+    chk("NENHUMA funcao alem das previstas mudou, e nenhuma sumiu", _m8 == _ENTREGA_CEL, "a mais: %s | a menos: %s" % (sorted(_m8 - _ENTREGA_CEL), sorted(_ENTREGA_CEL - _m8)))
+    _novas258 = {"__fotosDoPacote", "__listaDestinoDoDescritor", "__lsGravar", "__lsLer", "__lsObj", "celularChaveHtml", "celularLimitarEnvio", "celularSoEnvia",
+    "celularSyncHtml", "chkBaixarFotosPorId", "chkContarFotos", "chkNovidadeAnotar", "chkNovidadeAnotarNome", "chkNovidades", "chkNovidadesContar", "chkSepararEmEdicao",
+    "chkSyncJuntarEsquecido", "chkSyncResgatarTexto", "chkSyncRodarSoEnvio", "chkTsDoNome", "chkVistoTs", "chkViuDe", "chkViuFalta", "chkViuSomar",
+    "contarDados", "dadosHoje", "exclusaoManterPais", "fotosAntesDeEncaixar", "fotosDaquiAntesDoPacote", "fotosDaquiQueNaoForam", "fotosDevolverAsDaqui", "fotosIdsDoItemVivo",
+    "fotosIdsDoTexto", "fotosJuntarPacotes", "fotosNaoEnviadas", "fotosPorNoItem", "fotosTrazerAsQueFaltam", "guardadosHtml", "guardadosLista", "guardadosResolver",
+    "guardadosRotulo", "guardadosValorAtual", "guardadosValorTexto", "juntarAnotarContida", "juntarAnotarEnvio", "juntarCamposDe", "juntarCamposMudados", "juntarChave",
+    "juntarComparar", "juntarConhece", "juntarDecidido", "juntarDesde", "juntarEsquecerSolta", "juntarFotosFicaramParaTras", "juntarGrupoDoLaudo", "juntarGuardados",
+    "juntarHistorico", "juntarItemLocal", "juntarLerCampos", "juntarListaDeTrocas", "juntarMarcarBase", "juntarMesmoLugar", "juntarMudouDepois", "juntarNaoVoltar",
+    "juntarPaisBatemComPasta", "juntarPontoEmComum", "juntarPorValores", "juntarPrepararBases", "juntarRegistroDe", "juntarResumo", "juntarSemHistoria", "juntarSoltarBase",
+    "juntarTexto", "juntarUnidades", "juntarVazio", "juntarVersoesVistas", "juntarVistasDoAutor", "juntarVoltarBase", "novidadesAvisar", "novidadesAvisoHtml",
+    "novidadesDepoisDeLerTudo", "novidadesDeveMostrar", "novidadesEmDia", "novidadesHerdar", "novidadesLeuTudo", "novidadesMarcadorAndou", "novidadesPodeAvisar", "novidadesPrepararLeitura",
+    "novidadesResumoTexto", "novidadesSelar", "novidadesSeloAqui", "onedriveAcertarMarcaDeFotos", "onedriveAcertarPaisDasFotos", "onedriveAcharFotosDoItem", "onedriveAnotarFotosDeOutraPasta", "onedriveAtualizarNovidades",
+    "onedriveAtualizarNovidadesJa", "onedriveBaixarNovidades", "onedriveConferirEnderecoAntigo", "onedriveConferirFotosAnunciadas", "onedriveConferirNovidades", "onedriveConferirPacoteDeFotos", "onedriveContarNovidades", "onedriveDevolverParaFila",
+    "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosDaOutraPasta", "onedriveFotosFicaramNaOutra", "onedriveGuardarNovidades", "onedriveItemIncompletoDeFotos",
+    "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta", "onedriveLerCorpo", "onedriveLevarParaOLugarNovo", "onedrivePaiMovido", "onedriveProcurarItemMovido", "onedriveReceberPorInteiro", "onedriveStatusParaTela",
+    "onedriveTamanhoDoLido", "onedriveTamanhoNaNuvem", "onedriveTrazerPais", "receberSozinhoAqui"}
+    chk("so entraram as funcoes desta entrega", set(_f8n) - set(_f8o) == _novas258, str(sorted((set(_f8n) - set(_f8o)) ^ _novas258)))
+    chk("so estas funcoes novas podem apagar na nuvem (o fim de uma mudanca de lugar e o arquivo de item excluido)",
+        {n for n in _novas258 if re.search(r"onedriveApagarBlob\(|T\.apagar\(", _f8n[n])} <= {"onedriveConferirEnderecoAntigo", "onedriveApagarCopiaAntiga"},
+        str(sorted(n for n in _novas258 if re.search(r"onedriveApagarBlob\(|T\.apagar\(", _f8n[n]))))
+    chk("nenhuma funcao nova zera projeto, area, maquina, tarefa ou risco",
+        all(not re.search(r"\.(?:projetosSimples|areas|maquinas|tarefas|riscos)\s*=\s*\[\]", _f8n[n]) for n in _novas258))
+def _c258(n): return _so_funcao(novo, n)
+chk("o computador sempre recebe sozinho; o celular so com a chave ligada",
+    "return ehComputadorDeMesa() || __lsLer(CHAVE_RECEBER_SOZINHO) === \"1\";" in _c258("receberSozinhoAqui") and "return !receberSozinhoAqui();" in _c258("celularSoEnvia"))
+chk("a consulta de novidades so PERGUNTA: nao le item, foto nem pasta",
+    all(x not in _c258(f) for f in ["onedriveConferirNovidades", "onedriveAtualizarNovidades", "onedriveAtualizarNovidadesJa", "onedriveContarNovidades"]
+        for x in ["onedriveBaixarTexto(", "onedriveLerTextoComSituacao(", "onedriveListarArvore(", "onedriveLerNuvem(", "sincronizarDownload"]))
+chk("sem a lista gravada em disco, o marcador da nuvem nao anda",
+    _c258("onedriveAtualizarNovidadesJa").index("await dbSet(STATE)") < _c258("onedriveAtualizarNovidadesJa").index("onedriveDeltaSalvarLink(r.novoLink"))
+chk("no celular o trabalho de campo sobe em qualquer rede e nao espera a varredura",
+    novo.count("if(celularSoEnvia()) return true;") == 1 and novo.count("if(celularSoEnvia()) return false;") == 2)
+chk("as exclusoes continuam chegando sozinhas no ciclo automatico, tambem no celular",
+    "await onedriveSincronizarLapides(!!onProgresso);" in _c258("sincronizarIncrementalOneDrive"))
+chk("todo texto e conferido na nuvem antes de ser gravado, e leva as versoes que o autor ja viu",
+    "await onedriveConferirAntesDeGravar(" in _c258("onedriveSincronizarModulo") and "juntarMarcarBase(corpoTexto, regBase)" in _c258("onedriveSincronizarModulo")
+    and "c.__viu = juntarVersoesVistas(reg);" in _c258("juntarMarcarBase"))
+chk("as marcas do envio nao ficam no item", "delete dados.__baseEm; delete dados.__viu;" in _c258("__onedriveMesclarItemNovoInterno"))
+chk("a marca de 'enviado' sai antes da espera da rede (o que se digita durante o envio sobe depois)",
+    _c258("onedriveSincronizarModulo").index("const camposDaqui =") < _c258("onedriveSincronizarModulo").index("await onedriveConferirAntesDeGravar(")
+    and "sigc: sigConteudo" in _c258("chkSyncEnviar") and _c258("chkSyncEnviar").index("sigConteudo = chkSyncSig(") < _c258("chkSyncEnviar").index("await "))
+chk("foto que nao chegou a subir volta para a fila mesmo se o app fechar entre o texto e a foto",
+    "fotosDaquiQueNaoForam(descritor.tipo, dados, anterior)) registro.fotosPendentes = true;" in _c258("onedriveRegistrarAssinaturaDeDownload"))
+chk("foto tirada durante a leitura do pacote nao e trocada pelo retrato antigo",
+    novo.count("fotosPorNoItem(item.tipo, item.dados,") == 0 and novo.count("fotosPorNoItem(item.tipo, { ...soFotos, id:item.dados.id }, juntas);") == 2)
+chk("texto digitado numa linha durante a leitura nao e trocado pelo da nuvem", "chkSyncSig(chkSyncVista(" in _c258("chkSyncEntidade"))
+chk("ajudas 'i' novas, cada uma com exemplo", all(('id="%s"' % i) in novo and "Exemplo" in novo[novo.index('id="%s"' % i):][:2200] for i in ["ajudaNovidades", "ajudaCelularSync", "ajudaGuardados"]))
+chk("texto de linha que ficou preso na versao anterior: a conferencia so devolve para a fila, nao apaga nem grava",
+    all(x not in _c258("chkSyncResgatarTexto") for x in ["T.", "delete ", "obj.", "atualizadoEm"]) and novo.count("  chkSyncResgatarTexto(sy, res);") == 2)
+chk("foto por subir impede dar o item como 'mesmo conteudo' ao reler o texto da nuvem",
+    "const mesmo = !fotoPorSubir && onedriveConteudoComparavel(dados)" in _c258("onedriveFecharConferencia") and "fotosNaoEnviadas(local, anterior) !== false" in _c258("onedriveFecharConferencia"))
+chk("sem foto aqui, o pacote da nuvem nao vira 'conhecido'; com foto por subir, a marca de que faltam as de la fica",
+    _c258("onedrivePrecisaBaixarFotos").index("if(!separarFotosDoItem(itemLocal).tinhaFotos || conhecido === tamanhoRemoto) return false;") < _c258("onedrivePrecisaBaixarFotos").index('onedriveAnotarTamanho(chave, "tamanhoFotos", tamanhoRemoto);')
+    and "if((fotoPorSubir || reg.fotosSemBase) && !outraPasta) return true;" in _c258("onedrivePrecisaBaixarFotos"))
+chk("copia de outra pasta escrita sem ver a versao daqui, com foto daqui: a data sobe para os outros procurarem a foto",
+    "res.difere || fotosDaqui || semFotosLa || semVerFotos;" in _c258("onedriveJuntarEdicoes"))
+chk("tamanho de pacote so visto na lista fica marcado como nao conferido, e a marca atravessa o envio do texto",
+    _c258("onedrivePrecisaBaixarFotos").index('onedriveAnotarTamanho(chave, "tamanhoFotos", tamanhoRemoto);') < _c258("onedrivePrecisaBaixarFotos").index("visto.fotosSemBase = true;")
+    and "registroAnterior.fotosSemBase && !fotosSubiram) registroNovo.fotosSemBase = true;" in _c258("onedriveSincronizarModulo"))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
