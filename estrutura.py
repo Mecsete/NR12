@@ -7377,6 +7377,8 @@ chk("mudanca de lugar com as fotos ainda por ir nao e dada por terminada quando 
 chk("pacote de fotos gravado por cima no mesmo instante e percebido pelo aviso rapido (celular e PC) e pela leitura completa",
     "onedriveFotosPorCima(relevantes);" in _c258("onedriveGuardarNovidades") and "onedriveFotosPorCimaNaArvore(arvore);" in _c258("onedriveLerNuvem")
     and "reg.fotosMod" in _c258("onedriveFotosPorCima") and novo.count("onedriveFotosPorCima(relevantes);") == 2)
+chk("risco movido em dois aparelhos: sem saber o lugar em comum, vale o mais recente",
+    "if(movidoLa && ((!movidoAqui && !semLugarBase) || tsR > tsL)){" in _c258("onedriveJuntarEdicoes"))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

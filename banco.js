@@ -3927,6 +3927,22 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     R(B, 0, `r.fotosOutras = r.fotosOutras.slice(0, 1); r.atualizadoEm = agoraSync()`); await rodarAteParar(B, 8);
     checar("foto apagada no outro logo depois nao e tratada como perda", avisar(A) === 0);
   });
+  await ensaio("ENSAIO 101 - risco movido em dois aparelhos sem rede: quem recebe os dois depois fica com o lugar mais recente", async ()=>{
+    const { nuvem, A, id, chega, doItem, de, para, velha } = await duasTarefas();
+    const base = JSON.parse(nuvem.get(de + "/risco_" + id + ".json"));
+    vm.runInContext(`(function(){ var m = STATE.projetosSimples[0].areas[0].maquinas[0], a = m.tarefas[0], b = m.tarefas[1], i = a.riscos.findIndex(function(r){ return r.id === "${id}"; }), r = a.riscos.splice(i, 1)[0]; r.atualizadoEm = agoraSync() + 5000; b.riscos.push(r); })()`, A.ctx);
+    await rodarAteParar(A, 12);
+    const C = novoAparelho("C", nuvem); await rodarAteParar(C, 14);
+    const lugar = ap=> vm.runInContext(`(function(){ var q = ""; STATE.projetosSimples[0].areas[0].maquinas[0].tarefas.forEach(function(t){ if(t.riscos.some(function(r){ return r.id === "${id}"; })) q += t.id; }); return q; })()`, ap.ctx);
+    checar("preparacao: o aparelho novo recebeu no lugar mais recente", lugar(C) === "tarnova9x9x9x", lugar(C));
+    /* O outro aparelho, que tambem tinha movido antes, grava a versao dele agora, mais antiga. */
+    const antiga = Object.assign({}, base, { atualizadoEm: doItem(A).atualizadoEm - 2000, __baseEm: base.atualizadoEm || base.criadoEm, __viu: [base.atualizadoEm || base.criadoEm] });
+    nuvem.put(de + "/risco_" + id + ".json", JSON.stringify(antiga));
+    chega(C, "risco", de, velha);
+    checar("O PONTO: continua no lugar mais recente", lugar(C) === "tarnova9x9x9x", lugar(C));
+    await rodarAteParar(C, 12); await rodarAteParar(A, 12); await rodarAteParar(C, 12);
+    checar("e os dois aparelhos concordam", lugar(A) === "tarnova9x9x9x" && lugar(C) === lugar(A), lugar(A) + "/" + lugar(C));
+  });
 
   console.log("\n" + L);
   console.log(falhas ? "ENSAIOS: " + falhas + " FALHA(S)" : "ENSAIOS: TODOS OK");
