@@ -7383,6 +7383,8 @@ chk("texto relido pelo proprio envio na pasta nova: o pacote de fotos da pasta a
     _c258("onedriveJuntarEdicoes").index("const regDaPasta = onedriveAssinaturaDe(chave)") < _c258("onedriveJuntarEdicoes").index("onedriveRegistrarAssinaturaDeDownload(descritor, remoto);") < _c258("onedriveJuntarEdicoes").index("onedriveFotosFicaramNaOutra(chave, descritor.tipo, porLer);"))
 chk("a lista guardada da nuvem so vale como prova da foto se o pacote ainda estiver la",
     "&& await onedriveFotosContinuamLa(item, subpasta, soFotos)){" in _c258("onedriveSincronizarModulo") and "return !!la.ok && la.tamanho ===" in _c258("onedriveFotosContinuamLa"))
+chk("versao em comum: se o autor nao viu alguma versao daqui, o ponto em comum e anterior a ela",
+    "naoVista = h.reduce(" in _c258("juntarPontoEmComum") and "if(naoVista < comum) comum = v.reduce(" in _c258("juntarPontoEmComum"))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

@@ -3976,6 +3976,34 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     const la = nuvem.get(cam) ? JSON.parse(nuvem.get(cam)) : {}, era = JSON.parse(pac);
     checar("O PONTO: as fotos tambem voltaram", la.foto === era.foto && JSON.stringify(la.fotosOutras||[]) === JSON.stringify(era.fotosOutras||[]));
   });
+  for(const quem of ["o aparelho que juntou", "um terceiro aparelho, que so recebeu a juncao"]) await ensaio("ENSAIO 104 - outro aparelho edita duas vezes sem ter visto os textos daqui: nada do que ele nao viu some (" + quem + ")", async ()=>{
+    const { nuvem, A, B } = await par({ foto:false }), id = R(A, 0).id, base = JSON.parse(JSON.stringify(R(A, 0))), t0 = base.atualizadoEm || base.criadoEm;
+    const cam = [...nuvem.arquivos.keys()].find(c=> c.endsWith("/risco_" + id + ".json")), t = vm.runInContext("agoraSync()", A.ctx);
+    R(A, 0, `r.sugestaoMitigacao = "V3 DAQUI"; r.laudoIA = Object.assign({}, r.laudoIA, { solucaoFin:"V4 DAQUI", solucaoSt:"edit" }); r.atualizadoEm = ${t + 10}`); await rodarAteParar(A, 8); await rodarAteParar(B, 8);
+    R(A, 0, `r.evitar = "V5 DAQUI"; r.atualizadoEm = ${t + 30}`); await rodarAteParar(A, 8); await rodarAteParar(B, 8);
+    checar("preparacao: os dois tem os textos", [A, B].every(x=> R(x, 0).sugestaoMitigacao === "V3 DAQUI" && R(x, 0).laudoIA.solucaoFin === "V4 DAQUI" && R(x, 0).evitar === "V5 DAQUI"));
+    const limpo = Object.assign({}, base); delete limpo.__fotosOmitidas; delete limpo.__fotosAtualizar;
+    const dele1 = Object.assign({}, limpo, { laudoIA:Object.assign({}, base.laudoIA, { riscoFin:"V20 DELE", riscoSt:"edit" }), atualizadoEm:t + 20, __baseEm:t0, __viu:[t0] });
+    nuvem.put(cam, JSON.stringify(dele1)); await rodarAteParar(A, 10);
+    checar("preparacao: juntou a primeira versao dele", R(A, 0).laudoIA.riscoFin === "V20 DELE" && R(A, 0).laudoIA.solucaoFin === "V4 DAQUI");
+    const alvo = quem === "o aparelho que juntou" ? A : B; if(alvo === B) await rodarAteParar(B, 10);
+    const t4 = vm.runInContext("agoraSync()", alvo.ctx) + 4000;
+    nuvem.put(cam, JSON.stringify(Object.assign({}, dele1, { sugestaoMitigacao:"V40 DELE", atualizadoEm:t4, __baseEm:t + 20, __viu:[t0, t + 20] })));
+    await rodarAteParar(alvo, 10);
+    const r = R(alvo, 0), g = JSON.stringify(r.camposGuardados||[]);
+    checar("O PONTO: a solucao aplicada aqui, que ele nunca viu, continua", (r.laudoIA||{}).solucaoFin === "V4 DAQUI", (r.laudoIA||{}).solucaoFin);
+    checar("o outro campo tambem", r.evitar === "V5 DAQUI", r.evitar);
+    checar("no campo mexido pelos dois, vale um e o outro fica guardado", (r.sugestaoMitigacao === "V40 DELE" && g.includes("V3 DAQUI")) || (r.sugestaoMitigacao === "V3 DAQUI" && g.includes("V40 DELE")), r.sugestaoMitigacao + " / " + g.slice(0, 120));
+    checar("e a nuvem termina com tudo", (nuvem.get(cam)||"").includes("V4 DAQUI") && nuvem.get(cam).includes("V5 DAQUI") && nuvem.get(cam).includes("V20 DELE"));
+  });
+  await ensaio("ENSAIO 105 - quem viu tudo e apagou um texto de proposito: o texto sai nos outros aparelhos", async ()=>{
+    const { nuvem, A, B } = await par({ foto:false });
+    R(A, 0, `r.sugestaoMitigacao = "TEXTO"; r.atualizadoEm = agoraSync()`); await rodarAteParar(A, 8); await rodarAteParar(B, 8);
+    R(A, 0, `r.evitar = "OUTRO"; r.atualizadoEm = agoraSync()`); await rodarAteParar(A, 8); await rodarAteParar(B, 8);
+    R(B, 0, `r.sugestaoMitigacao = ""; r.atualizadoEm = agoraSync() + 5`); await rodarAteParar(B, 8); await rodarAteParar(A, 10); await rodarAteParar(B, 8);
+    checar("O PONTO: apagado nos dois", !R(A, 0).sugestaoMitigacao && !R(B, 0).sugestaoMitigacao, R(A, 0).sugestaoMitigacao + "/" + R(B, 0).sugestaoMitigacao);
+    checar("e o outro texto fica", R(A, 0).evitar === "OUTRO" && R(B, 0).evitar === "OUTRO");
+  });
 
   console.log("\n" + L);
   console.log(falhas ? "ENSAIOS: " + falhas + " FALHA(S)" : "ENSAIOS: TODOS OK");

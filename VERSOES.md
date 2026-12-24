@@ -64,7 +64,7 @@ antigo, feche e abra o app novamente.
 
 ---
 
-## 24/12/2026 20:23
+## 24/12/2026 20:32
 
 **O celular envia sozinho e só baixa quando você pede. Vale para APR NR-12 e Linhas de Vida.**
 
@@ -80,7 +80,7 @@ Nos dois lados, para nada se perder:
 
 6. O mesmo item mexido em dois aparelhos é juntado campo a campo. Se o mesmo campo tiver dois textos, vale o mais novo e o outro fica guardado em Configurações, Backup.
 7. Fotos dos dois aparelhos se juntam: antes de trocar o pacote de fotos da nuvem, o app lê o que está lá.
-8. Cada arquivo diz em que versões se baseou, para o app reconhecer quando alguém gravou sem ter visto a alteração do outro.
+8. Cada arquivo diz em que versões se baseou, para o app reconhecer quando alguém gravou sem ter visto a alteração do outro. O que ele não viu nunca é tratado como apagado por ele.
 9. Exclusão feita sem rede não apaga mais o que outro aparelho editou depois.
 10. O que é digitado ou fotografado no instante em que o item sobe ou é lido não é mais dado como enviado. O que tinha ficado para trás por isso nas Linhas de Vida volta para a fila sozinho, uma vez por aparelho.
 11. Risco movido de lugar num aparelho e editado ou fotografado no outro: a pasta antiga só é apagada da nuvem depois de conferida, e a foto que ficou nela é trazida para o lugar novo. Movido nos dois, vale o lugar mais recente.

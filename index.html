@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "24/12/2026 20:23";
+const APP_BUILD = "24/12/2026 20:32";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -7209,7 +7209,13 @@ function juntarPontoEmComum(reg, dados){
   if(desde < menor) return desde;                         // mais antiga que a memória do autor: já estava contida
   const h = Array.isArray(reg.hist) ? reg.hist : [], daqui = new Set((reg.vistas||[]).concat(reg.contidas||[]));
   h.forEach(e=>{ daqui.add(e.de); daqui.add(e.em); });
-  return v.reduce((m, ts)=> ts < desde && ts > m && daqui.has(ts) ? ts : m, 0) || menor;
+  let comum = v.reduce((m, ts)=> ts < desde && ts > m && daqui.has(ts) ? ts : m, 0) || menor;
+  /* Uma versão "vista" pode ter sido só JUNTADA aqui: foi escrita sem ver o que este aparelho
+     já tinha. Se o autor não viu alguma versão daqui anterior a ela, o ponto em comum é antes
+     dessa — senão o que ele nunca viu parecia apagado por ele, e o texto sumia. */
+  const viu = new Set(v), naoVista = h.reduce((m, e)=> [e.de, e.em].reduce((q, ts)=> ts >= menor && ts < comum && ts < q && !viu.has(ts) ? ts : q, m), Infinity);
+  if(naoVista < comum) comum = v.reduce((m, ts)=> ts < naoVista && ts > m && daqui.has(ts) ? ts : m, 0) || menor;
+  return comum;
 }
 const JUNTAR_VIU_MAX = 12;
 const JUNTAR_HIST_MAX = 8;
