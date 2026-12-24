@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "24/12/2026 20:32";
+const APP_BUILD = "24/12/2026 20:49";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -6960,7 +6960,26 @@ function fotosAntesDeEncaixar(descritor){
   const base = reg && reg.fotosId && !reg.fotosPendentes && !reg.fotosOutroEndereco && !onedriveItemIncompletoDeFotos(descritor.alvoTipo, alvo) ? fotosIdsDoTexto(reg.fotosId) : null;
   const tinha = new Set();
   __fotosDoPacote(alvo).forEach(v=> tinha.add(fotoIdParaTroca(v)));
-  return { alvo, base, tinha };
+  return { alvo, base, tinha, nadaPorSubir: !!reg && !reg.fotosPendentes };
+}
+/* Foto trocada por outra, com a antiga e a nova já aqui: aplicarFotosTrocadas não mexe, para
+   não duplicar, e a antiga ficava para sempre só neste aparelho. Sai da lista quando o pacote de
+   lá vem com a nova e sem ela, e não há foto daqui esperando para subir. */
+function fotosTirarTrocadasLa(g, pacote){
+  const lista = g.alvo[CAMPO_FOTOS_LISTA], proxima = new Map();
+  if(!g.nadaPorSubir || !Array.isArray(lista) || !Array.isArray(g.alvo.fotosTrocadas)) return false;
+  g.alvo.fotosTrocadas.forEach(t=>{ if(t && t.de && t.para && t.de !== t.para) proxima.set(t.de, t.para); });
+  const la = new Set(__fotosDoPacote(pacote).filter(__ehFotoEmbutida).map(fotoIdParaTroca));
+  const fica = lista.filter(v=>{
+    const id = fotoIdParaTroca(v);
+    if(!id || !proxima.has(id) || la.has(id)) return true;
+    const v2 = new Set(); let x = id, nova = false;
+    while(proxima.has(x)){ if(v2.has(x)) return true; v2.add(x); x = proxima.get(x); if(la.has(x)) nova = true; }   // vai e volta: não dá para saber qual vale
+    return !nova;
+  });
+  if(fica.length === lista.length) return false;
+  g.alvo[CAMPO_FOTOS_LISTA] = fica;
+  return true;
 }
 function __fotosDoPacote(p){
   const l = [];
@@ -6970,6 +6989,7 @@ function __fotosDoPacote(p){
 }
 function fotosTrazerAsQueFaltam(g, pacote){
   if(!g) return false;
+  const tirou = fotosTirarTrocadasLa(g, pacote);
   const tem = new Set(__fotosDoPacote(g.alvo).map(fotoIdParaTroca)), proxima = new Map();
   (Array.isArray(g.alvo.fotosTrocadas) ? g.alvo.fotosTrocadas : []).forEach(t=>{ if(t && t.de && t.para && t.de !== t.para) proxima.set(t.de, t.para); });
   const trocada = id=>{ const v = new Set(); while(proxima.has(id) && !v.has(id)){ v.add(id); id = proxima.get(id); if(tem.has(id)) return true; } return false; };
@@ -6980,7 +7000,7 @@ function fotosTrazerAsQueFaltam(g, pacote){
     tem.add(id);
     return true;
   });
-  if(!faltam.length) return false;
+  if(!faltam.length) return tirou;
   g.alvo[CAMPO_FOTOS_LISTA] = (Array.isArray(g.alvo[CAMPO_FOTOS_LISTA]) ? g.alvo[CAMPO_FOTOS_LISTA] : []).concat(faltam);
   return true;
 }

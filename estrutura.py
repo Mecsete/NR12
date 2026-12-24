@@ -7305,19 +7305,19 @@ if _ENTREGA_CEL:
     "celularSyncHtml", "chkBaixarFotosPorId", "chkContarFotos", "chkNovidadeAnotar", "chkNovidadeAnotarNome", "chkNovidades", "chkNovidadesContar", "chkSepararEmEdicao",
     "chkSyncJuntarEsquecido", "chkSyncResgatarTexto", "chkSyncRodarSoEnvio", "chkTsDoNome", "chkVistoTs", "chkViuDe", "chkViuFalta", "chkViuSomar",
     "contarDados", "dadosHoje", "exclusaoManterPais", "fotosAntesDeEncaixar", "fotosDaquiAntesDoPacote", "fotosDaquiQueNaoForam", "fotosDevolverAsDaqui", "fotosIdsDoItemVivo",
-    "fotosIdsDoTexto", "fotosJuntarPacotes", "fotosNaoEnviadas", "fotosPorNoItem", "fotosTrazerAsQueFaltam", "guardadosHtml", "guardadosLista", "guardadosResolver",
-    "guardadosRotulo", "guardadosValorAtual", "guardadosValorTexto", "juntarAnotarContida", "juntarAnotarEnvio", "juntarCamposDe", "juntarCamposMudados", "juntarChave",
-    "juntarComparar", "juntarConhece", "juntarDecidido", "juntarDesde", "juntarEsquecerSolta", "juntarFotosFicaramParaTras", "juntarGrupoDoLaudo", "juntarGuardados",
-    "juntarHistorico", "juntarItemLocal", "juntarLerCampos", "juntarListaDeTrocas", "juntarMarcarBase", "juntarMesmoLugar", "juntarMudouDepois", "juntarNaoVoltar",
-    "juntarPaisBatemComPasta", "juntarPontoEmComum", "juntarPorValores", "juntarPrepararBases", "juntarRegistroDe", "juntarResumo", "juntarSemHistoria", "juntarSoltarBase",
-    "juntarTexto", "juntarUnidades", "juntarVazio", "juntarVersoesVistas", "juntarVistasDoAutor", "juntarVoltarBase", "novidadesAvisar", "novidadesAvisoHtml",
-    "novidadesDepoisDeLerTudo", "novidadesDeveMostrar", "novidadesEmDia", "novidadesHerdar", "novidadesLeuTudo", "novidadesMarcadorAndou", "novidadesPodeAvisar", "novidadesPrepararLeitura",
-    "novidadesResumoTexto", "novidadesSelar", "novidadesSeloAqui", "onedriveAcertarMarcaDeFotos", "onedriveAcertarPaisDasFotos", "onedriveAcharFotosDoItem", "onedriveAnotarFotosDeOutraPasta", "onedriveAtualizarNovidades",
-    "onedriveAtualizarNovidadesJa", "onedriveBaixarNovidades", "onedriveConferirEnderecoAntigo", "onedriveConferirFotosAnunciadas", "onedriveConferirNovidades", "onedriveConferirPacoteDeFotos", "onedriveContarNovidades", "onedriveCopiaAntigaSemNovidade",
-    "onedriveDevolverParaFila", "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosContinuamLa", "onedriveFotosDaOutraPasta", "onedriveFotosFicaramNaOutra",
-    "onedriveFotosPorCima", "onedriveFotosPorCimaNaArvore", "onedriveFotosQueSairam", "onedriveGuardarNovidades", "onedriveItemIncompletoDeFotos", "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta", "onedriveLembrarFotosDaqui",
-    "onedriveLerCorpo", "onedriveLevarParaOLugarNovo", "onedriveMudancaPelaMetade", "onedrivePaiMovido", "onedriveProcurarItemMovido", "onedriveReceberPorInteiro", "onedriveStatusParaTela", "onedriveTamanhoDoLido",
-    "onedriveTamanhoNaNuvem", "onedriveTrazerPais", "receberSozinhoAqui"}
+    "fotosIdsDoTexto", "fotosJuntarPacotes", "fotosNaoEnviadas", "fotosPorNoItem", "fotosTirarTrocadasLa", "fotosTrazerAsQueFaltam", "guardadosHtml", "guardadosLista",
+    "guardadosResolver", "guardadosRotulo", "guardadosValorAtual", "guardadosValorTexto", "juntarAnotarContida", "juntarAnotarEnvio", "juntarCamposDe", "juntarCamposMudados",
+    "juntarChave", "juntarComparar", "juntarConhece", "juntarDecidido", "juntarDesde", "juntarEsquecerSolta", "juntarFotosFicaramParaTras", "juntarGrupoDoLaudo",
+    "juntarGuardados", "juntarHistorico", "juntarItemLocal", "juntarLerCampos", "juntarListaDeTrocas", "juntarMarcarBase", "juntarMesmoLugar", "juntarMudouDepois",
+    "juntarNaoVoltar", "juntarPaisBatemComPasta", "juntarPontoEmComum", "juntarPorValores", "juntarPrepararBases", "juntarRegistroDe", "juntarResumo", "juntarSemHistoria",
+    "juntarSoltarBase", "juntarTexto", "juntarUnidades", "juntarVazio", "juntarVersoesVistas", "juntarVistasDoAutor", "juntarVoltarBase", "novidadesAvisar",
+    "novidadesAvisoHtml", "novidadesDepoisDeLerTudo", "novidadesDeveMostrar", "novidadesEmDia", "novidadesHerdar", "novidadesLeuTudo", "novidadesMarcadorAndou", "novidadesPodeAvisar",
+    "novidadesPrepararLeitura", "novidadesResumoTexto", "novidadesSelar", "novidadesSeloAqui", "onedriveAcertarMarcaDeFotos", "onedriveAcertarPaisDasFotos", "onedriveAcharFotosDoItem", "onedriveAnotarFotosDeOutraPasta",
+    "onedriveAtualizarNovidades", "onedriveAtualizarNovidadesJa", "onedriveBaixarNovidades", "onedriveConferirEnderecoAntigo", "onedriveConferirFotosAnunciadas", "onedriveConferirNovidades", "onedriveConferirPacoteDeFotos", "onedriveContarNovidades",
+    "onedriveCopiaAntigaSemNovidade", "onedriveDevolverParaFila", "onedriveEntradaArquivada", "onedriveEsquecerPacotesNaoBaixados", "onedriveExclusaoAindaVale", "onedriveFilaSaudavel", "onedriveFotosContinuamLa", "onedriveFotosDaOutraPasta",
+    "onedriveFotosFicaramNaOutra", "onedriveFotosPorCima", "onedriveFotosPorCimaNaArvore", "onedriveFotosQueSairam", "onedriveGuardarNovidades", "onedriveItemIncompletoDeFotos", "onedriveJuntarEdicoes", "onedriveJuntarFotosDeOutraPasta",
+    "onedriveLembrarFotosDaqui", "onedriveLerCorpo", "onedriveLevarParaOLugarNovo", "onedriveMudancaPelaMetade", "onedrivePaiMovido", "onedriveProcurarItemMovido", "onedriveReceberPorInteiro", "onedriveStatusParaTela",
+    "onedriveTamanhoDoLido", "onedriveTamanhoNaNuvem", "onedriveTrazerPais", "receberSozinhoAqui"}
     chk("so entraram as funcoes desta entrega", set(_f8n) - set(_f8o) == _novas258, str(sorted((set(_f8n) - set(_f8o)) ^ _novas258)))
     chk("so estas funcoes novas podem apagar na nuvem (o fim de uma mudanca de lugar e o arquivo de item excluido)",
         {n for n in _novas258 if re.search(r"onedriveApagarBlob\(|T\.apagar\(", _f8n[n])} <= {"onedriveConferirEnderecoAntigo", "onedriveApagarCopiaAntiga"},
@@ -7385,6 +7385,9 @@ chk("a lista guardada da nuvem so vale como prova da foto se o pacote ainda esti
     "&& await onedriveFotosContinuamLa(item, subpasta, soFotos)){" in _c258("onedriveSincronizarModulo") and "return !!la.ok && la.tamanho ===" in _c258("onedriveFotosContinuamLa"))
 chk("versao em comum: se o autor nao viu alguma versao daqui, o ponto em comum e anterior a ela",
     "naoVista = h.reduce(" in _c258("juntarPontoEmComum") and "if(naoVista < comum) comum = v.reduce(" in _c258("juntarPontoEmComum"))
+chk("foto trocada no outro aparelho: a antiga so sai daqui se la nao esta mais, se a nova esta e se nao ha foto daqui por subir",
+    "|| la.has(id)) return true;" in _c258("fotosTirarTrocadasLa") and "if(!g.nadaPorSubir ||" in _c258("fotosTirarTrocadasLa") and "if(v2.has(x)) return true;" in _c258("fotosTirarTrocadasLa")
+    and _c258("fotosTrazerAsQueFaltam").index("fotosTirarTrocadasLa(g, pacote)") < _c258("fotosTrazerAsQueFaltam").index("const faltam"))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
