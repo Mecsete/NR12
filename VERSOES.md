@@ -64,6 +64,18 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 24/12/2026 13:22
+
+**Correção: foto nova em risco que já tinha foto podia não ir para a nuvem.**
+
+Desde a versão 23/12/2026 18:17 (publicada em 24/12/2026 09:02), a conta de itens pendentes comparava só o texto. Ao acrescentar ou trocar uma foto num risco que já tinha foto, o item podia ser dado como enviado antes de subir. A foto continuava no aparelho, mas não chegava à nuvem nem aos outros aparelhos.
+
+1. A conta agora compara também as fotos.
+2. Ao abrir, o app procura as fotos que ficaram para trás e as coloca de volta na fila. Elas aparecem no diagnóstico como "foto que não tinha subido — reenvio agendado".
+3. Nada é apagado, e item que já está em dia não é reenviado.
+
+---
+
 ## 24/12/2026 11:45
 
 **Sincronização lê a lista da nuvem uma vez só, e item excluído não volta mais.**

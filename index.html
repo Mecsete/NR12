@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "24/12/2026 11:45";
+const APP_BUILD = "24/12/2026 13:22";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -5416,6 +5416,7 @@ function onedriveSepararEdicoesRecentes(pendentes){
   });
 }
 async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinaturasRef, onProgresso){
+  if(raizModulo === "Simplificado") onedriveResgatarFotosParaTras();
   const itensAtuais = listarItens();
   const assinaturas = onedriveCarregarAssinaturas(mapaAssinaturasRef);
   const idsAtuais = new Set(itensAtuais.map(it=>it.id));
@@ -9338,6 +9339,45 @@ function tamanhoTextoLocalDoItem(tipo, obj){
    Diferente da checagem pelo índice da nuvem, esta funciona SEM internet e
    vale também para o Módulo Completo — é o que limpa, de uma vez, tudo o que
    já ficou marcado como pendente sem ter mudado de verdade. */
+/* FOTO NOVA NÃO É "MESMO CONTEÚDO" (24/12/2026).
+   O resumo do conteúdo (onedriveHashDoItem) cobre só o TEXTO. Acrescentar ou
+   trocar uma foto num risco que já tinha foto deixa o texto idêntico — e a
+   conta de pendentes, que corre sozinha durante a espera de 1 minuto do envio,
+   concluía "mesmo conteúdo, só acerta o carimbo" e dava o item como enviado.
+   A foto nova ficava só neste aparelho, sem aparecer em fila nenhuma. Agora a
+   marca só é acertada quando as fotos também são as que já subiram. */
+function onedriveFotosIguaisAsEnviadas(item, registro){
+  if(!separarFotosDoItem(item.dados || {}).tinhaFotos) return true;   // foto que saiu muda o texto (__fotosOmitidas)
+  return !!registro.fotosId && registro.fotosId === onedriveIdDasFotos(item.dados);
+}
+/* AS QUE JÁ TINHAM FICADO PARA TRÁS. Uma vez por abertura: item dado como
+   enviado que tem foto que não está na lista das que subiram volta para a fila.
+   A nuvem é conferida antes de gravar, como em qualquer envio. */
+let __fotosParaTrasVistas = false;
+function onedriveResgatarFotosParaTras(){
+  if(__fotosParaTrasVistas) return 0;
+  const ref = __assinaturasOneDriveSimples, assinaturas = onedriveCarregarAssinaturas(ref);
+  if(!assinaturas.size) return 0;
+  __fotosParaTrasVistas = true;
+  let n = 0;
+  listarItensSincronizaveisSimples().forEach(it=>{
+    const r = assinaturas.get(it.id);
+    if(!r || r.fotosPendentes || r.fotosOutroEndereco || r.atualizadoEm !== it.atualizadoEm || !(r.fotosId || r.hash)) return;
+    const ids = onedriveIdDasFotos(it.dados);
+    if(!ids || ids === r.fotosId) return;
+    if(r.fotosId){
+      const soIds = s=> s.split("|").flatMap(p=> p.slice(p.indexOf(":")+1).split(","));
+      const foram = new Set(soIds(r.fotosId));
+      if(!soIds(ids).some(x=> !foram.has(x))) return;
+    }
+    const novo = { ...r, atualizadoEm: it.atualizadoEm - 1 };
+    assinaturas.set(it.id, novo);
+    if(STATE[ref.chaveEstado]) STATE[ref.chaveEstado][it.id] = novo;
+    registrarEventoSync("up", "fotos_" + it.arquivo, it.tipo + " (fotos)", 0, true, "foto que não tinha subido — reenvio agendado", rotuloCaminhoSync(it.pasta), true);
+    n++;
+  });
+  return n;
+}
 function onedriveConteudoJaEnviado(item, registro){
   /* PELO CONTEÚDO, NÃO PELO TAMANHO (23/12/2026): trocar NP 2 por 3 não muda o
      tamanho do arquivo, e a edição era dada como já enviada. Sem o resumo do
@@ -9537,6 +9577,7 @@ function onedriveIdsDuplicadosNaLista(itens){
   return dup;
 }
 function onedriveEstimarPendentesUpload(){
+  onedriveResgatarFotosParaTras();
   let totalBytes = 0, totalItens = 0;
   const ids = [];              // para o painel não contar o mesmo item duas vezes (texto e fotos)
   const porTipo = {};          // itens que a nuvem ainda não tem (novos)
@@ -9556,7 +9597,7 @@ function onedriveEstimarPendentesUpload(){
       // Antes de contar como "falta enviar", confere se o arquivo idêntico já
       // está na nuvem. Se estiver, a assinatura local é corrigida na hora e o
       // item some da fila — nada é reenviado, nenhum dado móvel é gasto.
-      if(registro && registro.atualizadoEm !== item.atualizadoEm && onedriveConteudoJaEnviado(item, registro)){
+      if(registro && registro.atualizadoEm !== item.atualizadoEm && onedriveConteudoJaEnviado(item, registro) && onedriveFotosIguaisAsEnviadas(item, registro)){
         registro.atualizadoEm = item.atualizadoEm;         // mesmo conteúdo — só acerta o carimbo
         assinaturas.set(item.id, registro);
         if(STATE[mapaRef.chaveEstado]) STATE[mapaRef.chaveEstado][item.id] = registro;

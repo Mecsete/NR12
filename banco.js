@@ -254,13 +254,16 @@ function novoAparelho(nome, nuvem){
    "onedriveRaizSimplificado","onedriveLerNuvem","onedriveLeituraServe","onedriveLeituraGuardada","onedriveEsquecerLeitura","onedriveUsarLeitura",
    "onedriveRelerPastasQueFalharam","onedriveAplicarNaArvore","onedriveAnotarNaLeitura","onedriveAnotarGravacao",
    "sincronizarDownloadOneDriveUmaPassada","onedriveEstimarPendentesDownload","onedriveAtualizarStatusPendenteSeWifi","registrarFalhaVarredura",
-   "lapideGuardada","itensQueVoltaram","manterItemQueVoltou","tirarItemQueVoltou"].forEach(n=>{
+   "lapideGuardada","itensQueVoltaram","manterItemQueVoltou","tirarItemQueVoltou",
+   // Foto nova nao e "mesmo conteudo" (24/12/2026) — ENSAIOS 74 e 75. Nao existem em original.html.
+   "onedriveFotosIguaisAsEnviadas","onedriveResgatarFotosParaTras"].forEach(n=>{
     try{ vm.runInContext(funcao(n), ctx); }
     catch(e){ if(process.env.BANCO_DEBUG) console.log("  [extracao] " + n + " -> " + e.message); }
   });
   /* Versão anterior à correção do risco órfão: nunca marca nada, então o
      classificador (que só CONSULTA riscoOrfaoConhecido, sem depender de ela
      existir) nunca acha nada marcado — comportamento antigo preservado. */
+  vm.runInContext("var __fotosParaTrasVistas = false;", ctx);
   vm.runInContext("var __conferirFila = []; var __reenviosAgendados = 0; var __esperandoEdicao = new Map(); var __enviarJa = false; var __envioSemEspera = true; var __syncProgresso = null; var __memoEnvio = { em:0, up:null, fotos:null };", ctx);
   vm.runInContext("var __leituraNuvem = null, __leiturasEmCurso = 0, __gravacoesNaLeitura = [], __leituraManualVez = 0, __leituraGeracao = 0, __leituraPausas = 0, __leituraUmaAUma = 0, __statusContado = '', __sincronizandoAgora = false; function renderAdiavelSeDigitando(){} function renderProgresso(){}", ctx);
   ctx.AbortController = AbortController; ctx.clearTimeout = clearTimeout;
@@ -2930,6 +2933,7 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     try{ await fn(); }catch(e){ checar("o ensaio rodou ate o fim", false, String(e && e.message || e)); }
   }
   const FOTO = (c, n)=> "data:image/jpeg;base64," + c.repeat(n||400);
+  const nuvemTem = (nuvem, f)=> [...nuvem.arquivos.keys()].some(c=> String(nuvem.get(c)).includes(f));
   async function par(cfg){
     const nuvem = novaNuvem(), A = novoAparelho("A", nuvem), B = novoAparelho("B", nuvem);
     const p = arvoreExemplo(1, 1, 1, (cfg && cfg.riscos) || 3, !!(cfg && cfg.foto));
@@ -3521,6 +3525,31 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     checar("a hora da ultima troca nao anda para tras", roda(B, "getLapidesSyncEm()") >= em);
     nuvem.lidos = []; await ciclo(B); await ciclo(B);
     checar("e a lista nao e baixada de novo a cada ciclo", !nuvem.lidos.some(c=> /\/lapides_/.test(c)), nuvem.lidos.join());
+  });
+
+  await ensaio("ENSAIO 74 - foto nova em risco que ja tinha foto sobe, mesmo com a conta de pendentes correndo antes do envio", async ()=>{
+    const { nuvem, A } = await par({ riscos:3, foto:true });
+    const F1 = "data:image/jpeg;base64,FOTONOVAAAAAAAAAAAAAAA1", F2 = "data:image/jpeg;base64,FOTOTROCADAAAAAAAAAAAA2";
+    R(A, 0, `r.fotosOutras = (r.fotosOutras||[]).concat(["${F1}"]); r.atualizadoEm = agoraSync()`);
+    R(A, 1, `r.foto = "${F2}"; r.atualizadoEm = agoraSync()`);
+    const est = roda(A, "onedriveEstimarPendentesUpload()");
+    checar("a conta mostra os 2 riscos como pendentes", est.totalItens === 2, String(est.totalItens));
+    await rodarAteParar(A, 8);
+    checar("O PONTO: a foto acrescentada esta na nuvem", nuvemTem(nuvem, F1));
+    checar("O PONTO: a foto trocada esta na nuvem", nuvemTem(nuvem, F2));
+    R(A, 2, `r.atualizadoEm = agoraSync()`);
+    checar("so o carimbo mudou: continua sem virar pendencia", roda(A, "onedriveEstimarPendentesUpload()").totalItens === 0);
+  });
+  await ensaio("ENSAIO 75 - foto que a versao anterior deu como enviada volta para a fila sozinha, uma vez", async ()=>{
+    const { nuvem, A } = await par({ riscos:3, foto:true });
+    const F = "data:image/jpeg;base64,FOTOESQUECIDAAAAAAAAAAA";
+    R(A, 0, `r.fotosOutras = (r.fotosOutras||[]).concat(["${F}"]); r.atualizadoEm = agoraSync(); onedriveCarregarAssinaturas(__assinaturasOneDriveSimples).get("risco:" + r.id).atualizadoEm = r.atualizadoEm`);
+    roda(A, "__fotosParaTrasVistas = false"); nuvem.enviados = [];
+    await rodarAteParar(A, 8);
+    checar("O PONTO: a foto esquecida foi para a nuvem", nuvemTem(nuvem, F));
+    checar("so o risco dela foi reenviado", nuvem.enviados.every(c=> /risco_/.test(c)) && new Set(nuvem.enviados.map(c=> c.split("/").pop().replace("fotos_", ""))).size === 1, nuvem.enviados.join());
+    roda(A, "__fotosParaTrasVistas = false"); nuvem.enviados = []; await rodarAteParar(A, 4);
+    checar("quem esta em dia nao e reenviado", nuvem.enviados.length === 0, nuvem.enviados.join());
   });
 
   console.log("\n" + L);

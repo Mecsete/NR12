@@ -85,6 +85,10 @@ _ENTREGA_2412 = set() if "async function onedriveLerNuvem(" in orig else {"onedr
     "onedriveBaixarFotosDeItem", "registrarLapidesExclusao", "lapideVenceDadosRemotos", "aplicarLapidesNaArvore", "aplicarPacoteLapides", "onedriveSincronizarLapides",
     "syncPainelHtml", "syncProgressoHtml", "chipSyncHtml", "screenSimplesConfigBackup", "onedriveDiagnosticoTexto"}
 _ENTREGA_2312 = _ENTREGA_2312 | _ENTREGA_2412
+# FOTO NOVA NAO E "MESMO CONTEUDO" (24/12/2026, secao 257): as 2 funcoes que a correcao
+# altera, so ate a referencia ja conte-la. A secao 257 confere que nenhuma outra mudou.
+if "function onedriveFotosIguaisAsEnviadas(" not in orig:
+    _ENTREGA_2312 = _ENTREGA_2312 | {"onedriveSincronizarModulo", "onedriveEstimarPendentesUpload"}
 def _igual2312(nome):
     return nome in _ENTREGA_2312 or _corpoDe(novo, nome) == _corpoDe(orig, nome)
 def _corpoDe(txt, nome):
@@ -7263,6 +7267,17 @@ chk("ciclo de 2 minutos e varredura de 30 minutos com os mesmos intervalos",
 chk("a lista do que voltou vem depois do painel e antes do botao", novo.index("  ${syncPainelHtml()}\n  ${voltaramHtml()}\n") > 0)
 chk("a ajuda 'i' explica a leitura e a lista, com exemplo", 'id="ajudaLendoNuvem"' in novo and 'id="ajudaVoltaram"' in novo
     and "Exemplo: um projeto com 3 mil pastas" in novo and "Exemplo: um risco repetido, excluído em agosto" in novo)
+
+print("\n[257] foto nova nao e 'mesmo conteudo' (24/12/2026)")
+if "function onedriveFotosIguaisAsEnviadas(" not in orig and "function receberSozinhoAqui(" not in novo:
+    _f7o, _f7n = _funcoes256(orig), _funcoes256(novo)
+    chk("so a conta de pendentes e o inicio do envio mudaram", {n for n in _f7o if _f7n.get(n) != _f7o[n]} == {"onedriveEstimarPendentesUpload", "onedriveSincronizarModulo"},
+        str(sorted(n for n in _f7o if _f7n.get(n) != _f7o[n])))
+    chk("so entraram as 2 funcoes da correcao", set(_f7n) - set(_f7o) == {"onedriveFotosIguaisAsEnviadas", "onedriveResgatarFotosParaTras"})
+chk("a conta so acerta o carimbo quando texto E fotos ja subiram",
+    novo.count("onedriveConteudoJaEnviado(item, registro) && onedriveFotosIguaisAsEnviadas(item, registro)") == 1)
+chk("o resgate nao apaga, nao grava na nuvem e nao mexe no item", all(x not in _so_funcao(novo, "onedriveResgatarFotosParaTras")
+    for x in ["onedriveEnviarBlob", "onedriveApagarBlob", "delete ", "it.dados =", "it.atualizadoEm ="]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

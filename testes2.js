@@ -9283,6 +9283,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     vm.runInContext("var CAMPO_FOTOS_LISTA = \"fotosOutras\";", c);
     vm.runInContext(funcao("onedriveMotivoSegurado"), c);
     vm.runInContext(funcao("onedriveIdsDuplicadosNaLista"), c);
+    vm.runInContext("var __fotosParaTrasVistas = false;" + funcao("onedriveFotosIguaisAsEnviadas") + "\n" + funcao("onedriveResgatarFotosParaTras"), c);
     vm.runInContext(funcao("onedriveEstimarPendentesUpload"), c);
     comVersaoDoArquivo(c);
 
