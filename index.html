@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "24/12/2026 19:51";
+const APP_BUILD = "24/12/2026 20:23";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -5834,7 +5834,8 @@ async function onedriveSincronizarModulo(raizModulo, listarItens, mapaAssinatura
     if(fotosJaForam || mesmoPacote){
       fotosSubiram = true;
     } else if(okTexto && tinhaFotos && podeSubirFotos && raizModulo==="Simplificado" && !idFotosAnterior
-              && !(registroAnterior && (registroAnterior.fotosAConferir || registroAnterior.fotosSemBase || registroAnterior.fotosOutroEndereco)) && onedriveFotosJaExistemNaNuvem(item, soFotos)){   // a lista guardada pode ser de antes da exclusão
+              && !(registroAnterior && (registroAnterior.fotosAConferir || registroAnterior.fotosSemBase || registroAnterior.fotosOutroEndereco)) && onedriveFotosJaExistemNaNuvem(item, soFotos)
+              && await onedriveFotosContinuamLa(item, subpasta, soFotos)){   // a lista guardada pode ser de antes da exclusão
       fotosSubiram = true; // pacote de fotos idêntico já está na nuvem — nada a enviar
       tamFotos = new Blob([JSON.stringify(soFotos, null, 0)]).size;
     } else if(okTexto && tinhaFotos && podeSubirFotos){
@@ -6685,7 +6686,9 @@ function onedriveJuntarEdicoes(descritor, remoto){
   local.atualizadoEm = difere ? agoraSync() : (perdeuDaqui ? tsL : tsR);
   if(remoto.__fotosOmitidas && !fotosDaqui && !deOutraPasta){ local.__fotosOmitidas = true; local.__fotosAtualizar = true; }
   if(!descritor.copiaIrma){
+    const regDaPasta = onedriveAssinaturaDe(chave), porLer = regDaPasta && (aqui.item.__fotosOmitidas || aqui.item.__fotosAtualizar || regDaPasta.fotosSemBase) ? regDaPasta : null;
     onedriveRegistrarAssinaturaDeDownload(descritor, remoto);
+    if(porLer) onedriveFotosFicaramNaOutra(chave, descritor.tipo, porLer);   // o pacote da pasta anterior ainda não foi lido: fica anotado
     if(fotosDaqui){ const r2 = onedriveAssinaturaDe(chave); if(r2){ r2.fotosPendentes = true; if(remoto.__fotosOmitidas) r2.fotosSemBase = true; } }   // o pacote de lá é lido antes de ser trocado
   }
   if(res.guardar.length) registrarEventoSync("down", descritor.nome, descritor.tipo, 0, true,
@@ -12172,6 +12175,12 @@ function onedriveJaExisteNaNuvem(item){
   return bytesLocais === tamanhoRemoto;
 }
 /* Mesma checagem, para o arquivo-irmão de fotos. */
+/* A lista guardada pode ser de antes de o item ser excluído ou movido por outro aparelho:
+   só vale se o pacote ainda estiver lá, com o mesmo tamanho. */
+async function onedriveFotosContinuamLa(item, subpasta, soFotos){
+  const la = await onedriveTamanhoNaNuvem(`${ONEDRIVE_PASTA_APP}/${subpasta}/fotos_${item.arquivo}`);
+  return !!la.ok && la.tamanho === new Blob([JSON.stringify(soFotos||{}, null, 0)]).size;
+}
 function onedriveFotosJaExistemNaNuvem(item, soFotos){
   const indice = onedriveIndiceNuvem();
   if(!indice) return false;

@@ -258,7 +258,7 @@ function novoAparelho(nome, nuvem){
    // Foto nova nao e "mesmo conteudo" (24/12/2026) — ENSAIOS 74 e 75. Nao existem em original.html.
    "onedriveFotosIguaisAsEnviadas","onedriveResgatarFotosParaTras",
    // Juntar edicoes de dois aparelhos e celular que so envia (24/12/2026) — ENSAIOS 76 em diante. Nao existem em original.html.
-   "__fotosDoPacote","__listaDestinoDoDescritor","__lsGravar","__lsLer","__lsObj","celularLimitarEnvio","celularSoEnvia","exclusaoManterPais","fotosAntesDeEncaixar","fotosDaquiAntesDoPacote","fotosDaquiQueNaoForam","fotosDevolverAsDaqui","fotosIdsDoItemVivo","fotosIdsDoTexto","fotosJuntarPacotes","fotosNaoEnviadas","fotosPorNoItem","fotosTrazerAsQueFaltam","juntarAnotarContida","juntarAnotarEnvio","juntarCamposDe","juntarCamposMudados","juntarChave","juntarComparar","juntarConhece","juntarDecidido","juntarDesde","juntarEsquecerSolta","juntarFotosFicaramParaTras","juntarGrupoDoLaudo","juntarGuardados","juntarHistorico","juntarItemLocal","juntarLerCampos","juntarListaDeTrocas","juntarMarcarBase","juntarMesmoLugar","juntarMudouDepois","juntarNaoVoltar","juntarPaisBatemComPasta","juntarPontoEmComum","juntarPorValores","juntarPrepararBases","juntarRegistroDe","juntarResumo","juntarSemHistoria","juntarSoltarBase","juntarTexto","juntarUnidades","juntarVazio","juntarVersoesVistas","juntarVistasDoAutor","juntarVoltarBase","novidadesDepoisDeLerTudo","novidadesEmDia","novidadesHerdar","novidadesLeuTudo","novidadesMarcadorAndou","novidadesSelar","novidadesSeloAqui","onedriveAcertarMarcaDeFotos","onedriveAcertarPaisDasFotos","onedriveAcharFotosDoItem","onedriveAnotarFotosDeOutraPasta","onedriveConferirEnderecoAntigo","onedriveConferirFotosAnunciadas","onedriveConferirPacoteDeFotos","onedriveContarNovidades","onedriveCopiaAntigaSemNovidade","onedriveDevolverParaFila","onedriveEntradaArquivada","onedriveEsquecerPacotesNaoBaixados","onedriveExclusaoAindaVale","onedriveFilaSaudavel","onedriveFotosDaOutraPasta","onedriveFotosFicaramNaOutra","onedriveFotosPorCima","onedriveFotosPorCimaNaArvore","onedriveFotosQueSairam","onedriveGuardarNovidades","onedriveItemIncompletoDeFotos","onedriveJuntarEdicoes","onedriveJuntarFotosDeOutraPasta","onedriveLembrarFotosDaqui","onedriveLevarParaOLugarNovo","onedriveMudancaPelaMetade","onedrivePaiMovido","onedriveProcurarItemMovido","onedriveReceberPorInteiro","onedriveTamanhoDoLido","onedriveTrazerPais"].forEach(n=>{
+   "__fotosDoPacote","__listaDestinoDoDescritor","__lsGravar","__lsLer","__lsObj","celularLimitarEnvio","celularSoEnvia","exclusaoManterPais","fotosAntesDeEncaixar","fotosDaquiAntesDoPacote","fotosDaquiQueNaoForam","fotosDevolverAsDaqui","fotosIdsDoItemVivo","fotosIdsDoTexto","fotosJuntarPacotes","fotosNaoEnviadas","fotosPorNoItem","fotosTrazerAsQueFaltam","juntarAnotarContida","juntarAnotarEnvio","juntarCamposDe","juntarCamposMudados","juntarChave","juntarComparar","juntarConhece","juntarDecidido","juntarDesde","juntarEsquecerSolta","juntarFotosFicaramParaTras","juntarGrupoDoLaudo","juntarGuardados","juntarHistorico","juntarItemLocal","juntarLerCampos","juntarListaDeTrocas","juntarMarcarBase","juntarMesmoLugar","juntarMudouDepois","juntarNaoVoltar","juntarPaisBatemComPasta","juntarPontoEmComum","juntarPorValores","juntarPrepararBases","juntarRegistroDe","juntarResumo","juntarSemHistoria","juntarSoltarBase","juntarTexto","juntarUnidades","juntarVazio","juntarVersoesVistas","juntarVistasDoAutor","juntarVoltarBase","novidadesDepoisDeLerTudo","novidadesEmDia","novidadesHerdar","novidadesLeuTudo","novidadesMarcadorAndou","novidadesSelar","novidadesSeloAqui","onedriveAcertarMarcaDeFotos","onedriveAcertarPaisDasFotos","onedriveAcharFotosDoItem","onedriveAnotarFotosDeOutraPasta","onedriveConferirEnderecoAntigo","onedriveConferirFotosAnunciadas","onedriveConferirPacoteDeFotos","onedriveContarNovidades","onedriveCopiaAntigaSemNovidade","onedriveDevolverParaFila","onedriveEntradaArquivada","onedriveEsquecerPacotesNaoBaixados","onedriveExclusaoAindaVale","onedriveFilaSaudavel","onedriveFotosContinuamLa","onedriveFotosDaOutraPasta","onedriveFotosFicaramNaOutra","onedriveFotosPorCima","onedriveFotosPorCimaNaArvore","onedriveFotosQueSairam","onedriveGuardarNovidades","onedriveItemIncompletoDeFotos","onedriveJuntarEdicoes","onedriveJuntarFotosDeOutraPasta","onedriveLembrarFotosDaqui","onedriveLevarParaOLugarNovo","onedriveMudancaPelaMetade","onedrivePaiMovido","onedriveProcurarItemMovido","onedriveReceberPorInteiro","onedriveTamanhoDoLido","onedriveTrazerPais"].forEach(n=>{
     try{ vm.runInContext(funcao(n), ctx); }
     catch(e){ if(process.env.BANCO_DEBUG) console.log("  [extracao] " + n + " -> " + e.message); }
   });
@@ -3942,6 +3942,39 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     checar("O PONTO: continua no lugar mais recente", lugar(C) === "tarnova9x9x9x", lugar(C));
     await rodarAteParar(C, 12); await rodarAteParar(A, 12); await rodarAteParar(C, 12);
     checar("e os dois aparelhos concordam", lugar(A) === "tarnova9x9x9x" && lugar(C) === lugar(A), lugar(A) + "/" + lugar(C));
+  });
+  for(const como of ["a conferencia falha", "o app fecha"]) for(const comFoto of [true, false]) for(const via of ["pelo aviso", "pelo proprio envio"]) await ensaio("ENSAIO 102 - risco com foto ainda por baixar e movido; o texto vai, " + como + ", ele e editado e relido " + via + (comFoto ? " (com foto nova daqui)" : "") + ": a foto que ficou na pasta antiga nao e esquecida", async ()=>{
+    const { nuvem, A, id, chega, doItem, de, para } = await duasTarefas();
+    const antes = JSON.parse(nuvem.get(de + "/fotos_risco_" + id + ".json")), velha = antes.foto || antes.fotosOutras[0], FN = FOTO("NOVA", 640), pedaco = f=> f.slice(23, 60); A.ctx.__f = FN; A.ctx.__c = comFoto;
+    vm.runInContext(`(function(){ var m = STATE.projetosSimples[0].areas[0].maquinas[0], a = m.tarefas[0], b = m.tarefas[1], i = a.riscos.findIndex(function(r){ return r.id === "${id}"; }), r = a.riscos.splice(i, 1)[0], g = onedriveAssinaturaDe("risco:${id}");
+      r.foto = null; r.fotosOutras = __c ? [__f] : []; r.__fotosOmitidas = true; r.atualizadoEm = agoraSync(); b.riscos.push(r); ["tamanhoFotos","fotosId","fotosMod","hash","fotosForam","fotosLugar"].forEach(function(k){ delete g[k]; }); })()`, A.ctx);
+    const envia = ()=> vm.runInContext(`onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null)`, A.ctx);
+    vm.runInContext("__envioSemEspera = true", A.ctx);
+    const real = A.ctx.onedriveTamanhoNaNuvem; let vezes = 0;
+    A.ctx.onedriveTamanhoNaNuvem = async c=>{ if(String(c).includes("/fotos_risco_" + id)){ vezes++; if(como === "o app fecha") throw new Error("fechou"); return { ok:false }; } return real(c); };
+    await envia(); A.ctx.onedriveTamanhoNaNuvem = real;
+    checar("preparacao: o texto esta no lugar novo e a foto antiga so na pasta antiga", vezes > 0 && nuvem.arquivos.has(para + "/risco_" + id + ".json") && !nuvem.arquivos.has(para + "/fotos_risco_" + id + ".json") && nuvem.arquivos.has(de + "/fotos_risco_" + id + ".json"));
+    A.ctx.__r = doItem(A); vm.runInContext(`__r.descricao = "EDITADO DEPOIS"; __r.atualizadoEm = agoraSync() + 50`, A.ctx);
+    if(via === "pelo aviso") chega(A, "risco", para, "tarnova9x9x9x");
+    await envia(); await vm.runInContext("onedriveJuntarFotosDeOutraPasta(true)", A.ctx); await rodarAteParar(A, 14);
+    const naNuvem = f=> [...nuvem.arquivos.entries()].some(([c, a])=> c.includes("fotos_risco_" + id) && a.texto.includes(pedaco(f))), aqui = JSON.stringify([doItem(A).foto, doItem(A).fotosOutras]);
+    checar("O PONTO: a foto que ainda nao tinha sido baixada chegou neste aparelho", aqui.includes(pedaco(velha)), aqui.length);
+    checar("e continua na nuvem", naNuvem(velha));
+    if(comFoto) checar("junto com a foto nova", aqui.includes(pedaco(FN)) && naNuvem(FN));
+    checar("e o texto editado esta no lugar novo", (nuvem.get(para + "/risco_" + id + ".json")||"").includes("EDITADO DEPOIS"));
+  });
+  await ensaio("ENSAIO 103 - risco excluido num aparelho e editado em outro: as fotos voltam junto, mesmo com a lista da nuvem guardada de antes", async ()=>{
+    const { nuvem, A, B } = await par({ foto:true }), id = R(A, 0).id;
+    const cam = [...nuvem.arquivos.keys()].find(c=> c.endsWith("/fotos_risco_" + id + ".json")), pac = nuvem.get(cam), tam = nuvem.arquivos.get(cam).tamanho;
+    R(A, 0, `r.descricao = "EDITADO DEPOIS DA EXCLUSAO"; r.atualizadoEm = agoraSync() + 5; var g = onedriveAssinaturaDe("risco:" + r.id); ["fotosId","fotosMod","hash"].forEach(function(k){ delete g[k]; }); g.tamanhoFotos = 24070`);
+    nuvem.arquivos.delete(cam); nuvem.arquivos.delete(cam.replace("/fotos_risco_", "/risco_"));
+    const antiga = new Map([[cam.toLowerCase(), tam]]), real = A.ctx.onedriveIndiceNuvem; A.ctx.onedriveIndiceNuvem = ()=> antiga;
+    vm.runInContext("__envioSemEspera = true", A.ctx);
+    for(let i = 0; i < 3; i++) await vm.runInContext(`onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null)`, A.ctx);
+    A.ctx.onedriveIndiceNuvem = real;
+    checar("preparacao: o texto voltou para a nuvem", nuvem.arquivos.has(cam.replace("/fotos_risco_", "/risco_")));
+    const la = nuvem.get(cam) ? JSON.parse(nuvem.get(cam)) : {}, era = JSON.parse(pac);
+    checar("O PONTO: as fotos tambem voltaram", la.foto === era.foto && JSON.stringify(la.fotosOutras||[]) === JSON.stringify(era.fotosOutras||[]));
   });
 
   console.log("\n" + L);

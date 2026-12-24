@@ -64,7 +64,7 @@ antigo, feche e abra o app novamente.
 
 ---
 
-## 24/12/2026 19:51
+## 24/12/2026 20:23
 
 **O celular envia sozinho e só baixa quando você pede. Vale para APR NR-12 e Linhas de Vida.**
 
@@ -86,6 +86,7 @@ Nos dois lados, para nada se perder:
 11. Risco movido de lugar num aparelho e editado ou fotografado no outro: a pasta antiga só é apagada da nuvem depois de conferida, e a foto que ficou nela é trazida para o lugar novo. Movido nos dois, vale o lugar mais recente.
 12. Dois aparelhos fotografando o mesmo risco quase no mesmo instante: o segundo envio gravava por cima e a foto do primeiro ficava só no aparelho dele. Agora ele percebe e reenvia.
 13. Nas Linhas de Vida, lista da nuvem que não respondeu não é mais tratada como pasta vazia.
+14. Risco excluído num aparelho e editado em outro volta com as fotos, mesmo que a lista da nuvem guardada no aparelho seja de antes da exclusão.
 
 Atualize o computador e o celular antes de usar os dois juntos.
 
