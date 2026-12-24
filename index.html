@@ -3768,7 +3768,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "24/12/2026 09:02";
+const APP_BUILD = "24/12/2026 11:45";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -3948,6 +3948,7 @@ async function onedriveEnviarBlob(subpasta, blob, filename, meta){
         { method:"PUT", headers:{ "Authorization":`Bearer ${tok}`, "Content-Type":"application/json" }, body: blob }
       ));
       if(meta && resp) await onedriveLerModDaResposta(meta, resp);
+      if(resp) onedriveAnotarGravacao(subpasta, filename, blob.size, meta && meta.mod);   // ver LEITURA ÚNICA
       return !!resp;
     }
     // Arquivo grande (pacote de fotos volumoso, backup completo): sessão de
@@ -3985,6 +3986,7 @@ async function onedriveEnviarBlob(subpasta, blob, filename, meta){
       inicio = fim;
     }
     if(meta && respFinal) await onedriveLerModDaResposta(meta, respFinal);
+    if(respFinal) onedriveAnotarGravacao(subpasta, filename, blob.size, meta && meta.mod);
     return !!respFinal;
   }catch(e){ __ultimoMotivoFalhaEnvio = __ultimoMotivoFalhaEnvio || "erro inesperado"; return false; }
 }
@@ -4739,7 +4741,9 @@ async function onedriveApagarBlob(subpasta, filename){
       method: "DELETE",
       headers: { "Authorization": `Bearer ${token}` }
     });
-    return resp.ok || resp.status === 404;
+    const saiu = resp.ok || resp.status === 404;
+    if(saiu) onedriveAnotarGravacao(subpasta, filename, null);   // ver LEITURA ÚNICA
+    return saiu;
   }catch(e){ return false; }
 }
 // "chaveEstado" é onde cada mapa é guardado dentro do STATE (persistido de
@@ -5051,8 +5055,13 @@ function localizarItemLocal(descritor){
       reenviou), o download simplesmente trazia o item de volta, e o usuário
       via o item apagado reaparecer sozinho. Agora a mesclagem recusa qualquer
       item com lápide.
-   Validade de 120 dias: tempo mais que suficiente para todos os aparelhos da
-   equipe sincronizarem, sem deixar a lista crescer para sempre. */
+   A RECUSA NÃO VENCE (24/12/2026). Ela valia 120 dias, e a lista era limpa a cada
+   exclusão nova. Só que a nuvem guarda cópias em pastas antigas do projeto: no
+   121º dia o item excluído voltava, com textos aprovados. Agora a marca fica
+   guardada e recusa cópia velha para sempre (são uns 40 bytes por item).
+   O prazo de 120 dias continua valendo para o que APAGA: remover daqui um item
+   excluído em outro aparelho e apagar o arquivo na nuvem. Assim, o que já tinha
+   voltado não some sozinho — ver VOLTARAM DEPOIS DE EXCLUÍDOS. */
 const LAPIDE_VALIDADE_MS = 120*24*60*60*1000;
 function registrarLapidesExclusao(ids){
   if(!STATE.exclusoesConfirmadas || typeof STATE.exclusoesConfirmadas !== "object") STATE.exclusoesConfirmadas = {};
@@ -5061,7 +5070,6 @@ function registrarLapidesExclusao(ids){
      decidir quem venceu, mesmo com a data de um dos aparelhos errada. */
   const agora = agoraSync();
   ids.forEach(id=>{ if(id) STATE.exclusoesConfirmadas[id] = agora; });
-  for(const k in STATE.exclusoesConfirmadas){ if(Date.now() - STATE.exclusoesConfirmadas[k] > LAPIDE_VALIDADE_MS) delete STATE.exclusoesConfirmadas[k]; }
   marcarLapidesAlteradas();
 }
 function exclusaoConfirmadaPeloUsuario(id){
@@ -5070,7 +5078,14 @@ function exclusaoConfirmadaPeloUsuario(id){
   const ts = m[id];
   return !!ts && (Date.now() - ts) <= LAPIDE_VALIDADE_MS;
 }
-/* Carimbo da lapide (0 = nao existe ou ja venceu). */
+/* Carimbo da exclusão, de qualquer idade (0 = nunca foi excluído). */
+function lapideGuardada(chave){
+  const m = STATE.exclusoesConfirmadas;
+  const ts = (m && typeof m === "object") ? m[chave] : 0;
+  return typeof ts === "number" && ts > 0 ? ts : 0;
+}
+/* Carimbo da lapide dentro do prazo de 120 dias (0 = nao existe ou ja venceu):
+   e o que autoriza REMOVER. Para recusar copia velha, ver lapideGuardada. */
 function lapideDe(chave){
   const m = STATE.exclusoesConfirmadas;
   if(!m || typeof m !== "object") return 0;
@@ -5086,7 +5101,7 @@ function lapideDe(chave){
    (ver aplicarPacoteEquipe: "some quem foi removido DEPOIS da ultima
    edicao dele"), agora valendo tambem para a arvore de projetos. */
 function lapideVenceDadosRemotos(chave, dados){
-  const ts = lapideDe(chave);
+  const ts = lapideGuardada(chave);
   if(!ts) return false;
   /* MENOR, nao "menor ou igual": no empate quem fica e o DADO, nao a
      exclusao. Carimbo igual so acontece entre aparelhos diferentes (dentro
@@ -5170,6 +5185,8 @@ function aplicarLapidesNaArvore(permitirEmMassa){
     /* A assinatura sai junto: sem isso o envio seguinte tentaria apagar na
        nuvem um arquivo que ja nao existe, gastando chamadas a toa. */
     const chave = a.tipo+":"+a.item.id;
+    const regSaiu = mapa.get(chave);
+    if(regSaiu && Array.isArray(regSaiu.pasta) && regSaiu.arquivo) onedriveAnotarNaLeitura(onedriveRaizSimplificado() + "/" + regSaiu.pasta.join("/") + "/" + regSaiu.arquivo, null);
     mapa.delete(chave);
     if(STATE[__assinaturasOneDriveSimples.chaveEstado]) delete STATE[__assinaturasOneDriveSimples.chaveEstado][chave];
     registrarEventoSync("del", chave, a.tipo, 0, true, "excluido em outro aparelho", "");
@@ -5190,6 +5207,95 @@ function idsSincronizaveisDe(tipo, obj){
   else if(tipo==="maquina") maquina(obj); else if(tipo==="tarefa") tarefa(obj);
   else if(tipo==="risco") risco(obj);
   return ids;
+}
+/* =========================================================================
+   VOLTARAM DEPOIS DE EXCLUÍDOS (24/12/2026)
+
+   A marca de exclusão valia 120 dias. Passado o prazo, se a nuvem ainda tinha
+   uma cópia (numa pasta antiga do projeto, por exemplo), o item voltava sozinho
+   — com textos aprovados, pronto para entrar no laudo. Aconteceu com um risco
+   excluído em agosto. Desde então a marca não vence mais: cópia mais antiga que
+   a exclusão é recusada sempre (ver lapideVenceDadosRemotos).
+
+   O que JÁ tinha voltado não é apagado sozinho: aparece aqui, e a pessoa decide
+   item por item. Só entra o que tem exclusão vencida e não foi mexido depois
+   dela — item editado depois da exclusão é trabalho, e continua valendo. */
+function itensQueVoltaram(){
+  const saida = [], m = STATE.exclusoesConfirmadas;
+  if(!m || typeof m !== "object") return saida;
+  const olhar = (tipo, lista, pais)=>{
+    for(const item of (lista||[])){
+      if(!item || !item.id) continue;
+      const chave = tipo + ":" + item.id, ts = lapideGuardada(chave);
+      if(ts && !lapideDe(chave) && !__subarvoreTocadaDepoisDe(tipo, item, ts)){
+        saida.push({ tipo, item, ts, pais, itens:__tamanhoSubarvore(tipo, item) });
+        continue;   // o ramo inteiro é uma decisão só
+      }
+      const f = __lapideFilhos(tipo);
+      if(f) olhar(f.tipo, item[f.campo], pais.concat([item]));
+    }
+  };
+  olhar("projeto", projetosAtivosDoAparelho(), []);
+  return saida;
+}
+const VOLTARAM_ROTULO = { projeto:"Projeto", area:"Área", maquina:"Equipamento", tarefa:"Tarefa", risco:"Risco" };
+function nomeDoItemQueVoltou(tipo, it){
+  if(tipo==="projeto") return it.empresa || it.nome || "Projeto";
+  if(tipo==="area") return it.nome || "Área";
+  if(tipo==="maquina") return nomeMaquinaS(it) || "Equipamento";
+  if(tipo==="tarefa") return valOuOutro(it.tarefa, it.tarefaOutro) || "Tarefa";
+  return nomeRiscoNaTela(it) || "Risco";
+}
+function caminhoDoItemQueVoltou(v){ return v.pais.map((p, i)=> nomeDoItemQueVoltou(["projeto","area","maquina","tarefa"][i], p)).join(" › "); }
+/* Fica: recebe a data de agora, o item e o que dentro dele também tinha sido
+   excluído. Assim vence a exclusão em todos os aparelhos. A decisão vai anotada
+   no próprio item (mantidoEm): só com a data diferente, o envio concluiria que o
+   conteúdo é o mesmo e a decisão não chegaria aos outros. */
+function manterItemQueVoltou(v){
+  const carimbar = (tipo, it)=>{
+    if(lapideGuardada(tipo + ":" + it.id) >= (it.atualizadoEm || it.criadoEm || 0)) it.atualizadoEm = it.mantidoEm = agoraSync();
+    const f = __lapideFilhos(tipo);
+    if(f) (it[f.campo]||[]).forEach(x=> carimbar(f.tipo, x));
+  };
+  carimbar(v.tipo, v.item);
+}
+function tirarItemQueVoltou(v){
+  if(v.tipo==="projeto"){ STATE.projetosSimples = STATE.projetosSimples.filter(p=> p !== v.item); return; }
+  const pai = v.pais[v.pais.length-1], campo = { area:"areas", maquina:"maquinas", tarefa:"tarefas", risco:"riscos" }[v.tipo];
+  pai[campo] = pai[campo].filter(x=> x !== v.item);
+}
+function voltaramHtml(){
+  const lista = itensQueVoltaram();
+  if(!lista.length) return "";
+  const ajuda = ajudaBackupAberta('ajudaVoltaram');
+  const linha = (v)=>{
+    const foto = v.tipo==="risco" ? v.item.foto : (v.tipo==="maquina" ? v.item.fotoGeral : null);
+    const alvo = `'${v.tipo}','${v.item.id}'`, n = v.pais.length ? numeracaoDoProjeto(v.pais[0]) : null;
+    const numero = n ? (n.risco[v.item.id] || n.tar[v.item.id] || n.maq[v.item.id] || "") : "";
+    return `<div style="border-top:1px solid var(--line);padding:10px 0">
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <div class="list-thumb">${foto ? `<img data-mini data-imgref="${imgReg(foto)}">` : ic(v.tipo==="risco" ? 'warn' : 'folder')}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:800;font-size:13.5px;overflow-wrap:anywhere">${numeroCardHtml(numero)}${VOLTARAM_ROTULO[v.tipo]}: ${escapeHtml(nomeDoItemQueVoltou(v.tipo, v.item))}</div>
+          <div style="font-size:12px;color:var(--ink-dim);overflow-wrap:anywhere">${escapeHtml(caminhoDoItemQueVoltou(v))}</div>
+          <div style="font-size:12px;color:var(--ink-dim)">Excluído em ${new Date(v.ts).toLocaleDateString('pt-BR')}${v.itens > 1 ? ` · com ${v.itens - 1} ite${v.itens===2?'m':'ns'} dentro` : ""}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost" style="flex:1;min-width:90px" onclick="App.voltouVer(${alvo})">Ver</button>
+        <button class="btn btn-secondary" style="flex:1;min-width:90px" onclick="App.voltouManter(${alvo})">Manter</button>
+        <button class="btn btn-danger" style="flex:1;min-width:130px" onclick="App.voltouExcluir(${alvo})">Excluir de novo</button>
+      </div>
+    </div>`;
+  };
+  return `<div class="card card-pad" id="cardVoltaram" style="margin-top:8px;border:1.5px solid #E9C46A">
+    <div style="font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px">${ic('warn')} ${lista.length} ite${lista.length===1?'m voltou':'ns voltaram'} depois de excluído${lista.length===1?'':'s'}
+      <button type="button" class="info-btn" onclick="App.alternarAjudaBackup('ajudaVoltaram')" title="Por que voltaram">${ic('info')}</button></div>
+    <div style="font-size:12.5px;color:var(--ink-dim);margin-top:3px">Nada é apagado sozinho: decida um por um. Enquanto estiverem aqui, eles contam no projeto e entram no laudo.</div>
+    <div id="ajudaVoltaram" class="info-box" style="margin:8px 0 0;${ajuda ? '' : 'display:none'}"><b>Por que voltaram:</b> a exclusão valia 120 dias. Depois disso, se ainda havia uma cópia na nuvem, o item entrava de novo. Agora a exclusão não vence mais. <b>Excluir de novo</b> tira daqui, do OneDrive e dos outros aparelhos. <b>Manter</b> deixa o item valendo em todos os aparelhos e tira da lista. <b>Ver</b> abre o item. Exemplo: um risco repetido, excluído em agosto e que voltou em dezembro, deve ser excluído de novo; um que você excluiu por engano, mantenha. Item editado depois da exclusão não aparece aqui, porque a edição vale.</div>
+    ${lista.slice(0, 30).map(linha).join("")}
+    ${lista.length > 30 ? `<div style="font-size:12px;color:var(--ink-dim);margin-top:6px">E mais ${lista.length - 30}: aparecem conforme você decide estes.</div>` : ""}
+  </div>`;
 }
 /* EXCLUIR É UMA PERGUNTA SÓ (05/10/2026).
    Antes, depois do "Excluir este risco?" vinha uma SEGUNDA pergunta — "Apagar
@@ -6287,6 +6393,7 @@ async function onedriveListarFilhosEmLote(caminhos, onLote){
       });
       marcarProgressoSync();
       if(resp.status===429 && tentativas<4){
+        __leituraPausas++;
         const esperaSeg = Number(resp.headers.get("Retry-After")) || (1+tentativas);
         await new Promise(r=>setTimeout(r, esperaSeg*1000));
         tentativas++;
@@ -6321,6 +6428,7 @@ async function onedriveListarFilhosEmLote(caminhos, onLote){
     });
     if(onLote) onLote(Math.min(inicio + ONEDRIVE_BATCH_TAMANHO, caminhos.length), caminhos.length);
   }
+  __leituraUmaAUma += precisamBuscaIndividual.length;
   await executarComConcorrencia(precisamBuscaIndividual, 5, async (caminho) => {
     try{ resultado.set(caminho, await onedriveListarFilhos(caminho)); }
     catch(e){ onedriveMarcarArvoreIncompleta("pasta " + caminho, caminho); resultado.set(caminho, []); }
@@ -6371,6 +6479,165 @@ async function onedriveListarArvore(caminhoPasta, profundidadeRestante, onPasta,
     nivel++;
   }
   return nivelRaiz;
+}
+/* =========================================================================
+   LEITURA ÚNICA DA LISTA DA NUVEM (24/12/2026)
+
+   Caso real: receber 5 MB levou 40 minutos. Ler a lista de pastas da nuvem
+   inteira leva perto de 8 minutos num projeto grande, e "Sincronizar agora"
+   fazia isso no começo, em cada passada de recebimento e de novo no fim. Pior:
+   no Wi-Fi, o número ao lado do botão relia a nuvem inteira a cada 2 minutos,
+   sem esperar a leitura anterior terminar — várias ao mesmo tempo, disputando a
+   conexão e apagando, uma da outra, o aviso de "alguma pasta não respondeu".
+
+   Agora a lista é lida UMA vez por sincronização e reaproveitada na memória:
+   · cada passada e a conta final reclassificam a mesma leitura, sem rede;
+   · o que este aparelho grava ou apaga na nuvem é anotado nela na hora, e no
+     índice guardado; o aviso rápido de mudanças (delta) também é anotado;
+   · o que outro aparelho gravar durante a sincronização chega logo depois
+     dela, pelo aviso rápido, que pergunta só o que mudou;
+   · pasta que não respondeu é relida sozinha, uma vez, em vez de tudo de novo;
+   · leitura em que não dá para confiar (sem login, projeto reativado no meio)
+     não é reaproveitada: vale o comportamento de antes, ler de novo.
+   Nada muda no que decide receber, enviar ou apagar: só de onde vem a lista. */
+let __leituraNuvem = null;          // última leitura boa: { em, fim, arvore, incompleta, falhadas, semCaminho }
+let __leiturasEmCurso = 0;
+let __gravacoesNaLeitura = [];      // o que mudou na nuvem enquanto uma leitura corria
+let __leituraManualVez = 0;         // "Sincronizar agora" interrompe a leitura de fundo que estiver correndo
+let __leituraGeracao = 0;           // muda quando a lista de pastas a ler muda (projeto reativado)
+let __leituraPausas = 0, __leituraUmaAUma = 0;
+let __leituraDeFundoPedida = false;
+const LEITURA_NUVEM_VALIDADE_MS = 45 * 60 * 1000;   // a varredura de 30 min renova; passou disso, não serve mais nem para contar
+const LEITURA_RELER_MAX = 100;
+function onedriveRaizSimplificado(){ return `${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`; }
+/* aoLer(pastasLidas): só a sincronização manual passa — é ela que tem painel. */
+async function onedriveLerNuvem(aoLer){
+  onedriveRevisarAposentadas();
+  if(aoLer) __leituraManualVez++;
+  const vez = __leituraManualVez, geracao = __leituraGeracao, em = Date.now(), raiz = onedriveRaizSimplificado();
+  if(__leiturasEmCurso === 0) __gravacoesNaLeitura = [];
+  const desde = __gravacoesNaLeitura.length;
+  __leiturasEmCurso++;
+  __leituraPausas = 0; __leituraUmaAUma = 0;
+  let nivelVisto = 0, antes = 1, noNivel = 0;
+  const onPasta = (lidas, total, nivel)=>{
+    if(nivel !== nivelVisto){ antes += noNivel; nivelVisto = nivel; }
+    noNivel = lidas;
+    if(vez !== __leituraManualVez){ const e = new Error("leitura interrompida pela sincronização manual"); e.substituida = true; throw e; }
+    if(aoLer) aoLer(antes + noNivel);
+  };
+  try{
+    const arvore = await onedriveListarArvore(raiz, 4, onPasta, onedrivePularNaVarredura);
+    await onedriveRelerPastasQueFalharam(arvore, raiz);
+    /* Projeto reativado no meio: a pasta dele foi pulada. Não se conclui nada
+       desta leitura, igual a uma falha sem pasta conhecida. */
+    if(geracao !== __leituraGeracao) onedriveMarcarArvoreIncompleta("projeto reativado durante a leitura");   // sem caminho: nada se conclui
+    for(let i = desde; i < __gravacoesNaLeitura.length; i++) onedriveAplicarNaArvore(arvore, __gravacoesNaLeitura[i]);
+    const leitura = { em, fim:Date.now(), arvore, incompleta:__arvoreNuvemIncompleta, falhadas:new Set(__pastasNuvemFalhadas), semCaminho:__falhaNuvemSemCaminho };
+    const arquivos = onedriveColetarArquivosDaArvore(arvore);
+    onedriveGuardarIndiceNuvem(arquivos);
+    if(STATE.ui) STATE.ui.leituraNuvem = { em, ms:leitura.fim - em, pastas:antes + noNivel, arquivos:arquivos.size, incompleta:leitura.incompleta, pausas:__leituraPausas, umaAUma:__leituraUmaAUma };
+    if(onedriveLeituraServe(leitura)) __leituraNuvem = leitura;
+    return leitura;
+  }finally{ __leiturasEmCurso--; }
+}
+function onedriveLeituraServe(l){ return !!(l && Array.isArray(l.arvore) && l.arvore.length > 0 && !l.semCaminho); }
+function onedriveLeituraGuardada(){
+  if(__leituraNuvem && Date.now() - __leituraNuvem.em > LEITURA_NUVEM_VALIDADE_MS) __leituraNuvem = null;
+  return __leituraNuvem;
+}
+function onedriveEsquecerLeitura(){ __leituraNuvem = null; __leituraGeracao++; }
+/* Reaproveitar uma leitura é voltar também às falhas DELA: outra listagem (a de
+   configurações, por exemplo) pode ter mexido nas marcas depois. */
+function onedriveUsarLeitura(l){
+  __arvoreNuvemIncompleta = l.incompleta;
+  __pastasNuvemFalhadas = new Set(l.falhadas);
+  __falhaNuvemSemCaminho = l.semCaminho;
+  return l;
+}
+/* Pasta que não respondeu: relê só ela e o que há dentro, uma vez. O que
+   continuar sem responder fica marcado, com as travas de sempre. */
+async function onedriveRelerPastasQueFalharam(arvore, raiz){
+  if(__falhaNuvemSemCaminho || __pastasNuvemFalhadas.size === 0) return;
+  const dentro = String(raiz).toLowerCase() + "/";
+  const falhadas = new Set([...__pastasNuvemFalhadas].filter(p=> p.startsWith(dentro)));
+  if(falhadas.size === 0 || falhadas.size > LEITURA_RELER_MAX) return;
+  const alvos = [];
+  const procurar = (nos, nivel)=>{ for(const no of (nos||[])){
+    if(!no.pasta) continue;
+    if(falhadas.has(String(no.caminho).toLowerCase())) alvos.push({ no, nivel });
+    else procurar(no.filhos, nivel + 1);
+  } };
+  procurar(arvore, 1);
+  if(alvos.length !== falhadas.size) return;
+  const ainda = new Set([...__pastasNuvemFalhadas].filter(p=> !p.startsWith(dentro)));   // falha de outra listagem não é assunto daqui: fica
+  let semCaminho = false;
+  for(const { no, nivel } of alvos){
+    try{
+      const filhos = await onedriveListarArvore(no.caminho, 4 - nivel);
+      __pastasNuvemFalhadas.forEach(p=> ainda.add(p));
+      semCaminho = semCaminho || __falhaNuvemSemCaminho;
+      no.filhos = filhos;
+    }catch(e){ ainda.add(String(no.caminho).toLowerCase()); }
+  }
+  __pastasNuvemFalhadas = ainda;
+  __falhaNuvemSemCaminho = semCaminho;
+  __arvoreNuvemIncompleta = ainda.size > 0 || semCaminho;
+}
+/* Anota na árvore em memória um arquivo gravado (tamanho e versão) ou apagado
+   (tamanho null). O tamanho das pastas acima acompanha: é por ele que se sabe
+   se uma pasta antiga voltou a ser usada. */
+function onedriveAplicarNaArvore(arvore, g){
+  const raiz = onedriveRaizSimplificado() + "/";
+  if(!Array.isArray(arvore) || String(g.caminho).slice(0, raiz.length).toLowerCase() !== raiz.toLowerCase()) return;
+  const partes = g.caminho.slice(raiz.length).split("/"), nome = partes.pop();
+  const igual = (a, b)=> String(a).toLowerCase() === String(b).toLowerCase();
+  let nos = arvore, base = raiz.slice(0, -1);
+  const acima = [];
+  for(const parte of partes){
+    let pasta = nos.find(n=> n.pasta && igual(n.nome, parte));
+    if(!pasta){
+      if(g.tamanho === null) return;
+      pasta = { nome:parte, pasta:true, caminho:base + "/" + parte, tamanho:0, filhos:[] };
+      nos.push(pasta);
+    }
+    if(!Array.isArray(pasta.filhos)) pasta.filhos = [];
+    acima.push(pasta); base = pasta.caminho; nos = pasta.filhos;
+  }
+  const i = nos.findIndex(n=> !n.pasta && igual(n.nome, nome));
+  const eraDe = i >= 0 ? (nos[i].tamanho || 0) : 0;
+  if(g.tamanho === null){
+    if(i < 0) return;
+    nos.splice(i, 1);
+  }else if(i >= 0){
+    if(g.mod && nos[i].mod > g.mod) return;   // a leitura já viu uma gravação mais nova que esta
+    nos[i].tamanho = g.tamanho; nos[i].mod = g.mod || 0;
+  }else nos.push({ nome, pasta:false, caminho:base + "/" + nome, tamanho:g.tamanho, mod:g.mod || 0 });
+  const dif = (g.tamanho || 0) - eraDe;
+  acima.forEach(p=>{ p.tamanho = Math.max(0, (p.tamanho || 0) + dif); });
+}
+function onedriveAnotarNaLeitura(caminho, tamanho, mod){
+  const g = { caminho:String(caminho||""), tamanho, mod:mod || 0 };
+  if(__leiturasEmCurso > 0) __gravacoesNaLeitura.push(g);
+  if(__leituraNuvem) onedriveAplicarNaArvore(__leituraNuvem.arvore, g);
+}
+/* Chamada só depois de a nuvem confirmar a gravação ou a exclusão. */
+function onedriveAnotarGravacao(subpasta, arquivo, tamanho, mod){
+  try{
+    const caminho = `${ONEDRIVE_PASTA_APP}/${subpasta}/${arquivo}`, k = caminho.toLowerCase();
+    if(!k.startsWith(onedriveRaizSimplificado().toLowerCase() + "/")) return;
+    for(const mapa of [__arvoreSimplesCache, __indiceNuvemMapa]) if(mapa){ if(tamanho === null) mapa.delete(k); else mapa.set(k, tamanho); }
+    const guardado = STATE.oneDriveIndiceNuvem && STATE.oneDriveIndiceNuvem.arquivos;
+    if(guardado){ if(tamanho === null) delete guardado[k]; else guardado[k] = tamanho; }
+    onedriveAnotarNaLeitura(caminho, tamanho, mod);
+  }catch(e){ /* só deixa de poupar uma leitura; a próxima varredura acerta */ }
+}
+function textoLeituraNuvem(){
+  const r = STATE.ui && STATE.ui.leituraNuvem;
+  if(!r) return "nenhuma nesta versão";
+  const s = Math.round((r.ms||0) / 1000);
+  return fmtQuandoSync(r.em) + " — " + r.pastas + " pastas e " + r.arquivos + " arquivos em " + (s >= 60 ? Math.floor(s/60) + " min " : "") + (s % 60) + " s"
+    + " · pausas pedidas pela Microsoft: " + (r.pausas||0) + " · pastas lidas uma a uma: " + (r.umaAUma||0) + (r.incompleta ? " · alguma pasta não respondeu" : "");
 }
 /* Percorre a árvore já buscada (em memória, sem mais chamadas de rede) e
    separa o que é novo (não existe neste aparelho) em duas listas: pequeno
@@ -8044,13 +8311,15 @@ function onedriveEstaEmWifi(){
    gravação, só faz o trabalho e devolve o que aconteceu. Quem chama decide
    se repete (para reconstruir hierarquias em várias camadas de uma vez) ou
    para por aqui. */
-async function sincronizarDownloadOneDriveUmaPassada(onProgresso){
+/* leituraPronta (opcional): lista da nuvem já lida nesta sincronização. Sem ela,
+   lê a nuvem, como sempre. Ver LEITURA ÚNICA DA LISTA DA NUVEM. */
+async function sincronizarDownloadOneDriveUmaPassada(onProgresso, leituraPronta){
   if(!getOneDriveConta()) return { mesclados:0, erro:false };
   try{
-    onedriveRevisarAposentadas();
-    const inicioPassada = Date.now();
-    const arvore = await onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4, undefined, onedrivePularNaVarredura);
-    const varreduraInteira = !__arvoreNuvemIncompleta;
+    const leitura = leituraPronta ? onedriveUsarLeitura(leituraPronta) : await onedriveLerNuvem();
+    const inicioPassada = leitura.em;
+    const arvore = leitura.arvore;
+    const varreduraInteira = !leitura.incompleta;
     const { pequenos, grandes, conferir } = onedriveClassificarNovosSimples(arvore);
     __conferirFila = conferir || [];
     const propostas = pequenos.concat(grandes, __conferirFila);
@@ -8126,7 +8395,7 @@ async function sincronizarDownloadOneDriveUmaPassada(onProgresso){
     STATE.oneDrivePendentes = pendentesRestantes;
     return { mesclados, erro:false };
   }catch(e){
-    registrarFalhaVarredura("receber (varredura completa)", e);
+    if(!(e && e.substituida)) registrarFalhaVarredura("receber (varredura completa)", e);
     return { mesclados:0, erro:true };
   }
 }
@@ -8620,6 +8889,13 @@ function renderProgresso(){
   __ultimoRenderProgressoEm = agora;
   render();
 }
+/* App reaberto no Wi-Fi com "N para receber" na tela, de uma leitura que não está
+   mais na memória: lê a nuvem uma vez, para receber e acertar o número. */
+function onedrivePrecisaLerAoAbrir(){
+  if(__leituraNuvem || __leituraDeFundoPedida || !onedriveEstaEmWifi()) return false;
+  __leituraDeFundoPedida = true;
+  return ((STATE.oneDriveStatusPendente || {}).totalReceber || 0) > 0;
+}
 let __downloadAutoRodando = false;
 async function sincronizarDownloadOneDrive(){
   if(__downloadAutoRodando) return; // já tem uma varredura em andamento — evita duas em paralelo
@@ -8632,7 +8908,8 @@ async function sincronizarDownloadOneDrive(){
     let usouVarreduraCompleta = false;
     const link = onedriveDeltaLerLink();
     const precisaFullScanSeguranca = !STATE.ultimoFullScanSegurancaEm || (Date.now() - STATE.ultimoFullScanSegurancaEm > INTERVALO_FULLSCAN_SEGURANCA_MS)
-      || Object.keys(STATE.oneDriveReceberPrimeiro || {}).length > 0;   // projeto reativado: recebe por inteiro antes de enviar
+      || Object.keys(STATE.oneDriveReceberPrimeiro || {}).length > 0   // projeto reativado: recebe por inteiro antes de enviar
+      || onedrivePrecisaLerAoAbrir();
 
     if(!link || precisaFullScanSeguranca){
       // Sem marcador ainda (primeira vez / conta trocada / marcador perdido),
@@ -8682,6 +8959,7 @@ async function sincronizarDownloadOneDrive(){
         // recebe tudo que foi anunciado e é gravada NO MESMO dbSet que
         // antecede o avanço do marcador — só então o marcador anda.
         const relevantes = r.itens.map(onedriveDeltaItemParaCaminho).filter(Boolean);
+        relevantes.forEach(rel=> onedriveAnotarNaLeitura(rel.caminho, rel.tamanho, rel.mod));   // a leitura guardada acompanha
         if(relevantes.length>0){
           if(!Array.isArray(STATE.oneDriveDeltaFila)) STATE.oneDriveDeltaFila = [];
           for(const rel of relevantes){
@@ -8759,6 +9037,10 @@ async function onedriveBaixarFotosDeItem(itemId){
        (pasta repetida). Agora procura de verdade e só depois diz o que achou. */
     if(!getOneDriveConta()){
       toast("O OneDrive não está conectado neste aparelho — conecte para baixar as fotos deste item.", false);
+      return;
+    }
+    if(__sincronizandoAgora){
+      toast("A sincronização em andamento já está lendo a nuvem. Quando terminar, toque de novo na foto.", false);
       return;
     }
     toast("Procurando as fotos deste item na nuvem…");
@@ -9638,11 +9920,16 @@ function onedriveDiagnosticoTexto(){
   l.push("QUARENTENA (" + d.quarentena.length + ")");
   d.quarentena.slice(0,30).forEach(x=> l.push("  · " + x.nome + " — " + x.motivo));
   l.push("");
+  const voltaram = itensQueVoltaram();
+  l.push("VOLTARAM DEPOIS DE EXCLUIDOS (" + voltaram.length + ") · exclusoes guardadas: " + Object.keys(STATE.exclusoesConfirmadas || {}).length);
+  voltaram.slice(0,30).forEach(v=> l.push("  · [" + v.tipo + "] " + caminhoDoItemQueVoltou(v) + " › " + nomeDoItemQueVoltou(v.tipo, v.item) + " — excluido em " + fmtQuandoSync(v.ts) + (v.itens > 1 ? " — " + (v.itens - 1) + " item(ns) dentro" : "")));
+  l.push("");
   l.push("ITENS DUPLICADOS (" + d.totalDuplicadas + ")");
   d.duplicadas.forEach(x=>{ l.push("  · " + x.nome + " — " + x.motivo); l.push("      " + x.detalhe); });
   l.push("");
   l.push("ULTIMA SINCRONIZACAO: " + d.ultimaSync);
   l.push("ULTIMA VERIFICACAO COMPLETA DA NUVEM: " + (STATE.ultimoFullScanSegurancaEm ? fmtQuandoSync(STATE.ultimoFullScanSegurancaEm) : "nunca"));
+  l.push("ULTIMA LEITURA DA LISTA DA NUVEM: " + textoLeituraNuvem());
   l.push("ULTIMA FALHA DA VERIFICACAO: " + textoFalhaVarredura());
   l.push("HISTORICO (" + d.eventosNoLog + " eventos guardados): " + d.enviosOk + " envio(s) com sucesso, " + d.enviosFalha + " falha(s)");
   l.push("");
@@ -9805,12 +10092,13 @@ function onedriveStatusPendenteHtml(){
     <div style="font-size:10.5px;color:var(--ink-faint);margin-top:2px">envio conferido agora · nuvem verificada ${carimbo}</div>
   </div>`;
 }
-async function onedriveEstimarPendentesDownload(){
+/* leituraPronta: conta sobre uma lista já lida, sem rede. aoLer: só a
+   sincronização manual passa, para mostrar quantas pastas já leu. */
+async function onedriveEstimarPendentesDownload(leituraPronta, aoLer){
   if(!getOneDriveConta()) return { pequenos:[], grandes:[], erro:false, camadaIncompleta:false, arvore:null };
   try{
-    onedriveRevisarAposentadas();
-    const arvore = await onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4, undefined, onedrivePularNaVarredura);
-    onedriveGuardarIndiceNuvem(onedriveColetarArquivosDaArvore(arvore)); // mantém o índice fresco também no ciclo automático
+    const leitura = leituraPronta ? onedriveUsarLeitura(leituraPronta) : await onedriveLerNuvem(aoLer);   // a leitura guarda o índice da nuvem
+    const arvore = leitura.arvore;
     const classificado = onedriveClassificarNovosSimples(arvore);
     // Se existe Projeto ou Área ainda não conhecidos por este aparelho, tudo o
     // que está "dentro" deles (Máquinas, Tarefas, Riscos) ainda não pôde ser
@@ -9820,8 +10108,11 @@ async function onedriveEstimarPendentesDownload(){
     // é sempre parcial até o Projeto/Área existirem aqui.
     const camadaIncompleta = classificado.pequenos.some(i=>i.tipo==='projeto'||i.tipo==='area')
       || classificado.grandes.some(i=>i.tipo==='projeto'||i.tipo==='area');
-    return { ...classificado, erro:false, camadaIncompleta, arvore };
-  }catch(e){ registrarFalhaVarredura("verificar o que há de novo", e); return { pequenos:[], grandes:[], erro:true, camadaIncompleta:false, arvore:null }; }
+    return { ...classificado, erro:false, camadaIncompleta, arvore, leitura, em:leitura.em };
+  }catch(e){
+    if(e && e.substituida) return { pequenos:[], grandes:[], erro:true, substituida:true, camadaIncompleta:false, arvore:null };
+    registrarFalhaVarredura("verificar o que há de novo", e); return { pequenos:[], grandes:[], erro:true, camadaIncompleta:false, arvore:null };
+  }
 }
 /* RECONCILIAÇÃO (autocura do envio) — compara o que este aparelho ACHA que já
    enviou (assinaturas) com o que REALMENTE existe na nuvem (a árvore já
@@ -10156,7 +10447,7 @@ function onedriveSalvarStatusPendente(upload, download){
     atualizarPorTipo,
     fotosEnviar: { qtd: fotosEnviarEstim.totalItens, bytes: fotosEnviarEstim.totalBytes },
     fotosReceber: { qtd: download.grandes.length, bytes: bytesFotos },
-    verificadoEm: Date.now()
+    verificadoEm: download.em || Date.now()   // hora em que a nuvem foi lida, não a da conta
   };
   dbSet(STATE);
 }
@@ -10164,13 +10455,22 @@ function onedriveSalvarStatusPendente(upload, download){
    no Wi-Fi (chamada pelo ciclo periódico de 2 min) — mantém o texto ao lado
    do botão sempre atualizado sem gastar dados móveis pra isso. Fora do
    Wi-Fi, esse texto só se atualiza quando a pessoa realmente tocar em
-   "Sincronizar agora". */
+   "Sincronizar agora".
+   Desde 24/12/2026 não lê a nuvem: refaz a conta sobre a última leitura
+   guardada (ver LEITURA ÚNICA). Quem lê é a varredura de 30 minutos e o botão.
+   Com uma leitura correndo, espera a próxima vez; sem novidade, não grava. */
+let __statusContado = "";
 async function onedriveAtualizarStatusPendenteSeWifi(){
-  if(!getOneDriveConta() || !onedriveEstaEmWifi() || __sincronizandoAgora) return;
+  if(!getOneDriveConta() || !onedriveEstaEmWifi() || __sincronizandoAgora || __leiturasEmCurso > 0) return;
+  const leitura = onedriveLeituraGuardada();
+  if(!leitura) return;
   try{
     const upload = onedriveEstimarPendentesUpload();
-    const download = await onedriveEstimarPendentesDownload();
-    if(!download.erro){ onedriveSalvarStatusPendente(upload, download); renderAdiavelSeDigitando(); }
+    const marcas = { incompleta:__arvoreNuvemIncompleta, falhadas:__pastasNuvemFalhadas, semCaminho:__falhaNuvemSemCaminho };
+    const download = await onedriveEstimarPendentesDownload(leitura);
+    const conta = [leitura.em, upload.totalItens, upload.totalBytes, download.pequenos.length, download.grandes.length, (download.abaixo||{}).textos].join("|");
+    if(!download.erro && conta !== __statusContado){ __statusContado = conta; onedriveSalvarStatusPendente(upload, download); renderAdiavelSeDigitando(); }
+    onedriveUsarLeitura(marcas);
   }catch(e){}
 }
 /* Botão "Sincronizar agora": força upload + download imediatamente, em vez de
@@ -10369,7 +10669,7 @@ function syncPainelHtml(){
   let topo, nadaPendente = false;
   if(emAndamento){
     const p = __syncProgresso;
-    const rotulos = { enviando:"Enviando alterações", recebendo:"Recebendo alterações", fotos:"Baixando fotos", conferindo:"Conferindo versões" };
+    const rotulos = { lendo:"Lendo a lista da nuvem", enviando:"Enviando alterações", recebendo:"Recebendo alterações", fotos:"Baixando fotos", conferindo:"Conferindo versões" };
     const rotulo = rotulos[p.fase] || "Sincronizando";
     const temTotal = p.totalItens != null && p.totalItens > 0;
     const pct = temTotal ? Math.min(100, Math.round((p.itemAtual/p.totalItens)*100)) : null;
@@ -10380,12 +10680,13 @@ function syncPainelHtml(){
        cheia fazia parecer concluída e travada, que é exatamente o oposto do
        que está acontecendo. */
     topo = `<div style="font-weight:800;font-size:14px;display:flex;align-items:center;gap:7px">
-        <span class="btn-spinner" style="border-top-color:var(--accent)"></span>${rotulo}${pct!=null? " · "+pct+"%" : "…"}
-      </div>
+        <span class="btn-spinner" style="border-top-color:var(--accent)"></span>${rotulo}${pct!=null? " · "+pct+"%" : "…"}${p.fase==='lendo' ? ` <button type="button" class="info-btn" onclick="App.alternarAjudaBackup('ajudaLendoNuvem')" title="O que é ler a lista da nuvem">${ic('info')}</button>` : ""}
+      </div>${p.fase==='lendo' ? `<div id="ajudaLendoNuvem" class="info-box" style="margin:6px 0 0;${ajudaBackupAberta('ajudaLendoNuvem') ? '' : 'display:none'}"><b>O que é:</b> antes de enviar e receber, o app confere pasta por pasta o que existe na nuvem. Ainda não está baixando nada. É uma vez só por sincronização. Exemplo: um projeto com 3 mil pastas leva alguns minutos aqui, mesmo que só falte receber uma foto.</div>` : ""}
       <div class="sync-progresso-trilha${pct==null?' sync-progresso-indeterminado':''}" style="margin:8px 0 6px"><div class="sync-progresso-barra" style="${pct!=null?`width:${pct}%`:''}"></div></div>
       <div style="font-size:12px;color:var(--ink-dim)">${
         temTotal ? `${Math.min(p.itemAtual,p.totalItens)} de ${p.totalItens} · ${fmtBytes(p.bytesFeitos)} de ${fmtBytes(p.bytesTotal)}${tempo? ` · falta ${tempo}`:""}`
-                 : `${p.itemAtual} ite${p.itemAtual===1?'m':'ns'} · ${fmtBytes(p.bytesFeitos)}`
+                 : (p.fase==='lendo' ? `${p.itemAtual} pasta${p.itemAtual===1?' lida':'s lidas'}${(STATE.ui.leituraNuvem||{}).pastas ? ` · da última vez foram ${STATE.ui.leituraNuvem.pastas}` : ""}`
+                 : `${p.itemAtual} ite${p.itemAtual===1?'m':'ns'} · ${fmtBytes(p.bytesFeitos)}`)
       }</div>`;
   }else{
     const up = onedriveEstimativaEnvioComMemo();
@@ -10502,6 +10803,7 @@ async function onedriveSincronizarAgora(){
   marcarProgressoSync();
   manterTelaAcesa();
   render(); // mostra o ícone girando e desativa o botão, para ficar claro que algo está acontecendo
+  let terminou = false;
   try{
     // 90s SEM NENHUM avanço é considerado travado — não é um tempo total fixo:
     // um projeto grande, que legitimamente demora vários minutos porque tem
@@ -10523,8 +10825,16 @@ async function onedriveSincronizarAgora(){
        decide o que "faltou na nuvem" e precisa voltar. Se as exclusões ainda
        não tiverem chegado, ela reenviaria o que foi apagado de propósito. */
     await onedriveSincronizarLapides(true);
-    const download = await onedriveEstimarPendentesDownload();
+    __syncProgresso = { fase:'lendo', itemAtual:0, totalItens:null, bytesFeitos:0, bytesTotal:null };
+    render();
+    const download = await onedriveEstimarPendentesDownload(null, (pastas)=>{
+      if(__syncProgresso && __syncProgresso.fase==='lendo'){ __syncProgresso.itemAtual = pastas; renderProgresso(); }
+    });
+    if(download.substituida) return;   // outra sincronização manual assumiu
+    __syncProgresso = null;
     marcarProgressoSync();
+    /* A MESMA leitura serve às passadas e à conta final — ver LEITURA ÚNICA. */
+    const leitura = onedriveLeituraServe(download.leitura) ? download.leitura : null;
     // AUTOCURA: antes de contar o que falta enviar, confere item por item se o
     // que este aparelho acha que já enviou REALMENTE existe na nuvem. O que
     // estiver faltando lá (envio antigo que falhou sem aviso, arquivo apagado
@@ -10554,6 +10864,8 @@ async function onedriveSincronizarAgora(){
     const totalBytesGeral = upload.totalBytes + bytesFotosPendentes;
 
     if(totalBytesGeral===0 && download.pequenos.length===0 && !(download.conferir||[]).length){
+      if(leitura && !leitura.incompleta) STATE.ultimoFullScanSegurancaEm = Date.now();
+      terminou = true;
       toast("Já está tudo sincronizado");
       return;
     }
@@ -10626,7 +10938,7 @@ async function onedriveSincronizarAgora(){
         if(g && g.feito < g.total){ g.feito++; g.bytesFeitos = (g.bytesFeitos||0) + (bytesItem||0); }
         marcarProgressoSync();
         renderProgresso();
-      });
+      }, leitura);
       totalRecebidoTexto += r.mesclados;
       ultimaPassadaComErro = r.erro;
       passadas++;
@@ -10696,8 +11008,11 @@ async function onedriveSincronizarAgora(){
     syncFecharMedicaoVelocidade(__syncIniciadoEm); // aprende a velocidade desta rede para estimar tempo depois
     try{
       const uploadFinal = onedriveEstimarPendentesUpload();
-      const downloadFinal = await onedriveEstimarPendentesDownload();
+      const downloadFinal = await onedriveEstimarPendentesDownload(leitura);
       marcarProgressoSync();
+      /* Leu tudo e recebeu tudo: vale como a verificação completa de 30 em 30
+         minutos, que senão leria a nuvem inteira de novo logo em seguida. */
+      if(leitura && !leitura.incompleta && !ultimaPassadaComErro) STATE.ultimoFullScanSegurancaEm = Date.now();
       if(!downloadFinal.erro) onedriveSalvarStatusPendente(uploadFinal, downloadFinal);
     }catch(e){}
     if(__falhasEnvioNaSync>0){
@@ -10706,6 +11021,7 @@ async function onedriveSincronizarAgora(){
       // próxima tentativa (a reconciliação garante que nada é esquecido).
       toast(`Atenção: ${__falhasEnvioNaSync} ite${__falhasEnvioNaSync===1?'m não conseguiu':'ns não conseguiram'} subir agora${__ultimoMotivoFalhaEnvio?` (motivo: ${__ultimoMotivoFalhaEnvio})`:''}. Eles continuam na fila e sobem na próxima sincronização.`, false);
     }
+    terminou = true;
     toast(resumo.length ? `Sincronização concluída — ${resumo.join(', ')}` : "Sincronização concluída");
     })(), 90000);
   }catch(e){
@@ -10729,6 +11045,9 @@ async function onedriveSincronizarAgora(){
     __arvoreSimplesCache = null;
     liberarTelaAcesa();
     render();
+    /* O que outro aparelho gravou DURANTE esta sincronização chega agora, pelo
+       aviso rápido, que só pergunta o que mudou. Cancelada ou interrompida, não. */
+    if(terminou) setTimeout(()=>{ sincronizarDownloadOneDrive(); }, 0);
   }
 }
 /* Aparelho novo, sem NENHUM projeto local: como o Projeto em si não tem arquivo
@@ -12561,11 +12880,11 @@ function syncProgressoHtml(){
   if(!__syncProgresso) return "";
   const p = __syncProgresso;
   const mb = (bytes) => (bytes/1024/1024).toFixed(1);
-  const rotulos = { enviando:"Enviando", recebendo:"Recebendo", fotos:"Baixando fotos" };
+  const rotulos = { lendo:"Lendo a nuvem", enviando:"Enviando", recebendo:"Recebendo", fotos:"Baixando fotos" };
   const rotulo = rotulos[p.fase] || "Sincronizando";
   if(p.totalItens==null){
     return `<div class="sync-progresso sync-progresso-indeterminado">
-      <div class="sync-progresso-texto"><span>${rotulo}…</span><span>${p.itemAtual} item${p.itemAtual===1?'':'s'} · ${fmtBytes(p.bytesFeitos)}</span></div>
+      <div class="sync-progresso-texto"><span>${rotulo}…</span><span>${p.fase==='lendo' ? `${p.itemAtual} pasta${p.itemAtual===1?'':'s'}` : `${p.itemAtual} item${p.itemAtual===1?'':'s'} · ${fmtBytes(p.bytesFeitos)}`}</span></div>
       <div class="sync-progresso-trilha"><div class="sync-progresso-barra"></div></div>
     </div>`;
   }
@@ -12591,6 +12910,10 @@ function chipSyncHtml(){
   /* Exclusão de outro aparelho segurada pelo freio de massa: fica no selo até concluir. */
   if(oneDriveOk && falhasEnvio === 0 && __exclusoesSegurasItens > 0 && __syncStatusAtual !== "erro"){
     return `<button class="syncbadge alerta" id="syncChip" onclick="App.exclusoesSegurasPerguntar()" title="Outro aparelho excluiu ${__exclusoesSegurasItens} item(ns); por segurança não foi aplicado sozinho — toque para decidir">${ic('warn')}<span>${__exclusoesSegurasItens} exclusões a confirmar</span></button>`;
+  }
+  const voltaram = (oneDriveOk && falhasEnvio === 0 && __syncStatusAtual !== "erro") ? itensQueVoltaram().length : 0;
+  if(voltaram > 0){
+    return `<button class="syncbadge alerta" id="syncChip" onclick="App.irParaConfigBackup()" title="${voltaram} item(ns) que você tinha excluído voltaram da nuvem — toque para decidir">${ic('warn')}<span>${voltaram} excluído${voltaram===1?' voltou':'s voltaram'}</span></button>`;
   }
   const chipFalhas = `<button class="syncbadge alerta" id="syncChip" onclick="App.irParaConfigBackup()" title="${falhasEnvio} item(ns) não conseguiram subir — toque para ver o diagnóstico">${ic('warn')}<span>${falhasEnvio} sem enviar</span></button>`;
   if(__syncStatusAtual==="nao-suportado"){
@@ -24420,14 +24743,11 @@ function aplicarPacoteLapides(pacote){
   if(!STATE.exclusoesConfirmadas || typeof STATE.exclusoesConfirmadas !== "object") STATE.exclusoesConfirmadas = {};
   const minhas = STATE.exclusoesConfirmadas;
   const remotas = (pacote.lapides && typeof pacote.lapides === "object") ? pacote.lapides : {};
-  const agora = Date.now();
   let mudou = false;
   for(const chave in remotas){
     const ts = remotas[chave];
     if(typeof ts !== "number" || !ts) continue;
-    // Lápide vencida (mais de 120 dias) não entra: passado esse tempo todos os
-    // aparelhos já sincronizaram, e guardá-la para sempre só faria a lista crescer.
-    if(agora - ts > LAPIDE_VALIDADE_MS) continue;
+    // Entra com qualquer idade: ver A RECUSA NÃO VENCE.
     if(ts > (minhas[chave] || 0)){ minhas[chave] = ts; registrarCarimboVisto(ts); mudou = true; }
   }
   const faltaNoRemoto = Object.keys(minhas).some(k=>!(k in remotas));
@@ -24452,12 +24772,16 @@ async function onedriveSincronizarLapides(forcar){
       if(ts > remotoTs){ remotoTs = ts; remotoNome = f.nome; }
     });
     let removidos = 0;
-    if(remotoTs > getLapidesSyncEm() && remotoNome){
+    /* Uma vez por aparelho: relê a lista da nuvem mesmo que não seja mais nova,
+       porque a versão antiga daqui podia já ter descartado as exclusões vencidas. */
+    const relerAntigas = !STATE.ui.exclusoesAntigasRelidas;
+    if((remotoTs > getLapidesSyncEm() || relerAntigas) && remotoNome){
       const texto = await onedriveBaixarTexto(`${pasta}/${remotoNome}`);
       if(texto){
         try{
           const r = aplicarPacoteLapides(JSON.parse(texto));
-          STATE.ui.lapidesSyncEm = remotoTs;
+          STATE.ui.exclusoesAntigasRelidas = true;
+          STATE.ui.lapidesSyncEm = Math.max(remotoTs, getLapidesSyncEm());
           registrarCarimboVisto(remotoTs);
           if(r.mudou){
             marcarAlterado();
@@ -32258,6 +32582,7 @@ function screenSimplesConfigBackup(){
   <button class="btn btn-danger btn-block" style="margin-top:8px" onclick="App.onedriveDesconectar()">${ic('trash')} Desconectar OneDrive deste aparelho</button>
   ` : getOneDriveConta() ? `
   ${syncPainelHtml()}
+  ${voltaramHtml()}
   <button class="btn btn-onedrive btn-block${__sincronizandoAgora?' btn-sincronizando':''}" style="margin-top:8px" ${__sincronizandoAgora?'disabled':''} onclick="App.onedriveSincronizarAgora()">${ic('onedrive')} ${__sincronizandoAgora?'Sincronizando…':'Sincronizar agora'}</button>
   ${(STATE.oneDrivePendentes||[]).length>0 ? `
   <button class="btn btn-secondary btn-block${__sincronizandoAgora?' btn-sincronizando':''}" style="margin-top:8px" ${__sincronizandoAgora?'disabled':''} onclick="App.onedriveBaixarPendentesConfirmar()">${ic('gallery')} ${(__sincronizandoAgora && __syncProgresso && __syncProgresso.fase==='fotos') ? 'Baixando…' : `Baixar ${STATE.oneDrivePendentes.length} ${STATE.oneDrivePendentes.length===1?'item':'itens'} com fotos (${(STATE.oneDrivePendentes.reduce((s,p)=>s+(p.tamanho||0),0)/1024/1024).toFixed(1)} MB)`}</button>
@@ -35064,6 +35389,37 @@ const App = {
   onedriveBaixarFotosDeItem,
   onedriveVerificarBootstrapNovoDispositivo,
   onedriveSincronizarAgora,
+  /* Voltaram depois de excluídos — ver itensQueVoltaram. */
+  voltouAchar(tipo, id){
+    const v = itensQueVoltaram().find(x=> x.tipo===tipo && x.item.id===id);
+    if(!v){ toast("Este item já saiu da lista."); render(); }
+    return v || null;
+  },
+  voltouVer(tipo, id){
+    const v = App.voltouAchar(tipo, id);
+    if(!v) return;
+    const [p, a, m, t] = v.pais.concat([v.item]);
+    STATE.modulo = "simplificado";   // esta tela também abre pelo módulo de linhas de vida
+    if(tipo==="projeto") return go("simples-areas", { projetoSId:p.id, areaSId:null, maquinaSId:null, tarefaSId:null });
+    if(tipo==="area") return go("simples-maquinas", { projetoSId:p.id, areaSId:a.id, maquinaSId:null, tarefaSId:null });
+    if(tipo==="maquina") return go("simples-tarefas", { projetoSId:p.id, areaSId:a.id, maquinaSId:m.id, tarefaSId:null });
+    go("simples-riscos", { projetoSId:p.id, areaSId:a.id, maquinaSId:m.id, tarefaSId:t.id });
+    if(tipo==="risco") App.abrirModalRiscoS(v.item.id, t.id);
+  },
+  voltouManter(tipo, id){
+    const v = App.voltouAchar(tipo, id);
+    if(!v) return;
+    manterItemQueVoltou(v);
+    marcarAlterado(); render(); toast("Mantido. Continua valendo em todos os aparelhos.");
+  },
+  voltouExcluir(tipo, id){
+    const v = App.voltouAchar(tipo, id);
+    if(!v) return;
+    if(!confirmarExclusao(`Excluir de novo "${nomeDoItemQueVoltou(tipo, v.item)}"${v.itens > 1 ? ` e tudo dentro dele (${v.itens - 1} ite${v.itens===2?'m':'ns'})` : ""}?`)) return;
+    apagarTambemNaNuvem(idsSincronizaveisDe(tipo, v.item));
+    tirarItemQueVoltou(v);
+    marcarAlterado(); render(); toast("Excluído de novo");
+  },
   /* Toque no selo "N exclusões a confirmar": pergunta e, se confirmado, roda a
      sincronização manual, que aplica as exclusões seguradas (forcar = true). */
   async exclusoesSegurasPerguntar(){
@@ -36392,6 +36748,7 @@ Devolver agora?`)) return;
        completa, que acontece no ciclo seguinte. */
     STATE.oneDriveIndiceNuvem = null;
     __indiceNuvemMapa = null; __indiceNuvemMapaEm = 0;
+    onedriveEsquecerLeitura();   // a lista em memória também foi lida sem esta pasta
     /* Primeiro recebe, depois envia — ver onedriveEsperandoReceber. */
     if(!STATE.oneDriveReceberPrimeiro || typeof STATE.oneDriveReceberPrimeiro !== "object") STATE.oneDriveReceberPrimeiro = {};
     STATE.oneDriveReceberPrimeiro[String(id)] = Date.now();

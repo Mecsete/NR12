@@ -243,7 +243,7 @@ vm.runInContext("setIAApiKey('k')", ctx);
 /* lapides de exclusao que viajam entre aparelhos, extraidas do arquivo entregue */
 vm.runInContext(constante("LAPIDE_VALIDADE_MS"), ctx);
 vm.runInContext("var __lapidesSyncUltimaVerificacao = 0;", ctx);
-[ "registrarLapidesExclusao","exclusaoConfirmadaPeloUsuario","lapideDe","lapideVenceDadosRemotos",
+[ "registrarLapidesExclusao","exclusaoConfirmadaPeloUsuario","lapideGuardada","lapideDe","lapideVenceDadosRemotos",
   "__lapideFilhos","__subarvoreTocadaDepoisDe","__tamanhoSubarvore","__lapidesRemoviveis",
   "idsSincronizaveisDe","getLapidesSyncEm","marcarLapidesAlteradas",
   "montarPacoteLapides","aplicarPacoteLapides"
@@ -4968,7 +4968,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
        Sem STATE.exclusoesConfirmadas preenchido elas devolvem "não há lápide",
        que é o cenário deste grupo — mas agora é o código real decidindo. */
     vm.runInContext(constante("LAPIDE_VALIDADE_MS"), ctxS);
-    ["exclusaoConfirmadaPeloUsuario","lapideDe","lapideVenceDadosRemotos"]
+    ["exclusaoConfirmadaPeloUsuario","lapideGuardada","lapideDe","lapideVenceDadosRemotos"]
       .forEach(n=> vm.runInContext(funcao(n), ctxS));
     /* nomeArquivoSeguro entra à mão: a regex dele tem aspas dentro da classe
        de caracteres e o extrator funcao() acima para no lugar errado. */
@@ -5300,7 +5300,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     vm.runInContext(constante("LAPIDE_VALIDADE_MS"), ctxR);
     ["onedriveCarregarAssinaturas","onedriveColetarArquivosDaArvore","onedriveReconciliarComArvore",
      "__areaDoItemNuvem","__areaTeveFalhaNaListagem",
-     "lapideDe","lapideVenceDadosRemotos"]
+     "lapideGuardada","lapideDe","lapideVenceDadosRemotos"]
       .forEach(n=> vm.runInContext(funcao(n), ctxR));
     vm.runInContext(`function listarItensSincronizaveisSimples(){ return [
       { id:"risco:r1", tipo:"risco", atualizadoEm:1, pasta:["Proj","AreaOk","Maq","Tar"], arquivo:"risco_r1.json", dados:{} },
@@ -5857,11 +5857,20 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     L("aplicarPacoteLapides(__pac)");
     eq(STATE.exclusoesConfirmadas["risco:r1"], AGORA, "um pacote velho não pode fazer o carimbo voltar");
   });
-  t("pacote vencido não ressuscita lápide antiga", ()=>{
+  /* 24/12/2026: a regra mudou de propósito. Antes a exclusão de mais de 120 dias
+     era descartada, e o item excluído voltava da cópia que sobrou na nuvem. */
+  t("exclusão de 200 dias continua recusando cópia velha, mas não autoriza apagar nada", ()=>{
     lapidesLimpas();
-    ctx.__pac = { lapides: { "risco:velho": Date.now() - (200*24*60*60*1000) } };
+    const velha = Date.now() - (200*24*60*60*1000);
+    ctx.__pac = { lapides: { "risco:velho": velha } };
     L("aplicarPacoteLapides(__pac)");
-    ok(!STATE.exclusoesConfirmadas["risco:velho"], "lápide de 200 dias voltaria a valer");
+    eq(STATE.exclusoesConfirmadas["risco:velho"], velha, "a exclusão antiga foi descartada");
+    ok(L('lapideVenceDadosRemotos("risco:velho", { atualizadoEm: ' + (velha - 1000) + ' })'), "a cópia velha entraria de novo");
+    ok(!L('lapideVenceDadosRemotos("risco:velho", { atualizadoEm: ' + (velha + 1000) + ' })'), "edição depois da exclusão tem de valer");
+    eq(L('lapideDe("risco:velho")'), 0, "passados 120 dias ela não pode autorizar remoção automática");
+    ok(!L('exclusaoConfirmadaPeloUsuario("risco:velho")'));
+    L('registrarLapidesExclusao(["risco:novo"])');
+    ok(STATE.exclusoesConfirmadas["risco:velho"] === velha, "excluir outra coisa limpava a lista");
   });
   t("apagar um item também apaga na nuvem tudo que estava dentro dele", ()=>{
     const area = { id:"a1", maquinas:[{ id:"m1", tarefas:[{ id:"t1", riscos:[{id:"r1"}] }] }] };
@@ -10774,8 +10783,10 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("a varredura da nuvem nao abre a pasta do projeto arquivado", ()=>{
       ok(funcao("onedriveListarArvore").indexOf("n.pasta && !(pularNo && pularNo(n))") > 0,
          "sem o filtro, a subarvore inteira continua sendo listada — e e a listagem que gasta rede");
-      eq((HTML.match(/onedriveListarArvore\(`\$\{ONEDRIVE_PASTA_APP\}\/\$\{SUBPASTA_BACKUP\}\/Simplificado`, 4, undefined, onedrivePularNaVarredura\)/g)||[]).length, 2,
-         "os DOIS caminhos de sincronizacao (baixar e contar) precisam do filtro");
+      /* 24/12/2026: a lista da nuvem passou a ser lida num lugar só, e baixar e contar usam essa leitura. */
+      ok(funcao("onedriveLerNuvem").indexOf("await onedriveListarArvore(raiz, 4, onPasta, onedrivePularNaVarredura)") > 0, "a leitura da nuvem precisa do filtro");
+      ["sincronizarDownloadOneDriveUmaPassada","onedriveEstimarPendentesDownload"].forEach(n=>
+        ok(funcao(n).indexOf("onedriveListarArvore(") < 0 && funcao(n).indexOf("await onedriveLerNuvem(") > 0, n + " tem de passar pela leitura única"));
     });
     /* Recuperacao precisa enxergar TUDO — inclusive o que esta arquivado. Se um
        dia ela passar a usar o filtro, uma foto perdida dentro de um projeto
@@ -13960,7 +13971,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(HTML.indexOf("perguntarApagarTambemNaNuvem") < 0, "a segunda pergunta nao existe mais em lugar nenhum");
       ok(HTML.indexOf("esquecerAssinaturasDeUpload") < 0, "o 'manter na nuvem' (que fazia o item voltar) saiu junto");
       const chamadas = HTML.split("if(!confirmarExclusao(").length - 1;
-      eq(chamadas, 7, "projeto, area, maquina, tarefa, risco (2 telas) e a selecao em lote");
+      eq(chamadas, 8, "projeto, area, maquina, tarefa, risco (2 telas), a selecao em lote e o Excluir de novo (24/12/2026)");
       let pos = 0, n = 0;
       while((pos = HTML.indexOf("if(!confirmarExclusao(", pos)) >= 0){
         const trecho = HTML.slice(pos, pos + 700);
@@ -13968,8 +13979,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         ok(!/\bconfirm\(/.test(trecho.slice(0, trecho.indexOf("apagarTambemNaNuvem("))), "nenhum confirm solto entre a pergunta e a lapide");
         pos += 10; n++;
       }
-      eq(n, 7, "os sete pontos foram conferidos");
-      eq(HTML.split("apagarTambemNaNuvem(").length - 1, 8, "7 chamadas + a definicao");
+      eq(n, 8, "os oito pontos foram conferidos");
+      eq(HTML.split("apagarTambemNaNuvem(").length - 1, 9, "8 chamadas + a definicao");
     });
   }
 
@@ -14313,6 +14324,54 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const c = HTML.slice(i, HTML.indexOf("  tentarSalvarNovamente(){"));
       ok(c.indexOf("if(!confirm(") > 0 && c.indexOf("await onedriveSincronizarAgora();") > c.indexOf("if(!confirm("), "so depois do OK");
       ok(c.indexOf("aplicarLapidesNaArvore") < 0 && c.indexOf("marcarAlterado") < 0, "nao aplica por conta propria: usa o fluxo de sempre");
+    });
+  }
+
+  /* t256 — LEITURA ÚNICA DA NUVEM E EXCLUSÃO QUE NÃO VENCE (24/12/2026). */
+  {
+    console.log("\n[t256] leitura unica da nuvem; exclusao que nao vence");
+    const man = funcao("onedriveSincronizarAgora");
+    t("Sincronizar agora le a nuvem uma vez e usa a mesma leitura nas passadas e na conta final", ()=>{
+      eq(man.split("onedriveEstimarPendentesDownload(").length - 1, 2);
+      ok(man.indexOf("onedriveEstimarPendentesDownload(null, (pastas)=>{") > 0 && man.indexOf("await onedriveEstimarPendentesDownload(leitura);") > 0);
+      ok(man.indexOf("      }, leitura);") > 0, "as passadas de recebimento tem de receber a leitura");
+    });
+    t("sincronizacao cancelada ou interrompida nao dispara busca em segundo plano", ()=>{
+      ok(man.indexOf("if(terminou) setTimeout(()=>{ sincronizarDownloadOneDrive(); }, 0);") > 0);
+      const cancelada = man.indexOf('toast("Sincronização cancelada");'), fim = man.lastIndexOf("terminou = true;");
+      ok(cancelada > 0 && cancelada < fim && man.split("terminou = true;").length - 1 === 2);
+    });
+    t("a conta de fundo no Wi-Fi so usa a leitura guardada", ()=>{
+      const f = funcao("onedriveAtualizarStatusPendenteSeWifi");
+      ok(f.indexOf("onedriveEstimarPendentesDownload(leitura)") > 0 && f.indexOf("onedriveLerNuvem") < 0 && f.indexOf("__leiturasEmCurso > 0") > 0);
+    });
+    t("gravar e apagar na nuvem so sao anotados depois de confirmados", ()=>{
+      const e = funcao("onedriveEnviarBlob"), a = funcao("onedriveApagarBlob");
+      ok(e.indexOf("if(resp) onedriveAnotarGravacao(") > 0 && e.indexOf("if(respFinal) onedriveAnotarGravacao(") > 0);
+      ok(a.indexOf("if(saiu) onedriveAnotarGravacao(subpasta, filename, null);") > 0);
+    });
+    /* Tela da lista, com o codigo do app e dados inventados. */
+    const c2 = { STATE:{ exclusoesConfirmadas:{}, projetosSimples:[] }, Date, String, Array, Math, ic:()=>"", imgReg:x=>x, escapeHtml:x=> String(x).replace(/</g, "&lt;").replace(/"/g, "&quot;"),
+      ajudaBackupAberta:()=>false, projetosAtivosDoAparelho:()=> c2.STATE.projetosSimples, nomeMaquinaS:m=>m.nome, valOuOutro:v=>v, nomeRiscoNaTela:r=>r.nome, numeracaoDoProjeto:()=>({ maq:{ m:"7" }, tar:{ t:"7.1" }, risco:{ r1:"7.1.1" } }), numeroCardHtml:n=> n ? "[" + n + "]" : "" };
+    vm.createContext(c2);
+    vm.runInContext(constante("LAPIDE_VALIDADE_MS"), c2);
+    vm.runInContext('var VOLTARAM_ROTULO = { projeto:"Projeto", area:"Área", maquina:"Equipamento", tarefa:"Tarefa", risco:"Risco" };', c2);
+    ["lapideGuardada","lapideDe","__lapideFilhos","__subarvoreTocadaDepoisDe","__tamanhoSubarvore","itensQueVoltaram","nomeDoItemQueVoltou","caminhoDoItemQueVoltou","voltaramHtml"].forEach(n=> vm.runInContext(funcao(n), c2));
+    const DIA2 = 24*3600*1000;
+    c2.STATE.projetosSimples = [{ id:"p", empresa:"Empresa", areas:[{ id:"a", nome:"Setor 1", maquinas:[{ id:"m", nome:"Esteira", tarefas:[{ id:"t", tarefa:"Limpeza",
+      riscos:[{ id:"r1", nome:"Queda <b>", atualizadoEm:1000 }, { id:"r2", nome:"Outro", atualizadoEm:1000 }] }] }] }] }];
+    t("sem nada que voltou, o cartao nao existe", ()=>{ eq(vm.runInContext("voltaramHtml()", c2), ""); });
+    t("com um risco que voltou: nome, caminho, data, os tres botoes e a ajuda com exemplo", ()=>{
+      c2.STATE.exclusoesConfirmadas = { "risco:r1": Date.now() - 125*DIA2, "risco:r2": Date.now() - 10*DIA2 };
+      const h = vm.runInContext("voltaramHtml()", c2);
+      ok(h.indexOf("1 item voltou depois de excluído") > 0, "titulo");
+      ok(h.indexOf("[7.1.1]Risco: Queda &lt;b>") > 0 && h.indexOf("Empresa › Setor 1 › Esteira › Limpeza") > 0, "nome e caminho");
+      ["App.voltouVer('risco','r1')","App.voltouManter('risco','r1')","App.voltouExcluir('risco','r1')"].forEach(x=> ok(h.indexOf(x) > 0, x));
+      ok(h.indexOf("Exemplo:") > 0 && h.indexOf("Nada é apagado sozinho") > 0);
+      ok(h.indexOf("r2") < 0, "exclusao recente segue o caminho normal, sem lista");
+    });
+    t("a lista nunca decide sozinha: so os botoes gravam", ()=>{
+      ["itensQueVoltaram","voltaramHtml","caminhoDoItemQueVoltou"].forEach(n=> ok(!/splice|\.filter\(|registrarLapides|apagarTambem|marcarAlterado|atualizadoEm\s*=/.test(funcao(n)), n));
     });
   }
 

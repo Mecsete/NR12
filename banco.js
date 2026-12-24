@@ -147,10 +147,12 @@ function novoAparelho(nome, nuvem){
   vm.runInContext("function listarItensSincronizaveisCompleto(){ return []; } var __assinaturasOneDriveCompleto={mapa:null,chaveEstado:'oneDriveAssinaturasCompleto'};", ctx);
   vm.runInContext("var LIBERAR_BLOCO = 8; var DB_STORE = 'estado'; var DB_KEY_PONTOS_RESTAURACAO = 'pontosRestauracao'; var STATE_fotosLiberadas_marker = 1;", ctx);
   // Listagem de pasta da nuvem de mentira, no formato que o app espera.
-  ctx.onedriveListarFilhosEmLote = async (pastas) => {
+  const listadas = [];
+  const listarReal = async (pastas, onLote) => {
     const m = new Map();
     for(const p of pastas){
-      const f = nuvem.filhos(p);
+      listadas.push(p);
+      const f = (nuvem.falharUmaVez && nuvem.falharUmaVez.delete(p)) ? null : nuvem.filhos(p);
       if(f === null){
         /* Pasta que nao respondeu (429, sessao expirada — rotina no iPhone).
            O fake precisa REGISTRAR a falha do mesmo jeito que o app real: e
@@ -163,7 +165,13 @@ function novoAparelho(nome, nuvem){
         m.set(p, []);
       } else m.set(p, f);
     }
+    if(onLote) onLote(pastas.length, pastas.length);
     return m;
+  };
+  /* aoListar: deixa o ensaio agir no meio de uma leitura (24/12/2026). */
+  ctx.onedriveListarFilhosEmLote = async (pastas, onLote) => {
+    const m = ap.aoListar ? await ap.aoListar(pastas) : null;
+    return m || listarReal(pastas, onLote);
   };
   [ "__carregarUltimoCarimbo","registrarCarimboVisto","agoraSync",
     "segmentoPastaComId","extrairSufixoDoNome","idBateComSufixo",
@@ -241,7 +249,12 @@ function novoAparelho(nome, nuvem){
    "onedriveAindaPrecisaConferir","onedriveConferirVersoes","onedriveMapaPastasReais","onedrivePastaReal",
    "__fotoEstaAqui","onedriveSepararEdicoesRecentes","onedrivePularNaVarredura","onedriveRevisarAposentadas",
    "onedriveNadaNaNuvemParaProteger","onedriveArquivosPorEndereco","onedriveGravarAssinatura","itemTemFotosEmbutidas","onedriveAposentarPastasAntigas","onedriveEsperandoReceber",
-   "onedriveDescritorDeCaminho","onedriveDeltaProcessarFila","onedriveSalvarStatusPendente","onedriveEstimarFotosParaEnviar"].forEach(n=>{
+   "onedriveDescritorDeCaminho","onedriveDeltaProcessarFila","onedriveSalvarStatusPendente","onedriveEstimarFotosParaEnviar",
+   // Leitura unica da nuvem e exclusao que nao vence (24/12/2026) — ENSAIOS 63 a 73. Nao existem em original.html.
+   "onedriveRaizSimplificado","onedriveLerNuvem","onedriveLeituraServe","onedriveLeituraGuardada","onedriveEsquecerLeitura","onedriveUsarLeitura",
+   "onedriveRelerPastasQueFalharam","onedriveAplicarNaArvore","onedriveAnotarNaLeitura","onedriveAnotarGravacao",
+   "sincronizarDownloadOneDriveUmaPassada","onedriveEstimarPendentesDownload","onedriveAtualizarStatusPendenteSeWifi","registrarFalhaVarredura",
+   "lapideGuardada","itensQueVoltaram","manterItemQueVoltou","tirarItemQueVoltou"].forEach(n=>{
     try{ vm.runInContext(funcao(n), ctx); }
     catch(e){ if(process.env.BANCO_DEBUG) console.log("  [extracao] " + n + " -> " + e.message); }
   });
@@ -249,8 +262,9 @@ function novoAparelho(nome, nuvem){
      classificador (que só CONSULTA riscoOrfaoConhecido, sem depender de ela
      existir) nunca acha nada marcado — comportamento antigo preservado. */
   vm.runInContext("var __conferirFila = []; var __reenviosAgendados = 0; var __esperandoEdicao = new Map(); var __enviarJa = false; var __envioSemEspera = true; var __syncProgresso = null; var __memoEnvio = { em:0, up:null, fotos:null };", ctx);
+  vm.runInContext("var __leituraNuvem = null, __leiturasEmCurso = 0, __gravacoesNaLeitura = [], __leituraManualVez = 0, __leituraGeracao = 0, __leituraPausas = 0, __leituraUmaAUma = 0, __statusContado = '', __sincronizandoAgora = false; function renderAdiavelSeDigitando(){} function renderProgresso(){}", ctx);
   ctx.AbortController = AbortController; ctx.clearTimeout = clearTimeout;
-  for(const n of ["BUSCA_FOTOS_REPETIR_MS","BUSCA_FOTOS_REPETIR_ESPERANDO_MS","CONFERIR_POR_RODADA","CONFERIR_POR_RODADA_SEM_WIFI","ENVIO_ESPERA_EDICAO_MS","ENVIO_ESPERA_MAXIMA_MS","APOSENTADA_RELER_MS"]){
+  for(const n of ["BUSCA_FOTOS_REPETIR_MS","BUSCA_FOTOS_REPETIR_ESPERANDO_MS","CONFERIR_POR_RODADA","CONFERIR_POR_RODADA_SEM_WIFI","ENVIO_ESPERA_EDICAO_MS","ENVIO_ESPERA_MAXIMA_MS","APOSENTADA_RELER_MS","LEITURA_NUVEM_VALIDADE_MS","LEITURA_RELER_MAX","INDICE_NUVEM_MAX_ITENS","INDICE_NUVEM_VALIDADE_MS"]){
     const m = new RegExp("const " + n + " = ([^;]+);").exec(HTML);
     if(m) vm.runInContext("var " + n + " = " + m[1] + ";", ctx);
   }
@@ -303,6 +317,7 @@ function novoAparelho(nome, nuvem){
     const c = "APR-Campo/" + subpasta + "/" + filename;
     nuvem.put(c, blob.__texto);
     if(meta && !nuvem.semData) meta.mod = nuvem.arquivos.get(c).mod;
+    if(typeof ctx.onedriveAnotarGravacao === "function") ctx.onedriveAnotarGravacao(subpasta, filename, nuvem.arquivos.get(c).tamanho, meta && meta.mod);   // como no app
     return true;
   };
   /* Leitura que separa "nao existe" de "nao respondeu" (23/12/2026). */
@@ -312,7 +327,9 @@ function novoAparelho(nome, nuvem){
     return t === null ? { ok:false, naoExiste:true, texto:null } : { ok:true, naoExiste:false, texto:t };
   };
   ctx.onedriveApagarBlob = async (subpasta, filename) => {
-    nuvem.del("APR-Campo/" + subpasta + "/" + filename); return true;
+    nuvem.del("APR-Campo/" + subpasta + "/" + filename);
+    if(typeof ctx.onedriveAnotarGravacao === "function") ctx.onedriveAnotarGravacao(subpasta, filename, null);
+    return true;
   };
   // Blob precisa guardar o texto para a nuvem de mentira
   vm.runInContext(`var Blob = class { constructor(a){ this.__texto = a.join(""); this.size = __tamBytes(this.__texto); } };`, ctx);
@@ -321,7 +338,7 @@ function novoAparelho(nome, nuvem){
   /* A busca de fotos que faltam le pastas e pacotes por funcoes proprias, com
      prazo. Pasta que nao respondeu volta null, nunca vazia. O que ela leu e
      baixou fica anotado no aparelho, para os ensaios contarem. */
-  const ap = { nome, ctx, nuvem, lidas:[], baixados:[] };
+  const ap = { nome, ctx, nuvem, lidas:[], baixados:[], listadas, listarReal, aoListar:null };
   ctx.buscaFotosListar = async (caminhos, ctl, aoLer)=>{
     const m = new Map();
     for(const c of caminhos){ if(aoLer) aoLer(m.size, caminhos.length, c); ap.lidas.push(c); m.set(c, nuvem.semRede ? null : nuvem.filhos(c)); }
@@ -3293,6 +3310,217 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
       auto() === 0 && (R(A, 2, "r.__fotoNuvemVerificadaEm -= 25*3600*1000"), auto()) === 1);
     nuvem.enviados = []; await rodarAteParar(A, 8);
     checar("o carimbo e so deste aparelho: nao sobe", ![...nuvem.arquivos.values()].some(a=> a.texto.indexOf("__fotoNuvemVerificadaEm") >= 0));
+  });
+
+  /* ---- LEITURA UNICA DA NUVEM e EXCLUSAO QUE NAO VENCE (24/12/2026) ---- */
+  const listagens = ap => ap.listadas.filter(p=> p === PREFIXO).length;
+  const todos = ap => roda(ap, "(function(){ var o = []; STATE.projetosSimples.forEach(function(p){ p.areas.forEach(function(a){ a.maquinas.forEach(function(m){ m.tarefas.forEach(function(t){ t.riscos.forEach(function(r){ o.push(r.id); }); }); }); }); }); return o; })()");
+  /* Arvore anotada em memoria x a mesma arvore lida de novo: tem de ser igual. */
+  const retrato = nos => (nos||[]).map(n=> n.pasta ? [n.nome.toLowerCase(), n.tamanho, retrato(n.filhos)] : [n.nome.toLowerCase(), n.tamanho, n.mod||0]).sort((a,b)=> a[0] < b[0] ? -1 : 1);
+  const semVazias = nos => nos.filter(n=> !Array.isArray(n[2]) || (n[2] = semVazias(n[2])).length > 0);
+  const daNuvem = (nuvem, pasta)=> nuvem.filhos(pasta).map(f=> f.pasta ? { ...f, filhos:daNuvem(nuvem, pasta + "/" + f.nome) } : f);
+  const arvoreFiel = ap => JSON.stringify(semVazias(retrato(roda(ap, "__leituraNuvem.arvore")))) === JSON.stringify(retrato(daNuvem(ap.nuvem, PREFIXO)));
+  /* "Sincronizar agora" com as funcoes do app: le, cura, envia, recebe em passadas e conta de novo. */
+  async function manual(ap){
+    ap.listadas.length = 0;
+    return await roda(ap, `(async function(){
+      await onedriveSincronizarLapides(true);
+      const d = await onedriveEstimarPendentesDownload(null, function(){});
+      if(d.erro) return { erro:true, substituida:!!d.substituida };
+      const l = onedriveLeituraServe(d.leitura) ? d.leitura : null;
+      onedriveReconciliarComArvore(d.arvore);
+      await onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null);
+      let n = 0, passadas = 0;
+      while(passadas < 8){ const r = await sincronizarDownloadOneDriveUmaPassada(function(){}, l); n += r.mesclados; passadas++; if(r.erro || r.mesclados === 0) break; }
+      await onedriveBaixarPendentes(null);
+      const f = await onedriveEstimarPendentesDownload(l); onedriveSalvarStatusPendente(onedriveEstimarPendentesUpload(), f);
+      return { n, passadas, falta:STATE.oneDriveStatusPendente.totalReceber, enviar:STATE.oneDriveStatusPendente.totalEnviar };
+    })()`);
+  }
+
+  await ensaio("ENSAIO 63 - sincronizar le a lista da nuvem UMA vez, e um aparelho vazio recebe todas as camadas", async ()=>{
+    const nuvem = novaNuvem(), A = novoAparelho("A", nuvem), B = novoAparelho("B", nuvem);
+    A.ctx.STATE.projetosSimples = [arvoreExemplo(3, 3, 2, 3, true)];
+    await rodarAteParar(A, 14);
+    const r = await manual(B);
+    checar("O PONTO: uma leitura so, com " + r.passadas + " passadas", listagens(B) === 1 && r.passadas >= 4, "leituras=" + listagens(B) + " " + JSON.stringify(r));
+    checar("chegaram os 54 riscos, com foto, e nada ficou para receber", todos(B).length === 54 && todos(A).length === 54 && r.falta === 0
+      && /^data:image/.test(String(roda(B, "STATE.projetosSimples[0].areas[2].maquinas[2].tarefas[1].riscos[2].foto"))), JSON.stringify(r));
+    const antes = nuvem.lidos.length + nuvem.enviados.length; const r2 = await manual(B);
+    checar("sincronizar de novo le a lista uma vez e nao transfere item nenhum", listagens(B) === 1 && r2.n === 0 && nuvem.lidos.length + nuvem.enviados.length === antes, JSON.stringify(r2));
+  });
+
+  await ensaio("ENSAIO 64 - o que este aparelho grava, muda de pasta ou apaga e anotado na leitura", async ()=>{
+    const { nuvem, A } = await par({ foto:true, riscos:4 });
+    await roda(A, "onedriveLerNuvem()");
+    checar("a leitura e igual a nuvem", arvoreFiel(A));
+    R(A, 0, `r.nome = "editado aqui"; r.atualizadoEm = agoraSync()`);
+    roda(A, `(function(){ var m = STATE.projetosSimples[0].areas[0].maquinas[0]; m.nome = "Nome novo"; m.atualizadoEm = agoraSync(); })()`);
+    const id = R(A, 3).id;
+    roda(A, `(function(){ var t = STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0]; registrarLapidesExclusao(["risco:${id}"]); t.riscos.splice(3, 1); })()`);
+    A.listadas.length = 0;
+    for(let i = 0; i < 6; i++) await roda(A, `onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null)`);
+    checar("o ensaio mexeu mesmo na nuvem", nuvem.enviados.length >= 2 && naNuvem(nuvem, id).length === 0, nuvem.enviados.length + " / " + naNuvem(nuvem, id).length);
+    checar("O PONTO: sem ler de novo, a leitura guardada continua igual a nuvem", listagens(A) === 0 && arvoreFiel(A),
+      JSON.stringify(semVazias(retrato(roda(A, "__leituraNuvem.arvore")))).slice(0, 300) + " x " + JSON.stringify(retrato(daNuvem(nuvem, PREFIXO))).slice(0, 300));
+    const c = roda(A, "onedriveClassificarNovosSimples(__leituraNuvem.arvore)");
+    checar("e nada do que saiu daqui aparece como 'para receber'", c.pequenos.length + c.grandes.length === 0, JSON.stringify(c.pequenos.concat(c.grandes).map(x=> x.caminho)));
+    roda(A, "__arvoreSimplesCache = null");
+    checar("o indice guardado tambem acompanha", JSON.stringify(Object.entries(roda(A, "STATE.oneDriveIndiceNuvem.arquivos")).sort())
+      === JSON.stringify([...nuvem.arquivos].filter(([k])=> k.startsWith(PREFIXO + "/")).map(([k, a])=> [k.toLowerCase(), a.tamanho]).sort()));
+  });
+
+  await ensaio("ENSAIO 65 - gravacao feita no MEIO da leitura nao se perde", async ()=>{
+    const { nuvem, A } = await par({ riscos:3 });
+    R(A, 1, `r.nome = "gravado durante a leitura, bem mais comprido"; r.atualizadoEm = agoraSync()`);
+    let feito = false;
+    A.aoListar = async (pastas)=>{ if(!feito && pastas[0].split("/").length > PREFIXO.split("/").length + 3){ feito = true; A.aoListar = null;
+      const m = await A.listarReal(pastas);   // a pasta foi lida ANTES da gravacao
+      await roda(A, `onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null)`); return m; } };
+    await roda(A, "onedriveLerNuvem()");
+    checar("o ensaio gravou durante a leitura", feito && naNuvem(nuvem, R(A, 1).id)[0].nome.indexOf("gravado durante") === 0);
+    checar("O PONTO: a leitura termina com a versao nova", arvoreFiel(A));
+    const c = roda(A, "onedriveClassificarNovosSimples(__leituraNuvem.arvore)");
+    checar("e o proprio envio nao vira 'para receber'", c.pequenos.length === 0);
+  });
+
+  await ensaio("ENSAIO 66 - pasta que nao respondeu e relida sozinha; a que continua sem responder fica protegida", async ()=>{
+    const nuvem = novaNuvem(), A = novoAparelho("A", nuvem);
+    A.ctx.STATE.projetosSimples = [arvoreExemplo(3, 2, 1, 2, false)];
+    await rodarAteParar(A, 12);
+    const pastas = [...new Set([...nuvem.arquivos.keys()].map(c=> c.split("/").slice(0, 5).join("/")))].filter(c=> c.split("/").length === 5 && !/\.json$/.test(c)).sort();
+    nuvem.falharUmaVez = new Set([pastas[0]]);
+    A.listadas.length = 0;
+    let l = await roda(A, "onedriveLerNuvem()");
+    checar("O PONTO: falhou uma vez, releu so ela, e a leitura fechou completa", !l.incompleta && listagens(A) === 1 && arvoreFiel(A) && A.listadas.filter(p=> p === pastas[0]).length === 2, "incompleta=" + l.incompleta);
+    nuvem.falharPastas.add(pastas[1]);
+    l = await roda(A, "onedriveLerNuvem()");
+    checar("falhou de novo: a leitura fica marcada como incompleta, com a pasta certa", l.incompleta && l.falhadas.size === 1 && l.falhadas.has(pastas[1].toLowerCase()), [...l.falhadas].join());
+    roda(A, "__arvoreNuvemIncompleta = false; __pastasNuvemFalhadas = new Set()");
+    nuvem.enviados = [];
+    A.ctx.__l = l; await roda(A, "sincronizarDownloadOneDriveUmaPassada(null, __l)"); roda(A, "onedriveReconciliarComArvore(__l.arvore)");
+    await roda(A, `onedriveSincronizarModulo("Simplificado", listarItensSincronizaveisSimples, __assinaturasOneDriveSimples, null)`);
+    checar("O PONTO: reaproveitar a leitura traz junto o aviso da falha: nada da area e reenviado", nuvem.enviados.length === 0, nuvem.enviados.join(" | "));
+    checar("e nada saiu do aparelho", todos(A).length === 12);
+  });
+
+  await ensaio("ENSAIO 67 - a conta de fundo no Wi-Fi nao usa rede nem atrapalha uma leitura em curso", async ()=>{
+    const { nuvem, A, B } = await par({ riscos:3 });
+    A.listadas.length = 0;
+    await roda(A, "onedriveAtualizarStatusPendenteSeWifi()");
+    checar("sem leitura guardada, nao faz nada (antes: lia a nuvem inteira)", A.listadas.length === 0);
+    await roda(A, "onedriveLerNuvem()"); A.listadas.length = 0;
+    R(B, 0, `r.nome = "veio do outro aparelho"; r.atualizadoEm = agoraSync() + 5`); await ciclo(B);
+    const c = [...nuvem.arquivos].find(([k])=> k.endsWith("/risco_" + R(B, 0).id + ".json"));
+    roda(A, `onedriveAnotarNaLeitura(${JSON.stringify(c[0])}, ${c[1].tamanho}, ${c[1].mod})`);   // o que o aviso rapido traz
+    roda(A, "__arvoreNuvemIncompleta = true; __pastasNuvemFalhadas = new Set(['de outra listagem'])");
+    for(let i = 0; i < 5; i++) await roda(A, "onedriveAtualizarStatusPendenteSeWifi()");
+    checar("O PONTO: 5 vezes, zero leituras, e o numero certo: 1 para receber", A.listadas.length === 0 && roda(A, "STATE.oneDriveStatusPendente.totalReceber") === 1, JSON.stringify(roda(A, "STATE.oneDriveStatusPendente")));
+    checar("as marcas de falha de outra listagem voltam como estavam", roda(A, "__arvoreNuvemIncompleta && __pastasNuvemFalhadas.has('de outra listagem')") === true);
+    roda(A, "__leituraNuvem.em -= 46*60*1000; STATE.oneDriveStatusPendente.totalReceber = 99");
+    await roda(A, "onedriveAtualizarStatusPendenteSeWifi()");
+    checar("leitura com mais de 45 minutos nao serve mais", roda(A, "__leituraNuvem === null && STATE.oneDriveStatusPendente.totalReceber === 99"));
+    const lendo = roda(A, "onedriveLerNuvem()"); await roda(A, "onedriveAtualizarStatusPendenteSeWifi()"); await lendo;
+    checar("durante uma leitura, espera", roda(A, "STATE.oneDriveStatusPendente.totalReceber") === 99);
+  });
+
+  await ensaio("ENSAIO 68 - 'Sincronizar agora' interrompe a leitura de fundo, em silencio", async ()=>{
+    const { A } = await par({ riscos:3 });
+    const espera = ms => new Promise(r=> setTimeout(r, ms));
+    A.aoListar = async ()=>{ await espera(5); };
+    roda(A, "STATE.ultimaFalhaVarredura = null");
+    const fundo = roda(A, "sincronizarDownloadOneDriveUmaPassada()"); await espera(8);
+    A.aoListar = null;
+    const m = await roda(A, "onedriveEstimarPendentesDownload(null, function(){})"), f = await fundo;
+    checar("O PONTO: a de fundo para e a manual termina", f.erro === true && f.mesclados === 0 && m.erro === false && !m.leitura.incompleta, JSON.stringify(f));
+    checar("sem virar 'falha' no diagnostico", !roda(A, "STATE.ultimaFalhaVarredura"));
+    checar("e fica valendo a leitura da manual", roda(A, "__leituraNuvem.em") === m.leitura.em && roda(A, "__leiturasEmCurso") === 0);
+  });
+
+  const DIA = 24*3600*1000;
+  const vencer = (ap, chave, dias)=> roda(ap, `STATE.exclusoesConfirmadas[${JSON.stringify(chave)}] = Date.now() - ${dias}*${DIA}`);
+  await ensaio("ENSAIO 69 - O CASO REAL: excluido ha 125 dias, com copia na nuvem, NAO volta mais", async ()=>{
+    const { nuvem, A, B } = await par({ riscos:3 });
+    const id = R(A, 2).id, c = [...nuvem.arquivos.keys()].find(k=> k.endsWith("/risco_" + id + ".json")), texto = nuvem.arquivos.get(c).texto;
+    roda(A, `(function(){ registrarLapidesExclusao(["risco:${id}"]); STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos.splice(2, 1); })()`);
+    await rodarAteParar(A, 10); await rodarAteParar(B, 10);
+    checar("excluido nos dois", riscosDe(A).indexOf(id) < 0 && riscosDe(B).indexOf(id) < 0 && naNuvem(nuvem, id).length === 0);
+    for(const ap of [A, B]) vencer(ap, "risco:" + id, 125);
+    nuvem.put(c, texto);   // a copia que sobrou
+    for(let i = 0; i < 4; i++){ await ciclo(A); await ciclo(B); }
+    checar("O PONTO: a copia velha e recusada nos dois aparelhos", riscosDe(A).indexOf(id) < 0 && riscosDe(B).indexOf(id) < 0);
+    checar("a recusa nao apaga nada na nuvem", naNuvem(nuvem, id).length === 1);
+    nuvem.transferencias = 0; await ciclo(A); await ciclo(B);
+    checar("e a sincronizacao PARA", nuvem.transferencias === 0, "transferencias=" + nuvem.transferencias);
+    roda(A, `registrarLapidesExclusao(["risco:outro"])`);
+    checar("excluir outra coisa nao descarta a exclusao antiga", roda(A, `lapideGuardada("risco:${id}")`) > 0);
+    const novo = JSON.parse(texto); novo.nome = "editado depois da exclusao"; novo.atualizadoEm = Date.now(); nuvem.put(c, JSON.stringify(novo));
+    for(let i = 0; i < 3; i++) await ciclo(A);
+    checar("mas quem foi editado DEPOIS da exclusao continua entrando (trabalho nao se perde)", riscosDe(A).indexOf(id) >= 0);
+  });
+
+  const voltou = async ()=>{
+    const { nuvem, A, B } = await par({ riscos:3 });
+    const id = R(A, 1).id;
+    for(const ap of [A, B]) vencer(ap, "risco:" + id, 125);
+    return { nuvem, A, B, id };
+  };
+  const listaVoltaram = ap => roda(ap, "itensQueVoltaram().map(function(v){ return v.tipo + ':' + v.item.id + ':' + v.itens; }).join()");
+  await ensaio("ENSAIO 70 - o que ja tinha voltado aparece na lista, e NADA e apagado sozinho", async ()=>{
+    const { nuvem, A, B, id } = await voltou();
+    checar("aparece na lista", listaVoltaram(A) === "risco:" + id + ":1", listaVoltaram(A));
+    for(let i = 0; i < 4; i++){ await ciclo(A); await ciclo(B); }
+    await manual(A); await manual(B);
+    checar("O PONTO: depois de sincronizar, continua nos dois aparelhos e na nuvem", riscosDe(A).indexOf(id) >= 0 && riscosDe(B).indexOf(id) >= 0 && naNuvem(nuvem, id).length === 1);
+    nuvem.transferencias = 0; await ciclo(A); await ciclo(B);
+    checar("sem vaivem", nuvem.transferencias === 0, "transferencias=" + nuvem.transferencias);
+    R(A, 1, `r.atualizadoEm = agoraSync()`);
+    checar("editado depois da exclusao: sai da lista, e fica", listaVoltaram(A) === "" && riscosDe(A).indexOf(id) >= 0);
+  });
+
+  await ensaio("ENSAIO 71 - 'Excluir de novo' e 'Manter' valem em todos os aparelhos", async ()=>{
+    { const { nuvem, A, B, id } = await voltou();
+      roda(A, `(function(){ var v = itensQueVoltaram()[0]; registrarLapidesExclusao(idsSincronizaveisDe(v.tipo, v.item)); tirarItemQueVoltou(v); })()`);
+      await rodarAteParar(A, 8); await rodarAteParar(B, 8);
+      checar("Excluir de novo: sai daqui, da nuvem e do outro aparelho", riscosDe(A).indexOf(id) < 0 && riscosDe(B).indexOf(id) < 0 && naNuvem(nuvem, id).length === 0);
+      checar("os outros riscos ficam", riscosDe(A).length === 2 && riscosDe(B).length === 2); }
+    { const { nuvem, A, B, id } = await voltou();
+      roda(A, "manterItemQueVoltou(itensQueVoltaram()[0])");
+      checar("Manter: sai da lista na hora", listaVoltaram(A) === "");
+      await rodarAteParar(A, 8); await rodarAteParar(B, 8); await rodarAteParar(A, 8);
+      checar("e fica nos dois aparelhos, sem aparecer na lista de nenhum", riscosDe(A).indexOf(id) >= 0 && riscosDe(B).indexOf(id) >= 0 && listaVoltaram(A) + listaVoltaram(B) === "");
+      const C = novoAparelho("C", nuvem); C.ctx.STATE.exclusoesConfirmadas = { ["risco:" + id]: Date.now() - 125*DIA };
+      await rodarAteParar(C, 14);
+      checar("um aparelho que ainda guarda a exclusao antiga tambem recebe o item mantido", riscosDe(C).indexOf(id) >= 0); }
+  });
+
+  await ensaio("ENSAIO 72 - equipamento que voltou e uma decisao so; projeto arquivado nao entra", async ()=>{
+    const { A } = await par({ riscos:3 });
+    const ids = roda(A, "idsSincronizaveisDe('maquina', STATE.projetosSimples[0].areas[0].maquinas[0])");
+    ids.forEach(k=> vencer(A, k, 130));
+    checar("uma linha, com 4 itens dentro", /^maquina:[^,]+:5$/.test(listaVoltaram(A)), listaVoltaram(A));
+    A.ctx.__projArquivados.add(roda(A, "STATE.projetosSimples[0].id"));
+    checar("projeto arquivado nao entra na lista", listaVoltaram(A) === "");
+    A.ctx.__projArquivados.clear();
+    R(A, 0, `r.atualizadoEm = agoraSync()`);
+    checar("um risco editado depois: o equipamento sai da lista e ficam so os 2 riscos parados", listaVoltaram(A).split(",").length === 2 && !/maquina|tarefa/.test(listaVoltaram(A)), listaVoltaram(A));
+    R(A, 0, `r.atualizadoEm = 1750000000000`);
+    roda(A, "manterItemQueVoltou(itensQueVoltaram()[0])");
+    checar("Manter o equipamento mantem tudo o que esta dentro", listaVoltaram(A) === "" && ids.every(k=> roda(A, `(function(){ var i = listarItensSincronizaveisSimples().find(function(x){ return x.id === ${JSON.stringify(k)}; }); return i.dados.atualizadoEm > lapideGuardada(i.id); })()`)));
+  });
+
+  await ensaio("ENSAIO 73 - aparelho que ja tinha descartado as exclusoes antigas recupera da nuvem, uma vez", async ()=>{
+    const { nuvem, A, B } = await par({ riscos:2 });
+    roda(A, `registrarLapidesExclusao(["risco:antigo"])`); vencer(A, "risco:antigo", 200); roda(A, "marcarLapidesAlteradas()");
+    await ciclo(A); await ciclo(B);
+    /* O B, na versao anterior, ja sincronizou com esta lista e jogou a vencida fora. */
+    roda(B, "delete STATE.exclusoesConfirmadas['risco:antigo']; delete STATE.ui.exclusoesAntigasRelidas");
+    const em = roda(B, "getLapidesSyncEm()"); nuvem.lidos = [];
+    await ciclo(B);
+    checar("O PONTO: a exclusao antiga volta a proteger", roda(B, `lapideGuardada("risco:antigo")`) > 0);
+    checar("a hora da ultima troca nao anda para tras", roda(B, "getLapidesSyncEm()") >= em);
+    nuvem.lidos = []; await ciclo(B); await ciclo(B);
+    checar("e a lista nao e baixada de novo a cada ciclo", !nuvem.lidos.some(c=> /\/lapides_/.test(c)), nuvem.lidos.join());
   });
 
   console.log("\n" + L);

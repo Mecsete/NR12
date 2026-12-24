@@ -77,6 +77,14 @@ _ENTREGA_2312 = set() if "function onedriveConferirAntesDeGravar(" in orig else 
 if "function fotosItensQueFaltam(" not in orig:
     _ENTREGA_2312 = _ENTREGA_2312 | {"recuperarFotosDosPontos", "contarFotosRecuperaveis", "__recuperarFotosDosPontos", "__exportarBackupInterno",
         "buscarFotosQueFaltam", "encaixarPacoteDeFotos", "preencherFotosQueFaltam", "juntarFotosDaLista"}
+# LEITURA UNICA DA NUVEM E EXCLUSAO QUE NAO VENCE (24/12/2026, secao 256): mesma
+# dispensa, so ate a referencia ja conter esta entrega. A secao 256 confere que
+# NENHUMA outra funcao mudou.
+_ENTREGA_2412 = set() if "async function onedriveLerNuvem(" in orig else {"onedriveListarFilhosEmLote", "onedriveEnviarBlob", "onedriveApagarBlob", "sincronizarDownloadOneDrive",
+    "sincronizarDownloadOneDriveUmaPassada", "onedriveEstimarPendentesDownload", "onedriveSalvarStatusPendente", "onedriveAtualizarStatusPendenteSeWifi", "onedriveSincronizarAgora",
+    "onedriveBaixarFotosDeItem", "registrarLapidesExclusao", "lapideVenceDadosRemotos", "aplicarLapidesNaArvore", "aplicarPacoteLapides", "onedriveSincronizarLapides",
+    "syncPainelHtml", "syncProgressoHtml", "chipSyncHtml", "screenSimplesConfigBackup", "onedriveDiagnosticoTexto"}
+_ENTREGA_2312 = _ENTREGA_2312 | _ENTREGA_2412
 def _igual2312(nome):
     return nome in _ENTREGA_2312 or _corpoDe(novo, nome) == _corpoDe(orig, nome)
 def _corpoDe(txt, nome):
@@ -2158,9 +2166,9 @@ chk("existe o subsistema de sincronizacao das lapides, no mesmo molde de equipe/
     and novo.count("function aplicarPacoteLapides(pacote){") == 1
     and novo.count("async function onedriveSincronizarLapides(forcar){") == 1
     and "const SUBPASTA_CONFIG_LAPIDES = SUBPASTA_BACKUP + \"/Config\";" in novo)
-chk("a mesclagem e por UNIAO, com carimbo por id e sem aceitar lapide vencida",
+chk("a mesclagem e por UNIAO, com carimbo por id e com exclusao de qualquer idade",
     "if(ts > (minhas[chave] || 0)){ minhas[chave] = ts; registrarCarimboVisto(ts); mudou = true; }" in novo
-    and "if(agora - ts > LAPIDE_VALIDADE_MS) continue;" in novo
+    and "LAPIDE_VALIDADE_MS" not in novo[novo.index("function aplicarPacoteLapides(pacote){"):novo.index("async function onedriveSincronizarLapides(forcar){")]  # 24/12/2026: a exclusao antiga entra, para continuar recusando copia velha
     and "const faltaNoRemoto = Object.keys(minhas).some(k=>!(k in remotas));" in novo)
 # TRAVA 1 — exclusao so vence quem e mais antigo que ela.
 chk("edicao feita DEPOIS da exclusao vence a exclusao",
@@ -2839,7 +2847,8 @@ print("\n=== 91. VARREDURA AMPLA: RECUPERA FOTO DE ITEM SEM MARCA DE DANO ===")
 chk("a procura ampla existe e nao depende da marca de dano",
     'if(motivo === "vazio" && (!amplo ||' in _corpoDe(novo, "fotosItensQueFaltam"))
 chk("nao lista mais a arvore inteira da nuvem: so a sincronizacao faz isso",
-    novo.count("onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`, 4") == 2
+    novo.count("await onedriveListarArvore(raiz, 4, onPasta, onedrivePularNaVarredura)") == 1  # 24/12/2026: um ponto de leitura so
+    and novo.count("onedriveListarArvore(`${ONEDRIVE_PASTA_APP}/${SUBPASTA_BACKUP}/Simplificado`") == 0
     and "onedriveListarArvore(" not in _corpoDe(novo, "buscaFotosLocalizar"))
 chk("so entra na busca quem tem indicio REAL de perda (nao mais 'falta a plaqueta'), e referencia conta como foto",
     "if(obj[CAMPO_MARCA_FOTO_PERDIDA]) return \"perdida\";" in _corpoDe(novo, "fotoFaltaNoItem")
@@ -3570,9 +3579,10 @@ chk("falha SEM pasta conhecida derruba a confianca na varredura inteira",
     and "if(__falhaNuvemSemCaminho) return true;" in novo)
 chk("e essa marca tambem e zerada a cada varredura",
     "__falhaNuvemSemCaminho = false;" in novo[novo.find("async function onedriveListarArvore("):])
-chk("o caso do token continua sendo o unico sem caminho",
+chk("so dois casos ficam sem caminho: o do token e o projeto reativado no meio da leitura (24/12/2026)",
     'onedriveMarcarArvoreIncompleta("sem token")' in novo
-    and novo.count("onedriveMarcarArvoreIncompleta(") == 3)
+    and 'onedriveMarcarArvoreIncompleta("projeto reativado durante a leitura")' in novo
+    and novo.count("onedriveMarcarArvoreIncompleta(") == 4)
 
 print("\n=== 112. FOTOS SOLTAS AGRUPADAS POR DATA DENTRO DO ZIP ===")
 # Pedido em campo em 01/09/2026, depois de abrir o primeiro zip: agrupar por
@@ -4106,7 +4116,7 @@ chk("sai da lista de envio, com porta para a lista completa",
     "if(!incluirArquivados && projetoArquivado(proj.id)) return;" in novo
     and "function listarItensSincronizaveisSimples(incluirArquivados){" in novo)
 chk("e sai da varredura da nuvem pelos DOIS caminhos de sincronizacao",
-    novo.count("Simplificado`, 4, undefined, onedrivePularNaVarredura)") == 2
+    novo.count("onedriveListarArvore(raiz, 4, onPasta, onedrivePularNaVarredura)") == 1 and novo.count("await onedriveLerNuvem(") == 2
     and "if(pularPastaDeProjetoArquivado(no)) return true;" in _corpoDe(novo, "onedrivePularNaVarredura")
     and "n.pasta && !(pularNo && pularNo(n))" in novo)
 # Recuperacao precisa enxergar tudo: foto perdida dentro de um projeto
@@ -5213,7 +5223,7 @@ chk("pontos de restauracao: o ciclo de 2 min so le a lista quando precisa",
 chk("pontos de restauracao: o que eles guardam nao mudou",
     "const novo = { ts: Date.now(), motivo, resumo: resumoContagemEstado(STATE), dados: dadosEnxutos };" in novo)
 chk("miniaturas: so em quadros marcados, nunca no modulo de impressao",
-    novo.count("<img data-mini ") == 13  # 23/12/2026: +2, foto da linha e tira de fotos da validação da revisão (Linhas de vida); 11/12/2026: +1, miniaturas do Aplicar em varios; 03/12/2026 (2): +1, faixa de miniaturas do visualizador do laudo; 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
+    novo.count("<img data-mini ") == 14  # 24/12/2026: +1, lista do que voltou depois de excluido; 23/12/2026: +2, foto da linha e tira de fotos da validação da revisão (Linhas de vida); 11/12/2026: +1, miniaturas do Aplicar em varios; 03/12/2026 (2): +1, faixa de miniaturas do visualizador do laudo; 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
     and "data-mini" not in novo[novo.find("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO"):novo.find("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO")])
 chk("miniaturas: vivem so na memoria da aba (nada no banco nem na nuvem)",
     "const __miniCache = new Map();" in novo
@@ -5761,15 +5771,15 @@ chk("a pergunta unica existe e a segunda pergunta, com o 'manter na nuvem' que f
     novo.count("function confirmarExclusao(pergunta){") == 1 and novo.count("function apagarTambemNaNuvem(ids){") == 1
     and "perguntarApagarTambemNaNuvem" not in novo and "esquecerAssinaturasDeUpload" not in novo
     and "Cancelar = manter na nuvem" not in novo)
-chk("os 7 pontos de exclusao do modulo simplificado perguntam por confirmarExclusao e gravam a lapide na hora",
-    novo.count("if(!confirmarExclusao(") == 7 and novo.count("apagarTambemNaNuvem(") == 8)
+chk("os 8 pontos de exclusao do modulo simplificado perguntam por confirmarExclusao e gravam a lapide na hora",  # 24/12/2026: +1, Excluir de novo
+    novo.count("if(!confirmarExclusao(") == 8 and novo.count("apagarTambemNaNuvem(") == 9)
 chk("a lapide continua sendo registrada pela MESMA funcao de antes (registrarLapidesExclusao) e com as mesmas travas na chegada",
     "registrarLapidesExclusao(ids)" in _corpoDe(novo, "apagarTambemNaNuvem")
-    and _so_funcao(novo, "registrarLapidesExclusao") == _so_funcao(orig, "registrarLapidesExclusao")
+    and ("registrarLapidesExclusao" in _ENTREGA_2412 or _so_funcao(novo, "registrarLapidesExclusao") == _so_funcao(orig, "registrarLapidesExclusao"))
     and _so_funcao(novo, "exclusaoEmMassaSuspeita") == _so_funcao(orig, "exclusaoEmMassaSuspeita")
-    and _so_funcao(novo, "aplicarLapidesNaArvore") == _so_funcao(orig, "aplicarLapidesNaArvore"))
+    and ("aplicarLapidesNaArvore" in _ENTREGA_2412 or _so_funcao(novo, "aplicarLapidesNaArvore") == _so_funcao(orig, "aplicarLapidesNaArvore")))
 chk("o freio de exclusao em massa e a regra 'quem editou depois da exclusao nao perde o trabalho' nao foram tocados",
-    _so_funcao(novo, "lapideVenceDadosRemotos") == _so_funcao(orig, "lapideVenceDadosRemotos"))
+    _so_funcao(novo, "lapideVenceDadosRemotos").replace("lapideGuardada(", "lapideDe(") == _so_funcao(orig, "lapideVenceDadosRemotos").replace("lapideGuardada(", "lapideDe("))  # 24/12/2026: so mudou de onde vem a data
 chk("o motor central de envio nao foi alterado por esta entrega (so um comentario do modulo citava o nome antigo da pergunta)",
     _corpoDe(novo, "executarComConcorrencia") == _corpoDe(orig, "executarComConcorrencia")
     and _igual2312("onedriveSincronizarModulo"))
@@ -5951,7 +5961,7 @@ chk("sem pendente o toque no selo de fotos varre a nuvem e so entao fala; a fras
 chk("o caminho com pendente (baixar o pacote) continua o mesmo",
     "onedriveBaixarTexto(pend.caminho)" in _bf and "onedriveMesclarItemNovo(pend, dados)" in _bf)
 chk("o freio de exclusao em massa em si nao mudou (so ganhou um contador para o selo)",
-    _corpoDe(novo, "aplicarLapidesNaArvore") == _corpoDe(orig, "aplicarLapidesNaArvore")
+    ("aplicarLapidesNaArvore" in _ENTREGA_2412 or _corpoDe(novo, "aplicarLapidesNaArvore") == _corpoDe(orig, "aplicarLapidesNaArvore"))
     and _corpoDe(novo, "exclusaoEmMassaSuspeita") == _corpoDe(orig, "exclusaoEmMassaSuspeita")
     and "__exclusoesSegurasItens = res.bloqueados > 0 ? res.itens : 0;" in novo)
 chk("o selo 'N exclusoes a confirmar' existe, perde para falha de envio e o toque pede confirmacao antes de aplicar",
@@ -7222,6 +7232,37 @@ chk("foto que nunca chegou da nuvem tambem conta como falta no backup, e aparece
     and "const faltas = (r) => r.foraN + r.marcados + r.esperando;" in _ex249)
 chk("a ajuda 'i' do backup explica o arquivo que sai primeiro, o segundo e o prazo, com exemplo",
     "O arquivo é entregue assim que fica pronto." in novo and "com_fotos_devolvidas</i>" in novo and "Exemplo: <i>3 fotos voltaram da nuvem, em 2 itens." in novo)
+
+print("\n[256] leitura unica da nuvem; exclusao que nao vence (24/12/2026)")
+import re as _re256
+def _funcoes256(txt):
+    """nome -> corpo de cada funcao de primeiro nivel (ate a linha que comeca com })."""
+    d = {}
+    for m in _re256.finditer(r"^(?:async )?function (\w+)\(", txt, _re256.M):
+        f = txt.find("\n}", m.start()); l = txt.find("\n", m.start())
+        linha = txt[m.start():l]
+        d[m.group(1)] = linha if linha.rstrip().endswith("}") and linha.count("{") == linha.count("}") else txt[m.start():f + 2]
+    return d
+if _ENTREGA_2412:
+    _fo, _fn = _funcoes256(orig), _funcoes256(novo)
+    _mudou = {n for n in _fo if _fn.get(n) != _fo[n]}
+    chk("NENHUMA funcao alem das previstas mudou, e nenhuma sumiu", _mudou == _ENTREGA_2412, "a mais: %s | a menos: %s" % (sorted(_mudou - _ENTREGA_2412), sorted(_ENTREGA_2412 - _mudou)))
+    chk("so entraram as funcoes desta entrega", set(_fn) - set(_fo) == {"onedriveRaizSimplificado", "onedriveLerNuvem", "onedriveLeituraServe", "onedriveLeituraGuardada", "onedriveEsquecerLeitura",
+        "onedriveUsarLeitura", "onedriveRelerPastasQueFalharam", "onedriveAplicarNaArvore", "onedriveAnotarNaLeitura", "onedriveAnotarGravacao", "textoLeituraNuvem", "onedrivePrecisaLerAoAbrir",
+        "lapideGuardada", "itensQueVoltaram", "nomeDoItemQueVoltou", "caminhoDoItemQueVoltou", "manterItemQueVoltou", "tirarItemQueVoltou", "voltaramHtml"}, str(sorted(set(_fn) - set(_fo))))
+chk("quem APAGA continua com o prazo de 120 dias; quem RECUSA copia velha usa a exclusao de qualquer idade",
+    "lapideDe(tipo+\":\"+item.id)" in _so_funcao(novo, "__lapidesRemoviveis") and "lapideGuardada" not in _so_funcao(novo, "__lapidesRemoviveis")
+    and "lapideGuardada" not in _so_funcao(novo, "exclusaoConfirmadaPeloUsuario") and "const ts = lapideGuardada(chave);" in _so_funcao(novo, "lapideVenceDadosRemotos")
+    and "Date.now() - ts" in _so_funcao(novo, "lapideDe"))
+chk("as exclusoes antigas nao sao mais descartadas", "delete STATE.exclusoesConfirmadas[" not in _so_funcao(novo, "registrarLapidesExclusao"))
+chk("a leitura so LE: nao grava, apaga nem transfere item", all(x not in _so_funcao(novo, f) for f in ["onedriveLerNuvem", "onedriveRelerPastasQueFalharam", "onedriveAplicarNaArvore", "onedriveAnotarGravacao"]
+    for x in ["fetch(", "onedriveEnviarBlob", "onedriveApagarBlob", "projetosSimples", "marcarAlterado"]))
+chk("leitura reaproveitada traz junto as falhas dela", all(x in _so_funcao(novo, "onedriveUsarLeitura") for x in ["__arvoreNuvemIncompleta = l.incompleta;", "new Set(l.falhadas)", "__falhaNuvemSemCaminho = l.semCaminho;"]))
+chk("ciclo de 2 minutos e varredura de 30 minutos com os mesmos intervalos",
+    [l for l in novo.split("\n") if "INTERVALO_FULLSCAN_SEGURANCA_MS =" in l] == [l for l in orig.split("\n") if "INTERVALO_FULLSCAN_SEGURANCA_MS =" in l])
+chk("a lista do que voltou vem depois do painel e antes do botao", novo.index("  ${syncPainelHtml()}\n  ${voltaramHtml()}\n") > 0)
+chk("a ajuda 'i' explica a leitura e a lista, com exemplo", 'id="ajudaLendoNuvem"' in novo and 'id="ajudaVoltaram"' in novo
+    and "Exemplo: um projeto com 3 mil pastas" in novo and "Exemplo: um risco repetido, excluído em agosto" in novo)
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

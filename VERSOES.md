@@ -64,6 +64,23 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 24/12/2026 11:45
+
+**Sincronização lê a lista da nuvem uma vez só, e item excluído não volta mais.**
+
+Leitura da nuvem:
+
+1. "Sincronizar agora" lê a lista de pastas uma vez e usa a mesma lista para receber e para a conta final. Antes lia no começo, a cada passada e no fim.
+2. O número de pendências no Wi-Fi é refeito com a última lista guardada. Antes a nuvem inteira era relida a cada 2 minutos, às vezes várias leituras ao mesmo tempo.
+3. O que o aparelho grava ou apaga é anotado na lista na hora. O que outro aparelho gravar durante a sincronização chega logo depois dela, pelo aviso rápido de mudanças.
+4. Pasta que não respondeu é relida sozinha, uma vez. Se continuar sem responder, nada daquela área é reenviado nem dado como faltando.
+5. O painel mostra "Lendo a lista da nuvem", com ajuda no "i". O diagnóstico mostra quanto tempo a leitura levou.
+
+Exclusões:
+
+6. A exclusão valia 120 dias; depois disso, uma cópia esquecida na nuvem fazia o item voltar. Agora a cópia antiga é recusada sempre. Item editado depois da exclusão continua valendo.
+7. O que já tinha voltado aparece em Configurações, Backup, numa lista com "Ver", "Manter" e "Excluir de novo". Nada é apagado sozinho.
+
 ## 24/12/2026 09:02
 
 **Backup: o arquivo sai primeiro, e a busca procura só as fotos que faltam.**
