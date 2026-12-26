@@ -17975,7 +17975,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
     const FNS = ["iaFilaDados","iaFilaGuardarLocal","iaFilaSituacao","iaFilaAbertos","iaFilaNovoId","iaFilaProntoParaNuvem","iaFilaLer","iaFilaSubirMarca","iaFilaMarcar","iaFilaGravarPedido",
       "iaFilaColuna","iaFilaLotes","iaFilaPistasFotos","iaFilaLerFoto","iaFilaFotosLeves","iaFilaEnviarNR12","iaFilaEnviarLinhas","iaFilaBaixarArquivo","iaFilaGuardarLinhas","iaFilaMontarPrevia",
-      "iaFilaPreviaHtml","iaFilaImportarItens","iaFilaHa","iaFilaCardHtml"];
+      "iaFilaPreviaHtml","iaFilaImportarItens","iaFilaHa","iaFilaCardHtml","iaFilaHoraDeConferir"];
     /* Uma nuvem (Map caminho -> bytes) para vários aparelhos. */
     const nuvemNova = ()=>({ arq:new Map(), n:0, cai:null, ordem:[] });
     const aparelho = (nuvem, o)=>{
@@ -18021,7 +18021,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function escapeHtml(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); } function ic(){ return ""; } function tempoRelativoCurto(){ return "5min"; }
       `, cx);
       vm.runInContext(constante("BASE_IA_COLUNAS"), cx);
-      vm.runInContext('const IA_FILA_PASTA = "IA", IA_FILA_LOCAL = "f", IA_FILA_MAX_LINHAS = 40, IA_FILA_PARADA_MS = 3*3600000, IA_FILA_RECENTE_MS = 600000; let __iaFila = { dados:null, ocupado:"", erro:"", previa:null, ajuda:false, leu:false };', cx);
+      vm.runInContext('const IA_FILA_PASTA = "IA", IA_FILA_LOCAL = "f", IA_FILA_MAX_LINHAS = 40, IA_FILA_PARADA_MS = 3*3600000, IA_FILA_RECENTE_MS = 600000, IA_FILA_RELOGIO_MS = 60000; let __iaFila = { dados:null, ocupado:"", erro:"", previa:null, ajuda:false, leu:false };', cx);
       FNS.forEach(f=> vm.runInContext(funcao(f), cx));
       return { cx, o, ls, r:(js)=> vm.runInContext(js, cx) };
     };
@@ -18094,6 +18094,25 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq((await A.r("iaFilaLer()")).ok, false); eq(A.r("iaFilaAbertos().length"), 1); A.o.semRede = false;
       N.erroLista = true; eq((await A.r("iaFilaLer()")).ok, false); eq(A.r("iaFilaAbertos().length"), 1); N.erroLista = false;
       await A.r("iaFilaLer()"); ok(N.arq.has("Apps/X/IA/Marcas/" + id + ".json"), "a marca sobe quando a rede volta");
+    });
+    await ta("resposta aparece logo: consulta de minuto em minuto com pedido, e o celular sem pedido nao gasta dados", async ()=>{
+      const N = nuvemNova(), A = aparelho(N, { celular:true }), P = aparelho(N), M = 60000, T = Date.now();
+      const H = (ap, passou, voltou)=> ap.r("__iaFila.tentou = " + (T - passou) + "; iaFilaHoraDeConferir(" + T + ", " + !!voltou + ")");
+      eq(A.r("iaFilaHoraDeConferir(" + T + ")"), true, "uma vez por abertura");
+      await A.r("iaFilaLer()"); eq(H(A, 24 * 60 * M), false, "celular sem pedido nunca volta a consultar"); eq(H(A, 24 * 60 * M, true), false);
+      await P.r("iaFilaLer()"); eq(H(P, 9 * M), false); eq(H(P, 10 * M), true, "o computador procura pedido que saiu do celular");
+      A.o.grupos = ()=> [areaDe(A, [1], false)]; await A.r("iaFilaEnviarNR12()"); const id = A.r("iaFilaAbertos()[0].id");
+      eq(H(A, M), true); eq(H(A, 30000), false); eq(H(A, 16000, true), true, "voltou para o app"); eq(H(A, 5000, true), false);
+      A.r("iaFilaDados().pedidos['" + id + "'].criadoEm = " + (T - 2 * 60 * M)); eq(H(A, 4 * M), false, "pedido velho: de 5 em 5"); eq(H(A, 5 * M), true);
+      responder(N, id, "em_analise"); await A.r("iaFilaLer('respostas')"); eq(A.r("iaFilaAbertos()[0].sit"), "em_analise"); eq(H(A, M), true, "comecou agora: volta ao ritmo de 1 min");
+      eq(A.r("Object.keys(iaFilaDados().pedidos).length"), 1, "a leitura curta nao esquece os pedidos");
+      responder(N, id, "pronta", JSON.stringify({ aplicados:1 })); await A.r("iaFilaLer('respostas')"); eq(A.r("iaFilaAbertos()[0].sit"), "pronta"); eq(H(A, 60 * M), false, "pronta: para de consultar");
+    });
+    await ta("pedido parado na fila ensina a chamar o vigia; nada fala em horario marcado", async ()=>{
+      const N = nuvemNova(), A = aparelho(N); A.o.grupos = ()=> [areaDe(A, [1], false)]; await A.r("iaFilaEnviarNR12()"); const id = A.r("iaFilaAbertos()[0].id");
+      const envia = (min)=> A.r("iaFilaDados().pedidos['" + id + "'].criadoEm = Date.now() - " + min + " * 60000"); envia(1);
+      ok(!/Ainda não começou/.test(A.r("iaFilaCardHtml('nr12', 1)"))); envia(11); ok(/Ainda não começou\?.*vigie a fila da IA/.test(A.r("iaFilaCardHtml('nr12', 1)")));
+      ["nr12", "linhas"].forEach(m=> ok(!/meio-dia|agendad/.test(A.r("iaFilaCardHtml('" + m + "', 1)"))));
     });
     await ta("celular: so leva a foto que ainda nao subiu; a pista da foto vai no pedido", async ()=>{
       const N = nuvemNova(), ass = { "risco:r0x0":{ pasta:"P/A/M/T", arquivo:"risco_r0x0.json" }, "risco:r0x1":{ pasta:"P", arquivo:"risco_r0x1.json", fotosPendentes:true }, "maquina:m0":{ pasta:"P/A/M", arquivo:"_maquina.json" } };

@@ -7414,7 +7414,8 @@ chk("a importacao pela planilha a mao continua criando o proprio ponto",
 chk("o aviso nao entra na frente de formulario nem de janela aberta",
     all(x in _so_funcao(novo, "iaFilaPodeAvisar") for x in ["overlayRoot", "laudoViewer", "TEXTAREA", "form|preencher", "__sincronizandoAgora"]))
 chk("sozinho, so consulta com pedido em aberto (ou uma vez por abertura)",
-    'if(!__iaFila.leu || iaFilaAbertos().some(x=> x.sit !== "pronta"))' in _so_funcao(novo, "iaFilaConferirSozinha"))
+    'if(iaFilaHoraDeConferir(Date.now(), voltou))' in _so_funcao(novo, "iaFilaConferirSozinha")
+    and 'if(!ab.length) return (!__iaFila.leu || ehComputadorDeMesa()) && passou >= 10 * 60000;' in _so_funcao(novo, "iaFilaHoraDeConferir"))
 chk("motor de sincronizacao intocado",
     all(_corpoDe(novo, f) == _corpoDe(orig, f) for f in ["onedriveSincronizarModulo", "onedriveEnviarBlob", "onedriveListarFilhos", "onedriveBaixarTexto", "chkSyncEnviar", "chkSyncRodar"]))
 chk("a ajuda do celular nao promete envio garantido ao sair",

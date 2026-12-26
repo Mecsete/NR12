@@ -3772,7 +3772,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "26/12/2026 12:56";
+const APP_BUILD = "26/12/2026 16:10";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -37650,7 +37650,7 @@ function ativarZoomLightbox(lb){
 
    COMO FUNCIONA. O app grava um PEDIDO na pasta IA/Pedidos do OneDrive do
    app (irmã de Backup: a sincronização não olha para ela). Quem analisa é o
-   Claude do computador, numa tarefa agendada, que lê a mesma pasta e grava a
+   Claude do computador, que vigia a mesma pasta, começa ao chegar e grava a
    RESPOSTA em IA/Respostas. O app mostra "Resposta pronta" e a pessoa confere
    e importa pelas MESMAS portas de sempre (importarPlanilhaIADeVerdade e
    lclRevisaoGuardarPendente): nada entra no laudo sozinho.
@@ -37671,7 +37671,7 @@ const IA_FILA_LOCAL = "apr_ia_fila_v1";
 const IA_FILA_MAX_LINHAS = 40;             // linhas por pedido do NR-12 (equipamento nunca é partido)
 const IA_FILA_PARADA_MS = 3 * 3600000;     // "em análise" há mais que isto: parou, a próxima verificação retoma
 const IA_FILA_RECENTE_MS = 10 * 60000;     // recém-enviado que a lista da nuvem ainda não mostra
-const IA_FILA_CONFERIR_MS = 10 * 60000;
+const IA_FILA_RELOGIO_MS = 60000;          // de quanto em quanto tempo pergunta a iaFilaHoraDeConferir
 let __iaFila = { dados:null, ocupado:"", erro:"", previa:null, ajuda:false, leu:false };
 function iaFilaDados(){
   if(__iaFila.dados) return __iaFila.dados;
@@ -37713,12 +37713,12 @@ async function iaFilaProntoParaNuvem(){
   if(!(await onedriveObterToken())) return "A sessão do OneDrive expirou: reconecte em Configurações";
   return "";
 }
-/* Lê a fila na nuvem. Três listagens e só os .json que mudaram. */
-async function iaFilaLer(){
+/* Lê a fila na nuvem. Três listagens (ou só a de `so`) e só os .json que mudaram. */
+async function iaFilaLer(so){
   const falta = await iaFilaProntoParaNuvem();
   if(falta) return { ok:false, motivo:falta };
   const d = iaFilaDados(), raiz = ONEDRIVE_PASTA_APP + "/" + IA_FILA_PASTA, agora = Date.now();
-  const partes = [["marcas", "Marcas"], ["respostas", "Respostas"], ["pedidos", "Pedidos"]];
+  const partes = [["marcas", "Marcas"], ["respostas", "Respostas"], ["pedidos", "Pedidos"]].filter(p=> !so || p[0] === so);
   let listas;
   try{ listas = await Promise.all(partes.map(p=> onedriveListarFilhos(raiz + "/" + p[1]))); }
   catch(e){ return { ok:false, motivo:"A nuvem não respondeu, tente de novo" }; }
@@ -37751,7 +37751,7 @@ async function iaFilaLer(){
   /* Marca que não subiu (sem rede na hora): tenta de novo. */
   for(const id of Object.keys(d.marcas)) if(d.marcas[id].porEnviar) await iaFilaSubirMarca(id);
   d.em = agora;
-  __iaFila.leu = true;
+  if(!so) __iaFila.leu = true;
   iaFilaGuardarLocal();
   return { ok:true };
 }
@@ -38001,7 +38001,7 @@ function iaFilaCardHtml(modulo, nSel){
   return `<div class="card card-pad" id="iaFilaCard">
     <div class="ia-tit">Enviar para o Claude <button type="button" class="info-btn" onclick="App.iaFilaAjuda()" title="Como funciona">${ic('info')}</button></div>
     <p class="ia-sub" style="margin-bottom:8px">Sem baixar nem anexar arquivo: o Claude do seu computador analisa, e a resposta aparece aqui.</p>
-    <div class="info-box" style="margin:0 0 8px;${__iaFila.ajuda ? "" : "display:none"}"><b>Como funciona:</b> ${linhas ? "os laudos marcados" : "as áreas marcadas na aba Áreas"} vão para uma pasta própria no seu OneDrive. ${linhas ? "Vai só o texto." : "Cada área é um pedido, e área grande vai em partes. No celular as fotos não gastam seus dados: o computador usa as que já estão no OneDrive."} O computador precisa estar ligado, com o Claude aberto. <b>Exemplo:</b> você envia ${linhas ? "3 laudos" : "o Secador 200"} pelo celular de manhã; na verificação do meio-dia o Claude analisa, e aqui aparece "Resposta pronta" para você conferir e importar.</div>
+    <div class="info-box" style="margin:0 0 8px;${__iaFila.ajuda ? "" : "display:none"}"><b>Como funciona:</b> ${linhas ? "os laudos marcados" : "as áreas marcadas na aba Áreas"} vão para uma pasta própria no seu OneDrive. ${linhas ? "Vai só o texto." : "Cada área é um pedido, e área grande vai em partes. No celular as fotos não gastam seus dados: o computador usa as que já estão no OneDrive."} O Claude começa assim que o pedido chega ao computador, que precisa estar ligado e com uma conversa do Claude aberta em que você escreveu <b>vigie a fila da IA</b> (uma vez só). <b>Exemplo:</b> você envia ${linhas ? "3 laudos" : "o Secador 200"} pelo celular; o Claude começa sozinho, e aqui aparece "Resposta pronta" para você conferir e importar.</div>
     <div class="ia-acoes">
       <button class="btn btn-primary" ${ocup || !nSel ? "disabled" : ""} onclick="App.iaFilaEnviar('${modulo}')">${ic('upload')} ${ocup ? escapeHtml(ocup) : "Enviar " + oque + " para o Claude"}</button>
       <button class="btn btn-secondary" ${ocup ? "disabled" : ""} onclick="App.iaFilaAtualizar()">Conferir respostas</button>
@@ -38012,6 +38012,7 @@ function iaFilaCardHtml(modulo, nSel){
         <div class="field-hint">${ROT[x.sit] || ""} · enviado ${escapeHtml(iaFilaHa(x.ped.criadoEm))}${x.sit === "erro" && x.resp && x.resp.motivo ? " · " + escapeHtml(String(x.resp.motivo)) : ""}</div></div>
       ${x.sit === "pronta" ? `<button class="btn btn-primary btn-sm" ${ocup ? "disabled" : ""} onclick="App.iaFilaVer('${x.id}')">Ver e importar</button>`
         : x.sit === "em_analise" ? "" : `<button class="btn btn-ghost btn-sm" ${ocup ? "disabled" : ""} onclick="App.iaFilaCancelar('${x.id}')">Cancelar</button>`}</div>`).join("")}
+    ${ab.some(x=> x.sit === "aguardando" && Date.now() - (Number(x.ped.criadoEm) || 0) > IA_FILA_RECENTE_MS) ? `<div class="field-hint" style="margin-top:8px">Ainda não começou? No computador, abra o Claude e escreva: vigie a fila da IA.</div>` : ""}
     ${d.em ? `<div class="field-hint" style="margin-top:8px">${ab.length ? "" : "Nenhum pedido em aberto · "}conferido ${escapeHtml(iaFilaHa(d.em))}</div>` : ""}
   </div>`;
 }
@@ -38035,19 +38036,34 @@ function iaFilaAvisar(){
   if(!el0) document.body.appendChild(el);
   return true;
 }
-/* Sozinho, só consulta com pedido em aberto (ou uma vez por abertura, para o
-   aparelho que não fez o pedido): três listagens, poucos KB. */
-async function iaFilaConferirSozinha(){
+/* Hora de consultar a nuvem sozinho? Com pedido em aberto, de minuto em minuto
+   na primeira hora (do envio, ou de quando a análise começou), para a resposta
+   aparecer logo; depois, de 5 em 5. Sem pedido, uma vez por abertura: só o
+   computador volta a olhar, a cada 10 min, porque o pedido pode ter saído do
+   celular. O celular, sem pedido em aberto, não gasta dados com isto. */
+function iaFilaHoraDeConferir(agora, voltou){
+  if(!__iaFila.tentou) return true;
+  const passou = agora - __iaFila.tentou, ab = iaFilaAbertos().filter(x=> x.sit !== "pronta");
+  if(!ab.length) return (!__iaFila.leu || ehComputadorDeMesa()) && passou >= 10 * 60000;
+  if(voltou) return passou >= 15000;
+  const novo = ab.reduce((m, x)=> Math.max(m, Number(x.ped.criadoEm) || 0, Number(x.resp && x.resp.em) || 0), 0);
+  return passou >= (agora - novo < 3600000 ? IA_FILA_RELOGIO_MS - 5000 : 5 * 60000);
+}
+async function iaFilaConferirSozinha(voltou){
   if(document.visibilityState !== "visible" || !getOneDriveConta() || !navigator.onLine || __iaFila.ocupado || __sincronizandoAgora) return false;
-  if(!__iaFila.leu || iaFilaAbertos().some(x=> x.sit !== "pronta")){
-    const antes = JSON.stringify(iaFilaAbertos().map(x=> x.id + x.sit)), r = await iaFilaLer();
+  if(iaFilaHoraDeConferir(Date.now(), voltou)){
+    __iaFila.tentou = Date.now();              // antes de esperar a rede: duas consultas não correm juntas
+    const antes = JSON.stringify(iaFilaAbertos().map(x=> x.id + x.sit));
+    const r = await iaFilaLer(__iaFila.leu && iaFilaAbertos().some(x=> x.sit !== "pronta") ? "respostas" : "");
     if(r.ok && document.getElementById("iaFilaCard") && antes !== JSON.stringify(iaFilaAbertos().map(x=> x.id + x.sit)) && iaFilaPodeAvisar()) render();
   }
   return iaFilaAvisar();
 }
 if(typeof window !== "undefined"){
   setTimeout(()=>{ iaFilaConferirSozinha().catch(()=>{}); }, 45000);
-  setInterval(()=>{ iaFilaConferirSozinha().catch(()=>{}); }, IA_FILA_CONFERIR_MS);
+  setInterval(()=>{ iaFilaConferirSozinha().catch(()=>{}); }, IA_FILA_RELOGIO_MS);
+  /* Voltou para o app: a resposta pode ter chegado enquanto estava fora. */
+  document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "visible" && __iaFila.tentou) setTimeout(()=>{ iaFilaConferirSozinha(true).catch(()=>{}); }, 1500); });
 }
 /* FIM DA FILA DA IA */
 const App = {

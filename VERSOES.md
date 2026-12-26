@@ -64,14 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
-## 26/12/2026 12:56
+## 26/12/2026 16:10
 
 **Enviar para o Claude e receber a resposta sem copiar arquivo. Vale para APR NR-12 e Linhas de Vida, no celular e no computador.**
 
-1. Botão "Enviar para o Claude" no NR-12 (Laudo, IA, Textos do laudo) e nas Linhas de Vida (Revisão com o Claude). O pedido vai para a pasta `IA` do OneDrive do app, separada do backup. Quem analisa é o Claude do computador, numa tarefa agendada, pelo plano que já existe: sem chave de API.
+1. Botão "Enviar para o Claude" no NR-12 (Laudo, IA, Textos do laudo) e nas Linhas de Vida (Revisão com o Claude). O pedido vai para a pasta `IA` do OneDrive do app, separada do backup. Quem analisa é o Claude do computador, pelo plano que já existe: sem chave de API e sem horário marcado. Com uma conversa do Claude aberta em que se escreveu "vigie a fila da IA", ele começa assim que o pedido chega.
 2. No NR-12, cada área é um pedido, e área com mais de 40 riscos vai em partes, sem dividir equipamento. As fotos do risco e do equipamento são analisadas. Nas Linhas de Vida vai só o texto.
 3. No celular vai só a planilha (cerca de 120 KB por área) e as fotos que ainda não subiram; as outras o computador pega da cópia do OneDrive.
-4. Quando a resposta chega, aparece "Resposta pronta". A prévia mostra quantos textos entram, as pendências e os avisos. Nada é gravado antes de tocar em Importar, e os textos entram como sugestão, para o engenheiro decidir. Nas Linhas de Vida ficam para validar.
+4. Com pedido em aberto, o app procura a resposta de minuto em minuto na primeira hora, depois de 5 em 5, e também quando se volta para ele. Quando chega, aparece "Resposta pronta". A prévia mostra quantos textos entram, as pendências e os avisos. Nada é gravado antes de tocar em Importar, e os textos entram como sugestão, para o engenheiro decidir. Nas Linhas de Vida ficam para validar.
 5. Várias respostas importadas juntas criam um ponto de restauração só, para não empurrar os antigos para fora.
 6. Pedido pode ser cancelado, e o que já foi importado num aparelho some da fila dos outros. Nada é apagado da nuvem.
 
