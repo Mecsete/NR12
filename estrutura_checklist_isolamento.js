@@ -178,6 +178,7 @@ const FUNCOES = [
 let fonte = "let __ultimoCarimboVisto = 0;\n";
 fonte += "let __buscaAtual = '';\n"; // usado por chkAbrirSetor (lista de linhas) -- nao testado aqui, so pra nao faltar
 fonte += "const APP_BUILD = 'ensaio';\n";
+fonte += "function iaFilaCardHtml(){ return ''; }\n"; // 26/12/2026: cartao da fila da IA (testado em testes2.js, t271)
 fonte += "function getOneDriveConta(){ return null; }\n"; // sem conta do OneDrive nos ensaios (o selo 'nao enviada' so aparece com conta)
 fonte += "let __imgReg = [];\n"; // registro de fotos pra exibicao (imgReg/data-imgref) -- usado por App.chkInfoItem
 fonte += constString("CHK_MODELO_PADRAO_ID");

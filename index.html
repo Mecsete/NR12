@@ -480,6 +480,10 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 .rev-det{margin-top:8px;font-size:12.5px;}
 ins.rev-entra{background:#FFF59D;text-decoration:none;}
 del.rev-sai{color:#c62828;text-decoration:line-through;}
+.ia-fila-item{display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px 11px;border:1px solid var(--line-strong);border-radius:10px;font-size:13.5px;}
+.ia-fila-item.pronta{border-left:4px solid var(--ok, #2e7d32);}
+.ia-fila-item.erro,.ia-fila-item.parado{border-left:4px solid var(--danger, #c0392b);}
+.ia-fila-ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-dim);}
 .ia-explica{font-size:12.5px;color:var(--ink-dim);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:8px;}
 .ia-explica p+p{margin-top:6px;}
 .laudo-acoes{display:flex;gap:8px;flex-wrap:wrap;}
@@ -3768,7 +3772,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "24/12/2026 20:49";
+const APP_BUILD = "26/12/2026 12:56";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -10727,7 +10731,7 @@ function celularSyncHtml(){
     ${so ? `<div style="font-weight:800;font-size:14px">${c.itens > 0 ? `${c.itens} ite${c.itens === 1 ? "m novo" : "ns novos"} na nuvem · ${fmtBytes(c.bytes)}` : (c.precisaLer ? "Falta receber a lista da nuvem" : "Nada novo na nuvem")}
         <button type="button" class="info-btn" onclick="App.alternarAjudaBackup('ajudaCelularSync')" title="Como o celular sincroniza">${ic('info')}</button></div>
       <div style="font-size:12px;color:var(--ink-dim);margin-top:2px">${c.itens > 0 ? novidadesResumoTexto(c) : (c.precisaLer ? "Toque em Sincronizar agora uma vez, de preferência no Wi-Fi." : "O que você faz aqui sobe sozinho.")}${rel ? ` · conferido ${rel}` : ""}</div>
-      <div id="ajudaCelularSync" class="info-box" style="margin:8px 0 0;${aberta ? '' : 'display:none'}"><b>Como funciona:</b> este aparelho envia sozinho, em qualquer rede, cerca de 1 minuto depois de você salvar, ou na hora em que sai do app. Ele não baixa nada sem você pedir; só avisa quando há novidade. Exclusões feitas em outro aparelho chegam sozinhas. <b>Antes de ir a campo</b>, baixe no Wi-Fi para levar os textos atualizados. Exemplo: você revisou um risco no computador; no celular ele aparece antigo até tocar em Baixar.</div>
+      <div id="ajudaCelularSync" class="info-box" style="margin:8px 0 0;${aberta ? '' : 'display:none'}"><b>Como funciona:</b> este aparelho envia sozinho, em qualquer rede, cerca de 1 minuto depois de você salvar. Ao sair do app ele tenta enviar na hora, mas o celular pode interromper: para garantir, deixe o app aberto até o envio terminar. O que não subiu fica guardado aqui e sobe quando você abrir de novo. Ele não baixa nada sem você pedir; só avisa quando há novidade. Exclusões feitas em outro aparelho chegam sozinhas. <b>Antes de ir a campo</b>, baixe no Wi-Fi para levar os textos atualizados. Exemplo: você revisou um risco no computador; no celular ele aparece antigo até tocar em Baixar.</div>
       <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
         ${c.itens > 0 ? `<button class="btn btn-primary" style="flex:1;min-width:104px" ${ocupado ? 'disabled' : ''} onclick="App.novidadesBaixar(true)">Baixar${c.bytesFotos > 0 ? " tudo" : ""}</button>${c.bytesFotos > 0 ? `<button class="btn btn-secondary" style="flex:1;min-width:104px" ${ocupado ? 'disabled' : ''} onclick="App.novidadesBaixar(false)">Só textos</button>` : ""}` : ""}
         <button class="btn btn-secondary" style="flex:1;min-width:124px" ${ocupado ? 'disabled' : ''} onclick="App.novidadesConferir()">Conferir agora</button>
@@ -22037,7 +22041,9 @@ function screenChkRevisao(){
     <p style="font-size:13px;color:var(--ink-dim);margin:0">As respostas do Claude ficam <b>guardadas para validar</b>: nada muda no laudo até você aplicar. As respostas do checklist nunca são tocadas, e o texto de antes fica no histórico. O prompt fica em Configurações > Revisão com IA.</p></div>
   <div class="section-title">1. Linhas (${nSel} de ${todas.length})</div>
   ${arvore || `<div class="empty"><p>Nenhuma linha começada neste projeto.</p></div>`}
-  <div class="section-title">2. Revisar com um arquivo (recomendado)</div>
+  <div class="section-title">2. Enviar para o Claude (recomendado)</div>
+  ${iaFilaCardHtml("linhas", nSel)}
+  <div class="section-title">Ou revisar com um arquivo</div>
   <div class="card card-pad chk-rev-arq" ondragover="App.chkRevSobreArquivo(event)" ondragleave="this.classList.remove('over-foto')" ondrop="App.chkRevSoltarArquivo(event)">
     <ol class="chk-rev-passos">
       <li><b>Baixe o arquivo</b> com os ${nSel} ${nSel === 1 ? "laudo marcado" : "laudos marcados"}, inteiros, num arquivo só.</li>
@@ -25227,7 +25233,7 @@ function montarPacoteIA(){
     config: { provedor:c.provedor, endpoint:c.endpoint, modelo:c.modelo,
               usarNaExportacaoExcel:c.usarNaExportacaoExcel, usarReferencias:c.usarReferencias,
               alternarProvedorAutomatico:c.alternarProvedorAutomatico, alternarIncluirPagos:c.alternarIncluirPagos,
-              prompts:{...(c.prompts||{})} },
+              prompts:{...(c.prompts||{})}, promptPlanilha:String(c.promptPlanilha || "") },
     promptsEm: { ...getPromptsEm() },
     normasRemovidas: { ...getNormasRemovidas() },
     normas: (STATE.ui.normasIA||[]).map(n=>({ id:n.id, nome:n.nome, texto:n.texto, ativo:n.ativo!==false,
@@ -25334,6 +25340,17 @@ function aplicarPacoteIA(pacote){
       }
     });
   }
+  /* INSTRUÇÕES DA PLANILHA (26/12/2026): o carimbo já viajava, o texto não — a
+     tela prometia sincronizar e cada aparelho ficava com o seu. */
+  if(typeof p.promptPlanilha === "string"){
+    const tsRem = delesEm.planilha || 0, tsLoc = meusEm.planilha || 0;
+    if(tsRem > tsLoc){
+      if(String(c.promptPlanilha || "") !== p.promptPlanilha){ c.promptPlanilha = p.promptPlanilha; mudou = true; }
+      meusEm.planilha = tsRem;
+      registrarCarimboVisto(tsRem);
+    }else if(tsLoc > tsRem) faltaNoRemoto = true;
+    if(tsRem > 0 && meusEm.planilha === tsRem) STATE.ui.promptPlanilhaNaNuvemEm = tsRem;
+  }
   Object.keys(meusEm).forEach(tipo=>{ if(!(tipo in delesEm)) faltaNoRemoto = true; });
 
   /* NORMAS EM PDF — união por id, com lápide para remoção. */
@@ -25417,6 +25434,10 @@ async function onedriveSincronizarConfigIA(forcar){
         }catch(e){ /* arquivo ilegível — ignora, o próximo envio conserta */ }
       }
     }
+    /* Instruções da planilha escritas antes de 26/12/2026 nunca subiram: sobem uma
+       vez, e só depois de juntar o que havia na nuvem. */
+    const planilhaEm = getPromptsEm().planilha || 0;
+    if(planilhaEm > 0 && STATE.ui.promptPlanilhaNaNuvemEm !== planilhaEm && (remotoTs <= localTs || getIASyncEm() >= remotoTs)) marcarIAAlterada();
     const agoraLocal = getIASyncEm();
     if(agoraLocal > remotoTs && agoraLocal > 0){
       const nome = `ia_${agoraLocal}.json`;
@@ -25426,6 +25447,7 @@ async function onedriveSincronizarConfigIA(forcar){
       if(ok){
         // limpa versões anteriores para a pasta não acumular arquivos
         for(const antigo of antigos){ if(antigo !== nome) await onedriveApagarBlob(SUBPASTA_CONFIG_IA, antigo); }
+        if(planilhaEm > 0) STATE.ui.promptPlanilhaNaNuvemEm = planilhaEm;
         __iaSyncUltimaVerificacao = Date.now();
         return { mudou:true, enviou:true, recebeu:recebeuAlgo };
       }
@@ -28607,8 +28629,22 @@ function baseIAListasRespostaTexto(){
     "Valor fora da lista é recusado na importação (só aquela célula).",
   ].join("\n");
 }
+/* O editor mostra as instruções JÁ com a tabela de medidas e a nota de
+   reavaliação, que o app acrescenta sozinho. Guardar o que está no editor
+   guardava as duas junto, e elas entravam de novo a cada edição (2, 3, 4
+   cópias). Tira só linha idêntica à que o app gera: linha mudada à mão fica. */
+function iaPromptSemAutomatico(v){
+  const s0 = String(v || ""); let s = s0.split(BASE_IA_NOTA_REAVALIACAO).join("");
+  const tab = baseIATabelaMedidasTexto();
+  if(tab){
+    s = s.split(tab).join("");
+    const linhas = tab.split("\n");
+    if(s.indexOf(linhas[0]) >= 0){ const doApp = new Set(linhas); s = s.split("\n").filter(l=> !doApp.has(l.trim())).join("\n"); }
+  }
+  return s === s0 ? s0 : s.replace(/\n{3,}/g, "\n\n").trim();
+}
 function basePlanilhaPromptAtual(){
-  const v = String(getIAConfig().promptPlanilha || "").trim();
+  const v = iaPromptSemAutomatico(getIAConfig().promptPlanilha).trim();
   const base = v || BASE_IA_PROMPT;
   const tab = baseIATabelaMedidasTexto();
   const comTabela = tab ? (base + "\n\n" + tab) : base;
@@ -30235,7 +30271,7 @@ async function importarPlanilhaRespostasIA(file, opts){
   const r = importarTextosLaudo(pacote, opts);
   if(!r) return { erro:true, mensagem:"Não foi possível montar o pacote de textos a partir da planilha." };
   const hrn = importarHrnDaPlanilha(abasHrn, opts);
-  return { erro:false, mensagem:baseIAMensagemImporte(resumo, r) + baseIAMensagemHrn(hrn), aplicados:r.aplicados, reavaliados:r.reavaliados, atualizados:r.atualizados,
+  return { erro:false, mensagem:baseIAMensagemImporte(resumo, r) + baseIAMensagemHrn(hrn), aplicados:r.aplicados, reavaliados:r.reavaliados, atualizados:r.atualizados, naoAchados:r.naoAchados,
            hrn:hrn, relatorioHtml:(opts.simular ? "" : baseIARelatorioHtml(r, hrn)) };
 }
 
@@ -35046,6 +35082,7 @@ function screenSimplesConfigIA(){
   return `
   <div class="ia-subnav">${nav}</div>
   ${aba==="textos" ? `
+  ${iaFilaCardHtml("nr12", getAreasSelecionadasExport().length)}
   <div class="card card-pad">
     <div class="ia-tit">Textos do laudo pela planilha</div>
     <p class="ia-sub">Exporte o que foi levantado em campo, responda em qualquer IA (ou à mão) e importe de volta. Tudo entra como <b>sugestão aguardando sua decisão</b> na aba Revisão.</p>
@@ -37604,6 +37641,415 @@ function ativarZoomLightbox(lb){
 /* =========================================================================
    API PÚBLICA (App.*)
    ========================================================================= */
+/* =========================================================================
+   INÍCIO DA FILA DA IA — BLOCO REMOVÍVEL (26/12/2026)
+
+   Pedido do engenheiro: mandar os textos para o Claude e receber a resposta
+   sem copiar arquivo de um lado para o outro, também pelo celular, sem chave
+   de API (sem custo além do plano dele).
+
+   COMO FUNCIONA. O app grava um PEDIDO na pasta IA/Pedidos do OneDrive do
+   app (irmã de Backup: a sincronização não olha para ela). Quem analisa é o
+   Claude do computador, numa tarefa agendada, que lê a mesma pasta e grava a
+   RESPOSTA em IA/Respostas. O app mostra "Resposta pronta" e a pessoa confere
+   e importa pelas MESMAS portas de sempre (importarPlanilhaIADeVerdade e
+   lclRevisaoGuardarPendente): nada entra no laudo sozinho.
+
+   TRÊS PASTAS, UM DONO CADA:
+     Pedidos/<id>.json   o app escreve (por último, depois do pacote)
+     Respostas/<id>.json quem analisa escreve ("em_analise", "pronta", "erro")
+     Marcas/<id>.json    o app escreve ("importado" ou "cancelado")
+   Ninguém regrava arquivo do outro, então não há conflito. Nada é apagado.
+   O contrato não cita o computador: uma tarefa na nuvem pode atender a mesma
+   fila sem mudar o app.
+
+   O QUE SE SABE DA FILA fica no localStorage deste aparelho, e não no STATE:
+   é só cópia do que está na nuvem e pode ser refeito a qualquer hora.
+   ========================================================================= */
+const IA_FILA_PASTA = "IA";
+const IA_FILA_LOCAL = "apr_ia_fila_v1";
+const IA_FILA_MAX_LINHAS = 40;             // linhas por pedido do NR-12 (equipamento nunca é partido)
+const IA_FILA_PARADA_MS = 3 * 3600000;     // "em análise" há mais que isto: parou, a próxima verificação retoma
+const IA_FILA_RECENTE_MS = 10 * 60000;     // recém-enviado que a lista da nuvem ainda não mostra
+const IA_FILA_CONFERIR_MS = 10 * 60000;
+let __iaFila = { dados:null, ocupado:"", erro:"", previa:null, ajuda:false, leu:false };
+function iaFilaDados(){
+  if(__iaFila.dados) return __iaFila.dados;
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(IA_FILA_LOCAL) || "null"); }catch(e){ d = null; }
+  if(!d || typeof d !== "object") d = {};
+  ["pedidos", "respostas", "marcas", "mods", "avisados"].forEach(k=>{ if(!d[k] || typeof d[k] !== "object") d[k] = {}; });
+  d.em = Number(d.em) || 0;
+  __iaFila.dados = d;
+  return d;
+}
+function iaFilaGuardarLocal(){
+  try{ localStorage.setItem(IA_FILA_LOCAL, JSON.stringify(iaFilaDados())); }catch(e){ /* é só cópia: na próxima leitura refaz */ }
+}
+function iaFilaSituacao(id, d, agora){
+  const m = d.marcas[id];
+  if(m) return m.estado === "cancelado" ? "cancelado" : "importado";
+  const r = d.respostas[id];
+  if(!r) return "aguardando";
+  if(r.estado === "pronta") return "pronta";
+  if(r.estado === "erro") return "erro";
+  if(r.estado === "em_analise") return (agora - (Number(r.em) || 0)) > IA_FILA_PARADA_MS ? "parado" : "em_analise";
+  return "aguardando";
+}
+/* Pedidos ainda em aberto deste módulo, do mais antigo para o mais novo. */
+function iaFilaAbertos(modulo){
+  const d = iaFilaDados(), agora = Date.now();
+  return Object.keys(d.pedidos).map(id=> ({ id:id, ped:d.pedidos[id], resp:d.respostas[id] || null, sit:iaFilaSituacao(id, d, agora) }))
+    .filter(x=> x.ped && (!modulo || x.ped.modulo === modulo) && x.sit !== "importado" && x.sit !== "cancelado")
+    .sort((a, b)=> (Number(a.ped.criadoEm) || 0) - (Number(b.ped.criadoEm) || 0) || (a.id < b.id ? -1 : 1));
+}
+function iaFilaNovoId(quando, n){
+  const x = quando || new Date(), p = (v)=> String(v).padStart(2, "0");
+  return "" + x.getFullYear() + p(x.getMonth() + 1) + p(x.getDate()) + "-" + p(x.getHours()) + p(x.getMinutes()) + p(x.getSeconds()) + "-" + p(n || 1) + "-" + uid().slice(-5);
+}
+async function iaFilaProntoParaNuvem(){
+  if(!getOneDriveConta()) return "Conecte o OneDrive em Configurações › Backup e sincronização";
+  if(!navigator.onLine) return "Sem internet agora";
+  if(!(await onedriveObterToken())) return "A sessão do OneDrive expirou: reconecte em Configurações";
+  return "";
+}
+/* Lê a fila na nuvem. Três listagens e só os .json que mudaram. */
+async function iaFilaLer(){
+  const falta = await iaFilaProntoParaNuvem();
+  if(falta) return { ok:false, motivo:falta };
+  const d = iaFilaDados(), raiz = ONEDRIVE_PASTA_APP + "/" + IA_FILA_PASTA, agora = Date.now();
+  const partes = [["marcas", "Marcas"], ["respostas", "Respostas"], ["pedidos", "Pedidos"]];
+  let listas;
+  try{ listas = await Promise.all(partes.map(p=> onedriveListarFilhos(raiz + "/" + p[1]))); }
+  catch(e){ return { ok:false, motivo:"A nuvem não respondeu, tente de novo" }; }
+  for(let i = 0; i < partes.length; i++){
+    const nome = partes[i][0], vistos = new Set(), ler = [];
+    listas[i].forEach(a=>{
+      if(a.pasta || !/\.json$/i.test(a.nome)) return;
+      const id = a.nome.replace(/\.json$/i, ""), k = nome + "/" + id, ver = (a.mod || 0) + "|" + (a.tamanho || 0);
+      if(!/^[\w-]+$/.test(id)) return;                    // só nome que o próprio app cria
+      vistos.add(id);
+      if(d[nome][id] && d.mods[k] === ver) return;
+      if(nome !== "marcas" && d.marcas[id]) return;      // já encerrado: não gasta leitura
+      ler.push({ id:id, k:k, ver:ver, arq:a.nome });
+    });
+    for(let j = 0; j < ler.length; j += 4){
+      await Promise.all(ler.slice(j, j + 4).map(async x=>{
+        const t = await onedriveBaixarTexto(raiz + "/" + partes[i][1] + "/" + x.arq);
+        if(!t) return;
+        let o = null; try{ o = JSON.parse(t); }catch(e){ return; }   // gravação pela metade: fica para a próxima
+        if(o && typeof o === "object"){ d[nome][x.id] = o; d.mods[x.k] = x.ver; }
+      }));
+    }
+    Object.keys(d[nome]).forEach(id=>{
+      if(vistos.has(id)) return;
+      const o = d[nome][id] || {};
+      if(o.porEnviar || (agora - (Number(o.gravadoAqui) || 0)) < IA_FILA_RECENTE_MS) return;
+      delete d[nome][id]; delete d.mods[nome + "/" + id];
+    });
+  }
+  /* Marca que não subiu (sem rede na hora): tenta de novo. */
+  for(const id of Object.keys(d.marcas)) if(d.marcas[id].porEnviar) await iaFilaSubirMarca(id);
+  d.em = agora;
+  __iaFila.leu = true;
+  iaFilaGuardarLocal();
+  return { ok:true };
+}
+async function iaFilaSubirMarca(id){
+  const d = iaFilaDados(), m = d.marcas[id];
+  if(!m) return false;
+  const limpo = { id:id, estado:m.estado, em:m.em, build:m.build };
+  const ok = await onedriveEnviarBlob(IA_FILA_PASTA + "/Marcas", new Blob([JSON.stringify(limpo)], { type:"application/json" }), id + ".json");
+  if(ok){ delete m.porEnviar; m.gravadoAqui = Date.now(); }
+  return ok;
+}
+async function iaFilaMarcar(id, estado){
+  const d = iaFilaDados();
+  d.marcas[id] = { id:id, estado:estado, em:Date.now(), build:APP_BUILD, porEnviar:true };
+  iaFilaGuardarLocal();                        // vale aqui mesmo se a rede cair agora
+  await iaFilaSubirMarca(id);
+  iaFilaGuardarLocal();
+}
+/* O pacote vai primeiro e a ficha por último: quem analisa só enxerga o pedido
+   quando ele já está inteiro na nuvem. */
+async function iaFilaGravarPedido(ped, blob, ext){
+  const arq = ped.id + "." + ext;
+  if(!(await onedriveEnviarBlob(IA_FILA_PASTA + "/Pedidos", blob, arq))) throw new Error(__ultimoMotivoFalhaEnvio || "o envio não terminou");
+  ped.arquivo = arq; ped.tamanho = blob.size;
+  if(!(await onedriveEnviarBlob(IA_FILA_PASTA + "/Pedidos", new Blob([JSON.stringify(ped)], { type:"application/json" }), ped.id + ".json"))) throw new Error(__ultimoMotivoFalhaEnvio || "o envio não terminou");
+  const guardado = Object.assign({}, ped, { gravadoAqui:Date.now() });
+  delete guardado.pistasFotos;                 // só interessa a quem analisa
+  iaFilaDados().pedidos[ped.id] = guardado;
+  iaFilaGuardarLocal();
+}
+/* ---- NR-12: um pedido por área; área grande vira partes, sem partir equipamento ---- */
+function iaFilaColuna(h){ return BASE_IA_COLUNAS.findIndex(c=> c.h === h); }
+function iaFilaLotes(grupos, max){
+  const iM = iaFilaColuna("ID_Maquina"), out = [];
+  (grupos || []).forEach(g=>{
+    const blocos = [];
+    g.linhas.forEach(row=>{
+      const u = blocos[blocos.length - 1];
+      if(u && u.id === row[iM]) u.linhas.push(row); else blocos.push({ id:row[iM], linhas:[row] });
+    });
+    const partes = Math.max(1, Math.ceil(g.linhas.length / max)), alvo = Math.ceil(g.linhas.length / partes), lotes = [];
+    blocos.forEach(b=>{
+      const u = lotes[lotes.length - 1];
+      if(u && u.length + b.linhas.length <= Math.max(alvo, 1)) b.linhas.forEach(x=> u.push(x)); else lotes.push(b.linhas.slice());
+    });
+    lotes.forEach((linhas, i)=> out.push({ grupo:g, linhas:linhas, parte:i + 1, partes:lotes.length }));
+  });
+  return out;
+}
+/* Onde está, na cópia da nuvem, o pacote de fotos de cada item da planilha. */
+function iaFilaPistasFotos(linhas){
+  const iR = iaFilaColuna("ID_Risco"), iM = iaFilaColuna("ID_Maquina"), ass = STATE.oneDriveAssinaturasSimples || {}, out = {};
+  const anota = (chave)=>{ const a = ass[chave]; if(a && a.arquivo && !out[chave]) out[chave] = { pasta:String(a.pasta || ""), arquivo:"fotos_" + a.arquivo }; };
+  linhas.forEach(row=>{ if(row[iR]) anota("risco:" + row[iR]); if(row[iM]) anota("maquina:" + row[iM]); });
+  return out;
+}
+async function iaFilaLerFoto(v){
+  if(typeof v !== "string" || !v) return null;
+  if(!ehFotoRefPersist(v)) return v;
+  const id = v.slice(FOTO_REF_PREFIXO.length), mapa = await fotosLerLote(await dbOpen(), new Set([id]));
+  return mapa.get(id) || null;
+}
+/* CELULAR: a planilha vai sem as fotos que já estão na nuvem (o computador as
+   pega da cópia do OneDrive). Só seguem junto as que ainda não subiram. */
+async function iaFilaFotosLeves(grupos){
+  const iR = iaFilaColuna("ID_Risco"), iM = iaFilaColuna("ID_Maquina"), iF = iaFilaColuna("Fotos do risco"), iE = iaFilaColuna("Foto do equipamento");
+  const ass = STATE.oneDriveAssinaturasSimples || {}, files = [], nomes = new Map(), NUVEM = "conferir na cópia do OneDrive";
+  const porSubir = (chave)=>{ const a = ass[chave]; return !a || !!(a.fotosPendentes || a.fotosSemBase || a.fotosOutroEndereco); };
+  const por = async (nome, v)=>{
+    const f = await iaFilaLerFoto(v), b = f ? await baseIAMiniatura(f) : null;
+    if(!b) return false;
+    files.push({ name:"fotos/" + nome, data:dataUrlToBytes(b) });
+    return true;
+  };
+  const usados = new Set();                     // só o que vai na planilha: risco desativado não gasta dados
+  grupos.forEach(g=> g.linhas.forEach(row=>{ usados.add("r" + row[iR]); usados.add("m" + row[iM]); }));
+  for(const g of grupos) for(const m of ((g.area && g.area.maquinas) || [])){
+    if(m.fotoGeral && usados.has("m" + m.id)) nomes.set("m" + m.id, porSubir("maquina:" + m.id) && await por(m.id + "_equip.jpg", m.fotoGeral) ? m.id + "_equip.jpg" : NUVEM);
+    for(const t of (m.tarefas || [])) for(const r of (t.riscos || [])){
+      const fs = baseIAFotosDoRisco(r), ok = [];
+      if(!fs.length || !usados.has("r" + r.id)) continue;
+      if(porSubir("risco:" + r.id)) for(let i = 0; i < fs.length; i++) if(await por(r.id + "_" + (i + 1) + ".jpg", fs[i])) ok.push(r.id + "_" + (i + 1) + ".jpg");
+      nomes.set("r" + r.id, ok.length ? ok.join(" | ") : NUVEM);
+    }
+  }
+  grupos.forEach(g=> g.linhas.forEach(row=>{
+    if(row[iR]) row[iF] = nomes.get("r" + row[iR]) || "sem foto";
+    if(row[iM]) row[iE] = nomes.get("m" + row[iM]) || "sem foto";
+  }));
+  return { files:files };
+}
+async function iaFilaEnviarNR12(aoAndar){
+  const grupos = baseIAGruposParaExportar();
+  if(!grupos.length) throw new Error("Nenhuma área marcada na aba Áreas");
+  const leve = celularSoEnvia();
+  if(aoAndar) aoAndar("Preparando a planilha" + (leve ? "" : " e as fotos") + "…");
+  const fotos = leve ? await iaFilaFotosLeves(grupos) : await baseIAFotosDosGrupos(grupos);
+  const lotes = iaFilaLotes(grupos, IA_FILA_MAX_LINHAS), quando = new Date(), iR = iaFilaColuna("ID_Risco"), iM = iaFilaColuna("ID_Maquina");
+  let bytes = 0;
+  for(let i = 0; i < lotes.length; i++){
+    const lt = lotes[i], g = Object.assign({}, lt.grupo, { linhas:lt.linhas });
+    if(aoAndar) aoAndar("Enviando " + (i + 1) + " de " + lotes.length + "…");
+    const donos = new Set();
+    lt.linhas.forEach(row=>{ if(row[iR]) donos.add(row[iR]); if(row[iM]) donos.add(row[iM]); });
+    const arqs = fotos.files.filter(f=> donos.has(f.name.slice(6).replace(/_(\d+|equip)\.jpg$/, "")));
+    const nomeX = baseIANomeArquivo([g]), xlsx = gerarBytesBaseIAXlsx([g]);
+    const blob = arqs.length ? new Blob([buildZip([{ name:nomeX, data:xlsx }].concat(arqs))], { type:"application/zip" })
+      : new Blob([xlsx], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const area = String((lt.grupo.area && lt.grupo.area.nome) || "Área"), proj = lt.grupo.proj || {};
+    await iaFilaGravarPedido({
+      v:1, id:iaFilaNovoId(quando, i + 1), modulo:"nr12", criadoEm:quando.getTime(), build:APP_BUILD, aparelho:ehComputadorDeMesa() ? "computador" : "celular",
+      titulo:area + (lt.partes > 1 ? " (parte " + lt.parte + " de " + lt.partes + ")" : ""),
+      projeto:[proj.empresa, proj.cidade].map(x=> String(x || "").trim()).filter(Boolean).join(" - "), projetoId:proj.id || "", areaId:(lt.grupo.area && lt.grupo.area.id) || "",
+      parte:lt.parte, partes:lt.partes, itens:lt.linhas.length, reavaliar:!!getIAConfig().iaReavaliarAplicados,
+      fotosNoPacote:arqs.length, pistasFotos:iaFilaPistasFotos(lt.linhas),
+    }, blob, arqs.length ? "zip" : "xlsx");
+    bytes += blob.size;
+  }
+  return { n:lotes.length, bytes:bytes };
+}
+/* ---- Linhas de Vida: um pedido por pacote (o tamanho é o de Configurações › Revisão com IA) ---- */
+async function iaFilaEnviarLinhas(proj, sel, aoAndar){
+  if(!sel.length) throw new Error("Marque ao menos uma linha");
+  const pacotes = lclPacotesRevisao(sel, proj, lclRevisaoMaxPacote()), quando = new Date();
+  let bytes = 0;
+  for(let i = 0; i < pacotes.length; i++){
+    const ls = pacotes[i].linhas;
+    if(aoAndar) aoAndar("Enviando " + (i + 1) + " de " + pacotes.length + "…");
+    const blob = new Blob([lclArquivoRevisao(ls, proj)], { type:"text/plain;charset=utf-8" });
+    await iaFilaGravarPedido({
+      v:1, id:iaFilaNovoId(quando, i + 1), modulo:"linhas", criadoEm:quando.getTime(), build:APP_BUILD, aparelho:ehComputadorDeMesa() ? "computador" : "celular",
+      titulo:ls.length === 1 ? (ls[0].linha.nome || "Linha") : ls.length + " linhas (" + (ls[0].linha.nome || "Linha") + " a " + (ls[ls.length - 1].linha.nome || "Linha") + ")",
+      projeto:String(proj.empresa || "").trim(), projetoId:proj.id, linhas:ls.map(x=> x.linha.id), parte:i + 1, partes:pacotes.length, itens:ls.length,
+    }, blob, "txt");
+    bytes += blob.size;
+  }
+  return { n:pacotes.length, bytes:bytes };
+}
+/* ---- Resposta: baixar, conferir e importar ---- */
+async function iaFilaBaixarArquivo(nome, tamanho){
+  const token = await onedriveObterToken();
+  if(!token) throw new Error("a sessão do OneDrive expirou");
+  const url = "https://graph.microsoft.com/v1.0/me/drive/root:/" + (ONEDRIVE_PASTA_APP + "/" + IA_FILA_PASTA + "/Respostas/" + nome).split("/").map(encodeURIComponent).join("/") + ":/content";
+  let resp = null;
+  for(let i = 0; i < 4; i++){
+    resp = await fetch(url, { headers:{ "Authorization":"Bearer " + token } });
+    if(resp.status !== 429) break;
+    await new Promise(r=> setTimeout(r, (Number(resp.headers.get("Retry-After")) || (1 + i)) * 1000));
+  }
+  if(!resp || !resp.ok) throw new Error(resp && resp.status === 404 ? "o arquivo ainda está subindo do computador" : "a nuvem não devolveu o arquivo");
+  const buf = await resp.arrayBuffer();
+  if(Number(tamanho) > 0 && buf.byteLength !== Number(tamanho)) throw new Error("o arquivo ainda está subindo do computador");
+  contarDados("rec", buf.byteLength);
+  return buf;
+}
+/* Mesmo caminho de App.chkRevGuardar, sem depender da tela aberta: guarda PARA
+   VALIDAR (revisaoPendente). Com `simular`, só conta. */
+function iaFilaGuardarLinhas(texto, ped, simular){
+  const proj = ((STATE.checklists && STATE.checklists.projetos) || []).find(p=> p.id === ped.projetoId);
+  if(!proj) return { erro:"O projeto deste pedido não está neste aparelho" };
+  const linhas = []; (proj.setores || []).forEach(s=> (s.linhas || []).forEach(l=> linhas.push(l)));
+  const lidas = lclRevisaoInterpretar(texto, linhas), out = { textos:0, linhas:0, comAviso:0, invalidos:lidas.invalidos || 0, notas:[] };
+  Object.keys(lidas.porLinha).forEach(id=>{
+    const l = linhas.find(x=> x.id === id); if(!l) return;
+    const r = lidas.porLinha[id], novos = (r.itens || []).filter(x=> !x.igual);
+    if(r.notas) out.notas.push((l.nome || "Linha") + ": " + r.notas);
+    if(!novos.length) return;
+    out.textos += novos.length; out.linhas++;
+    out.comAviso += novos.filter(x=> (x.avisos || []).length).length;
+    if(!simular) lclRevisaoGuardarPendente(l, r.itens, r.notas);
+  });
+  return out;
+}
+async function iaFilaMontarPrevia(ids){
+  const d = iaFilaDados(), itens = [];
+  for(const id of ids){
+    const ped = d.pedidos[id], resp = d.respostas[id];
+    if(!ped || !resp || resp.estado !== "pronta" || d.marcas[id]) continue;
+    const x = { id:id, ped:ped, resp:resp, erro:"", msg:"", n:0, reavaliados:0 };
+    try{
+      const buf = await iaFilaBaixarArquivo(String(resp.arquivo || "").split("/").pop(), resp.tamanho);
+      if(ped.modulo === "linhas"){
+        x.texto = new TextDecoder("utf-8").decode(buf);
+        const r = iaFilaGuardarLinhas(x.texto, ped, true);
+        if(r.erro) x.erro = r.erro;
+        else{ x.n = r.textos; x.msg = r.textos ? r.textos + (r.textos === 1 ? " texto" : " textos") + " em " + r.linhas + (r.linhas === 1 ? " linha" : " linhas") + " para validar" + (r.comAviso ? ", " + r.comAviso + " com aviso" : "") : "Nenhuma mudança sugerida"; }
+      }else{
+        x.file = new File([buf], resp.arquivo);
+        const r = await importarPlanilhaRespostasIA(x.file, { simular:true });
+        if(r.erro) x.erro = r.mensagem;
+        else{ x.n = (r.aplicados || 0) + (r.reavaliados || 0) + (r.atualizados || 0); x.reavaliados = r.reavaliados || 0;
+          const fora = r.naoAchados || 0;
+          /* Projeto ainda não baixado aqui: importar encerraria o pedido sem gravar nada. */
+          if(!x.n && fora) x.erro = "Os itens deste pedido não estão neste aparelho. Baixe o projeto antes de importar.";
+          x.msg = (x.n ? x.n + (x.n === 1 ? " texto entra" : " textos entram") + " como sugestão, para você decidir" : "Nenhum texto novo: os campos já têm este texto ou a sua decisão")
+            + (fora ? ". " + fora + (fora === 1 ? " não está" : " não estão") + " neste aparelho (excluído ou ainda não baixado) e " + (fora === 1 ? "fica" : "ficam") + " de fora" : ""); }
+      }
+    }catch(e){ x.erro = "Não abriu: " + ((e && e.message) || "erro"); }
+    itens.push(x);
+  }
+  return itens;
+}
+function iaFilaPreviaHtml(itens){
+  const bons = itens.filter(x=> !x.erro), reav = bons.reduce((s, x)=> s + x.reavaliados, 0);
+  const lista = (arr)=> arr.slice(0, 30).map(t=> `<li>${escapeHtml(String(t))}</li>`).join("") + (arr.length > 30 ? `<li>e mais ${arr.length - 30}</li>` : "");
+  return `<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.iaFilaFecharPrevia()"><div class="modal-card" style="max-width:640px;width:calc(100vw - 32px);max-height:88vh;overflow:auto">
+    <h3>${ic('check')} ${itens.length === 1 ? "Resposta do Claude" : itens.length + " respostas do Claude"}</h3>
+    <p class="sheet-sub">Nada foi gravado ainda. Os textos entram como sugestão, e a decisão continua sua.${itens.some(x=> x.ped.modulo === "nr12") ? " Já nome da tarefa, frequência, nº de pessoas, grau do dano e probabilidade são gravados direto, como na planilha; o que você já decidiu não muda, e o relatório mostra cada troca." : ""}</p>
+    ${itens.map(x=>{
+      const resumo = Array.isArray(x.resp.resumo) ? x.resp.resumo : [], pend = Array.isArray(x.resp.pendencias) ? x.resp.pendencias : [], av = Array.isArray(x.resp.avisos) ? x.resp.avisos : [];
+      return `<div class="card card-pad" style="margin-top:8px"><b>${escapeHtml(x.ped.titulo || x.id)}</b><div class="field-hint">${escapeHtml(x.ped.projeto || "")}</div>
+        <div style="font-size:13.5px;margin-top:4px;${x.erro ? "color:var(--danger, #c0392b)" : ""}">${escapeHtml(x.erro || x.msg)}</div>
+        ${resumo.length ? `<ul class="ia-fila-ul">${lista(resumo)}</ul>` : ""}
+        ${pend.length ? `<details><summary>${pend.length} ${pend.length === 1 ? "pendência" : "pendências"} para você decidir</summary><ul class="ia-fila-ul">${lista(pend)}</ul></details>` : ""}
+        ${av.length ? `<details><summary>${av.length} ${av.length === 1 ? "aviso" : "avisos"} da conferência</summary><ul class="ia-fila-ul">${lista(av)}</ul></details>` : ""}</div>`;
+    }).join("")}
+    ${reav ? `<p style="font-size:13px;margin:10px 0 0">${ic('warn')} ${reav} ${reav === 1 ? "campo já aplicado ou editado volta" : "campos já aplicados ou editados voltam"} a ficar pendente até você revisar. O texto que está no laudo não muda.</p>` : ""}
+    <div class="modal-actions"><button class="btn btn-secondary" onclick="App.iaFilaFecharPrevia()">Agora não</button>
+      <button class="btn btn-primary" ${bons.length ? "" : "disabled"} onclick="App.iaFilaImportar()">${bons.length > 1 ? "Importar as " + bons.length : "Importar"}</button></div></div></div>`;
+}
+async function iaFilaImportarItens(itens){
+  const res = { ok:0, falhas:[] };
+  /* UM ponto para o lote inteiro: o app guarda poucos, e um por área empurraria os antigos para fora. */
+  if(!(await salvarPontoDeRestauracao("Antes de importar a resposta do Claude"))) return { ok:0, falhas:["Não consegui criar o ponto de restauração: nada foi importado"] };
+  for(const x of itens){
+    if(x.erro || iaFilaDados().marcas[x.id]) continue;
+    if(x.ped.modulo === "linhas"){
+      const r = iaFilaGuardarLinhas(x.texto, x.ped, false);
+      if(r.erro){ res.falhas.push((x.ped.titulo || x.id) + ": " + r.erro); continue; }
+      marcarAlterado();
+      await dbSet(STATE);
+    }else{
+      await importarPlanilhaIADeVerdade(x.file, true);
+      if(!__ultimoImportePlanilhaIA || __ultimoImportePlanilhaIA.erro){ res.falhas.push((x.ped.titulo || x.id) + ": " + ((__ultimoImportePlanilhaIA && __ultimoImportePlanilhaIA.mensagem) || "não importou")); continue; }
+    }
+    await iaFilaMarcar(x.id, "importado");     // só depois de gravado aqui
+    res.ok++;
+  }
+  return res;
+}
+/* ---- Tela: o mesmo cartão nos dois módulos ---- */
+function iaFilaHa(ts){ const t = tempoRelativoCurto(ts); return !t || t === "agora" ? "agora" : /^\d+(min|h|d)$/.test(t) ? "há " + t : t; }
+function iaFilaCardHtml(modulo, nSel){
+  const ab = iaFilaAbertos(modulo), prontas = ab.filter(x=> x.sit === "pronta"), d = iaFilaDados(), ocup = __iaFila.ocupado, linhas = modulo === "linhas";
+  const ROT = { aguardando:"Na fila", em_analise:"Em análise", parado:"Parou, será retomado", pronta:"Resposta pronta", erro:"Não deu certo" };
+  const oque = linhas ? (nSel === 1 ? "1 laudo" : nSel + " laudos") : (nSel === 1 ? "1 área" : nSel + " áreas");
+  return `<div class="card card-pad" id="iaFilaCard">
+    <div class="ia-tit">Enviar para o Claude <button type="button" class="info-btn" onclick="App.iaFilaAjuda()" title="Como funciona">${ic('info')}</button></div>
+    <p class="ia-sub" style="margin-bottom:8px">Sem baixar nem anexar arquivo: o Claude do seu computador analisa, e a resposta aparece aqui.</p>
+    <div class="info-box" style="margin:0 0 8px;${__iaFila.ajuda ? "" : "display:none"}"><b>Como funciona:</b> ${linhas ? "os laudos marcados" : "as áreas marcadas na aba Áreas"} vão para uma pasta própria no seu OneDrive. ${linhas ? "Vai só o texto." : "Cada área é um pedido, e área grande vai em partes. No celular as fotos não gastam seus dados: o computador usa as que já estão no OneDrive."} O computador precisa estar ligado, com o Claude aberto. <b>Exemplo:</b> você envia ${linhas ? "3 laudos" : "o Secador 200"} pelo celular de manhã; na verificação do meio-dia o Claude analisa, e aqui aparece "Resposta pronta" para você conferir e importar.</div>
+    <div class="ia-acoes">
+      <button class="btn btn-primary" ${ocup || !nSel ? "disabled" : ""} onclick="App.iaFilaEnviar('${modulo}')">${ic('upload')} ${ocup ? escapeHtml(ocup) : "Enviar " + oque + " para o Claude"}</button>
+      <button class="btn btn-secondary" ${ocup ? "disabled" : ""} onclick="App.iaFilaAtualizar()">Conferir respostas</button>
+    </div>
+    ${__iaFila.erro ? `<div class="field-hint" style="margin-top:8px;color:var(--danger, #c0392b)">${escapeHtml(__iaFila.erro)}</div>` : ""}
+    ${prontas.length > 1 ? `<button class="btn btn-primary btn-block" style="margin-top:8px" ${ocup ? "disabled" : ""} onclick="App.iaFilaVer('todas:${modulo}')">Ver e importar as ${prontas.length} prontas</button>` : ""}
+    ${ab.map(x=> `<div class="ia-fila-item ${x.sit}"><div style="flex:1;min-width:0"><b>${escapeHtml(x.ped.titulo || x.id)}</b>
+        <div class="field-hint">${ROT[x.sit] || ""} · enviado ${escapeHtml(iaFilaHa(x.ped.criadoEm))}${x.sit === "erro" && x.resp && x.resp.motivo ? " · " + escapeHtml(String(x.resp.motivo)) : ""}</div></div>
+      ${x.sit === "pronta" ? `<button class="btn btn-primary btn-sm" ${ocup ? "disabled" : ""} onclick="App.iaFilaVer('${x.id}')">Ver e importar</button>`
+        : x.sit === "em_analise" ? "" : `<button class="btn btn-ghost btn-sm" ${ocup ? "disabled" : ""} onclick="App.iaFilaCancelar('${x.id}')">Cancelar</button>`}</div>`).join("")}
+    ${d.em ? `<div class="field-hint" style="margin-top:8px">${ab.length ? "" : "Nenhum pedido em aberto · "}conferido ${escapeHtml(iaFilaHa(d.em))}</div>` : ""}
+  </div>`;
+}
+/* ---- Aviso "Resposta pronta" ---- */
+function iaFilaPodeAvisar(){
+  if(__iaFila.ocupado || __sincronizandoAgora || document.getElementById("avisoNovidades")) return false;
+  if(document.getElementById("overlayRoot") || document.querySelector(".lightbox") || document.getElementById("laudoViewer")) return false;
+  const ae = document.activeElement;
+  if(ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT")) return false;
+  return !/form|preencher/.test(String((STATE.ui || {}).screen || ""));
+}
+function iaFilaAvisar(){
+  const el0 = document.getElementById("avisoIaFila"), d = iaFilaDados();
+  const novas = iaFilaAbertos().filter(x=> x.sit === "pronta" && !d.avisados[x.id]);
+  if(!novas.length || !iaFilaPodeAvisar() || document.getElementById("iaFilaCard")){ if(el0) el0.remove(); return false; }
+  const el = el0 || document.createElement("div");
+  el.id = "avisoIaFila"; el.className = "aviso-novidades"; el.setAttribute("role", "status");
+  el.innerHTML = `<div style="font-weight:800;font-size:14px">${novas.length === 1 ? "Resposta do Claude pronta" : novas.length + " respostas do Claude prontas"}</div>
+    <div style="font-size:12px;color:var(--ink-dim);margin-top:2px">${escapeHtml(novas.slice(0, 3).map(x=> x.ped.titulo || x.id).join(" · "))}${novas.length > 3 ? " e mais " + (novas.length - 3) : ""}</div>
+    <div style="display:flex;gap:8px;margin-top:9px"><button class="btn btn-primary" style="flex:1" onclick="App.iaFilaVer('avisadas')">Ver</button><button class="btn btn-ghost" style="flex:1" onclick="App.iaFilaDepois()">Agora não</button></div>`;
+  if(!el0) document.body.appendChild(el);
+  return true;
+}
+/* Sozinho, só consulta com pedido em aberto (ou uma vez por abertura, para o
+   aparelho que não fez o pedido): três listagens, poucos KB. */
+async function iaFilaConferirSozinha(){
+  if(document.visibilityState !== "visible" || !getOneDriveConta() || !navigator.onLine || __iaFila.ocupado || __sincronizandoAgora) return false;
+  if(!__iaFila.leu || iaFilaAbertos().some(x=> x.sit !== "pronta")){
+    const antes = JSON.stringify(iaFilaAbertos().map(x=> x.id + x.sit)), r = await iaFilaLer();
+    if(r.ok && document.getElementById("iaFilaCard") && antes !== JSON.stringify(iaFilaAbertos().map(x=> x.id + x.sit)) && iaFilaPodeAvisar()) render();
+  }
+  return iaFilaAvisar();
+}
+if(typeof window !== "undefined"){
+  setTimeout(()=>{ iaFilaConferirSozinha().catch(()=>{}); }, 45000);
+  setInterval(()=>{ iaFilaConferirSozinha().catch(()=>{}); }, IA_FILA_CONFERIR_MS);
+}
+/* FIM DA FILA DA IA */
 const App = {
   go,
   cardClickGenerico,
@@ -38078,6 +38524,65 @@ Devolver agora?`)) return;
   },
   toggleIAClassicoHibernado(){ const c=getIAConfig(); c.classicoHibernado=!c.classicoHibernado; marcarIAAlterada(); render(); },
   iaSetSubAba(k){ __iaSubAba = k; render(); },
+  /* ---------- Fila da IA (26/12/2026) ---------- */
+  iaFilaAjuda(){ __iaFila.ajuda = !__iaFila.ajuda; render(); },
+  async iaFilaTrabalhar(rotulo, tarefa){
+    if(__iaFila.ocupado) return;
+    __iaFila.ocupado = rotulo; __iaFila.erro = ""; render();
+    try{ await tarefa((t)=>{ __iaFila.ocupado = t; render(); }); }
+    catch(e){ __iaFila.erro = (e && e.message) || "Não deu certo"; toast(__iaFila.erro, false); }
+    finally{ __iaFila.ocupado = ""; render(); }
+  },
+  async iaFilaEnviar(modulo){
+    const linhas = modulo === "linhas", proj = linhas ? getCurrentChkProjeto() : null, sel = linhas && proj ? chkRevSelecionadas(proj) : [];
+    if(linhas && !proj) return;
+    /* Pedido repetido gasta o limite do plano à toa: pergunta antes. */
+    const abertos = iaFilaAbertos(modulo), ids = linhas ? sel.map(x=> x.linha.id) : getAreasSelecionadasExport();
+    const rep = abertos.filter(x=> linhas ? (x.ped.linhas || []).some(i=> ids.indexOf(i) >= 0) : ids.indexOf(x.ped.areaId) >= 0);
+    if(rep.length && !confirm("Já existe pedido em aberto para: " + rep.slice(0, 5).map(x=> x.ped.titulo).join(", ") + ".\n\nEnviar de novo mesmo assim?")) return;
+    await App.iaFilaTrabalhar("Conferindo o OneDrive…", async (andar)=>{
+      const falta = await iaFilaProntoParaNuvem(); if(falta) throw new Error(falta);
+      const r = linhas ? await iaFilaEnviarLinhas(proj, sel, andar) : await iaFilaEnviarNR12(andar);
+      toast((r.n === 1 ? "Pedido enviado" : r.n + " pedidos enviados") + " (" + fmtBytes(r.bytes) + "). A resposta aparece aqui.");
+    });
+  },
+  async iaFilaAtualizar(){
+    await App.iaFilaTrabalhar("Conferindo…", async ()=>{
+      const r = await iaFilaLer(); if(!r.ok) throw new Error(r.motivo);
+      const n = iaFilaAbertos().filter(x=> x.sit === "pronta").length;
+      toast(n ? (n === 1 ? "1 resposta pronta" : n + " respostas prontas") : "Nenhuma resposta pronta ainda");
+    });
+  },
+  async iaFilaVer(qual){
+    const prontas = iaFilaAbertos().filter(x=> x.sit === "pronta"), d = iaFilaDados();
+    const ids = (qual === "avisadas" ? prontas.filter(x=> !d.avisados[x.id]) : String(qual).startsWith("todas:") ? prontas.filter(x=> x.ped.modulo === qual.slice(6)) : prontas.filter(x=> x.id === qual)).map(x=> x.id);
+    if(!ids.length){ toast("Esta resposta já foi importada ou não está mais na fila", false); render(); return; }
+    App.iaFilaDepois();
+    await App.iaFilaTrabalhar("Abrindo a resposta…", async ()=>{
+      __iaFila.previa = await iaFilaMontarPrevia(ids);
+      if(__iaFila.previa.length) abrirOverlay(iaFilaPreviaHtml(__iaFila.previa));
+    });
+  },
+  iaFilaFecharPrevia(){ __iaFila.previa = null; App.fecharModal(); },
+  async iaFilaImportar(){
+    const itens = __iaFila.previa || []; __iaFila.previa = null; App.fecharModal();
+    if(!itens.length) return;
+    await App.iaFilaTrabalhar("Importando…", async ()=>{
+      const r = await iaFilaImportarItens(itens);
+      if(r.falhas.length) throw new Error(r.falhas.join(" · "));
+      toast(r.ok === 1 ? "Resposta importada: confira e decida na revisão" : r.ok + " respostas importadas: confira e decida na revisão");
+    });
+  },
+  async iaFilaCancelar(id){
+    const p = iaFilaDados().pedidos[id]; if(!p) return;
+    if(!confirm("Cancelar o pedido \"" + (p.titulo || id) + "\"?\n\nNada muda nos seus dados. Dá para enviar de novo depois.")) return;
+    await App.iaFilaTrabalhar("Cancelando…", async ()=>{ await iaFilaMarcar(id, "cancelado"); });
+  },
+  iaFilaDepois(){
+    const d = iaFilaDados(); iaFilaAbertos().forEach(x=>{ if(x.sit === "pronta") d.avisados[x.id] = 1; });
+    iaFilaGuardarLocal();
+    const el = document.getElementById("avisoIaFila"); if(el) el.remove();
+  },
   /* ---------- Aplicar resposta da revisão (16/12/2026) ---------- */
   revOnTexto(v){ __revResp.texto = v; },
   revAbrirTxt(){
@@ -41255,7 +41760,8 @@ Devolver agora?`)) return;
      pagehide, e o listener de saída já forçaria a gravação — mas esperar aqui
      torna a ordem explícita, em vez de depender de um efeito colateral. */
   onIAPromptPlanilhaInput(v){
-    getIAConfig().promptPlanilha = v;
+    const s = iaPromptSemAutomatico(v);
+    getIAConfig().promptPlanilha = s.trim() === BASE_IA_PROMPT.trim() ? "" : s;
     marcarPromptAlterado("planilha");
   },
   restaurarPromptPlanilha(){
@@ -44448,11 +44954,11 @@ const LIMITE_IMPORTACAO_V2_BYTES = (EH_DISPOSITIVO_MOVEL ? 300 : 4096) * 1024 * 
 let __ultimoImporteTextos = null;
 /* Resultado do ultimo importe por planilha, mostrado na propria aba IA. */
 let __ultimoImportePlanilhaIA = null;
-async function importarPlanilhaIADeVerdade(file){
+async function importarPlanilhaIADeVerdade(file, jaTemPonto){
   try{
     /* 15/12/2026: a planilha agora tambem grava HRN e nome da tarefa — antes
        dela, um ponto de restauracao (falha aqui nao impede a importacao). */
-    try{ await salvarPontoDeRestauracao("Antes de importar a planilha da IA"); }catch(e){}
+    if(!jaTemPonto) try{ await salvarPontoDeRestauracao("Antes de importar a planilha da IA"); }catch(e){}
     const r = await importarPlanilhaRespostasIA(file);
     __ultimoImportePlanilhaIA = r;
     if(r.erro){ toast("Planilha não reconhecida", false); }

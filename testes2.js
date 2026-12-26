@@ -12629,6 +12629,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function fmtTamanhoTexto(){ return ""; }
         function conferirNormasHtml(){ return ""; }
         var __revResp = { texto:"" }; function revRespostaHtml(){ return ""; }   // 16/12/2026: bloco da resposta da revisao
+        function iaFilaCardHtml(){ return ""; } function getAreasSelecionadasExport(){ return []; }   // 26/12/2026: cartao da fila da IA
       `, cx);
       vm.runInContext(constante("IA_SUBABAS"), cx);
       vm.runInContext("let __iaSubAba = 'textos'; let __iaComoAberto = { textos:false, plaqueta:false };", cx);
@@ -12795,7 +12796,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         const BASE_IA_PROMPT = "TEXTO PADRÃO DA PLANILHA";
         const BASE_IA_NOTA_REAVALIACAO = "NOTA DE REAVALIAÇÃO";
       `, cxProm);
-      vm.runInContext(funcao("basePlanilhaPromptAtual"), cxProm);
+      vm.runInContext("var Set = globalThis.Set;" + funcao("iaPromptSemAutomatico") + funcao("basePlanilhaPromptAtual"), cxProm);   // 26/12/2026: tira a tabela repetida
 
       vm.runInContext("__cfgProm.iaReavaliarAplicados = false;", cxProm);
       eq(vm.runInContext("basePlanilhaPromptAtual()", cxProm), "TEXTO PADRÃO DA PLANILHA",
@@ -17965,6 +17966,170 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(m.indexOf("const camposDaqui =") > 0 && m.indexOf("const camposDaqui =") < m.indexOf("await onedriveConferirAntesDeGravar("), "a marca do risco saiu depois da rede");
       ok(c.indexOf("sigConteudo = chkSyncSig(") > 0 && c.indexOf("sigConteudo = chkSyncSig(") < c.indexOf("await "), "a marca da linha saiu depois da rede");
       ok(c.indexOf("sigc: sigConteudo") > 0);
+    });
+  }
+
+  /* ================= t271 · FILA DA IA (26/12/2026) ================= */
+  console.log("\n=== t271 · fila da IA: enviar ao Claude e receber sem copiar arquivo ===");
+  {
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    const FNS = ["iaFilaDados","iaFilaGuardarLocal","iaFilaSituacao","iaFilaAbertos","iaFilaNovoId","iaFilaProntoParaNuvem","iaFilaLer","iaFilaSubirMarca","iaFilaMarcar","iaFilaGravarPedido",
+      "iaFilaColuna","iaFilaLotes","iaFilaPistasFotos","iaFilaLerFoto","iaFilaFotosLeves","iaFilaEnviarNR12","iaFilaEnviarLinhas","iaFilaBaixarArquivo","iaFilaGuardarLinhas","iaFilaMontarPrevia",
+      "iaFilaPreviaHtml","iaFilaImportarItens","iaFilaHa","iaFilaCardHtml"];
+    /* Uma nuvem (Map caminho -> bytes) para vários aparelhos. */
+    const nuvemNova = ()=>({ arq:new Map(), n:0, cai:null, ordem:[] });
+    const aparelho = (nuvem, o)=>{
+      o = o || {};
+      const ls = new Map();
+      const cx = vm.createContext({ console, String, Object, Array, JSON, Math, Number, Date, Map, Set, Promise, RegExp, Error, Blob, File:globalThis.File || class extends Blob{ constructor(p, n){ super(p); this.name = n; } }, TextDecoder, Uint8Array, setTimeout, encodeURIComponent,
+        __n:nuvem, __ls:ls, __o:o, navigator:{ get onLine(){ return !o.semRede; } } });
+      vm.runInContext(`
+        const ONEDRIVE_PASTA_APP = "Apps/X", APP_BUILD = "ensaio", FOTO_REF_PREFIXO = "idbfoto:";
+        const localStorage = { getItem:k=> __ls.has(k) ? __ls.get(k) : null, setItem:(k, v)=>{ if(__o.lsCheio) throw new Error("cheio"); __ls.set(k, v); } };
+        let __ultimoMotivoFalhaEnvio = "", __ultimoImportePlanilhaIA = null, __uid = 0;
+        const STATE = { ui:{}, oneDriveAssinaturasSimples:__o.ass || {}, checklists:{ projetos:__o.projs || [] } };
+        const __log = { pontos:[], importados:[], pendentes:[], gravou:0 };
+        function uid(){ return "u" + String(++__uid).padStart(4, "0") + (__o.nome || "a"); }
+        function getOneDriveConta(){ return __o.semConta ? null : "x"; }
+        async function onedriveObterToken(){ return __o.semToken ? "" : "t"; }
+        async function onedriveEnviarBlob(p, b, n){
+          if(__o.semRede){ __ultimoMotivoFalhaEnvio = "sem conexão"; return false; }
+          if(__n.cai && __n.cai(p + "/" + n)){ __ultimoMotivoFalhaEnvio = "erro de rede"; return false; }
+          __n.arq.set("Apps/X/" + p + "/" + n, { b:new Uint8Array(await b.arrayBuffer()), mod:++__n.n }); __n.ordem.push(p + "/" + n); return true; }
+        async function onedriveListarFilhos(p){ if(__n.erroLista) throw new Error("HTTP 503"); const r = []; __n.arq.forEach((v, k)=>{ if(k.startsWith(p + "/") && k.slice(p.length + 1).indexOf("/") < 0) r.push({ nome:k.slice(p.length + 1), tamanho:v.b.length, pasta:false, mod:v.mod }); }); return r; }
+        async function onedriveBaixarTexto(c){ __n.lidos = (__n.lidos || 0) + 1; const v = __n.arq.get(c); return v ? new TextDecoder().decode(v.b) : null; }
+        async function fetch(u){ const c = decodeURIComponent(u.split("root:/")[1].replace(/:\\/content$/, "")), v = __n.arq.get(c); return { status:v ? 200 : 404, ok:!!v, headers:{ get(){ return null; } }, arrayBuffer:async ()=> v.b.buffer.slice(v.b.byteOffset, v.b.byteOffset + v.b.length) }; }
+        function contarDados(){} function marcarAlterado(){} async function dbSet(){ __log.gravou++; } async function dbOpen(){ return {}; }
+        async function fotosLerLote(db, refs){ const m = new Map(); refs.forEach(f=>{ if((__o.banco || {})[f]) m.set(f, __o.banco[f]); }); return m; }
+        function ehFotoRefPersist(v){ return typeof v === "string" && v.startsWith(FOTO_REF_PREFIXO); }
+        function celularSoEnvia(){ return !!__o.celular; } function ehComputadorDeMesa(){ return !__o.celular; }
+        async function baseIAMiniatura(f){ return f; } function dataUrlToBytes(f){ return new TextEncoder().encode(f); }
+        const TextEncoder = class{ encode(s){ return new Uint8Array(unescape(encodeURIComponent(s)).split("").map(c=> c.charCodeAt(0))); } };
+        function baseIAFotosDoRisco(r){ return [r.foto].concat(r.fotosOutras || []).filter(Boolean); }
+        function baseIAGruposParaExportar(){ return __o.grupos ? __o.grupos() : []; }
+        async function baseIAFotosDosGrupos(gs){ const files = []; gs.forEach(g=> g.area.maquinas.forEach(m=> m.tarefas.forEach(t=> t.riscos.forEach(r=> baseIAFotosDoRisco(r).forEach((f, i)=> files.push({ name:"fotos/" + r.id + "_" + (i + 1) + ".jpg", data:dataUrlToBytes(f) })))))); return { files:files }; }
+        function baseIANomeArquivo(){ return "base.xlsx"; } function gerarBytesBaseIAXlsx(gs){ return dataUrlToBytes(JSON.stringify(gs.map(g=> g.linhas))); }
+        function buildZip(fs){ return dataUrlToBytes(JSON.stringify(fs.map(f=> f.name))); }
+        function getIAConfig(){ return { iaReavaliarAplicados:false }; }
+        function lclRevisaoMaxPacote(){ return 1000; } function lclPacotesRevisao(sel){ const r = []; for(let i = 0; i < sel.length; i += 2) r.push({ linhas:sel.slice(i, i + 2) }); return r; }
+        function lclArquivoRevisao(ls){ return "ARQ " + ls.map(x=> x.linha.id).join(","); }
+        function lclRevisaoInterpretar(t, linhas){ const o = JSON.parse(t), out = { porLinha:{}, invalidos:0 }; Object.keys(o).forEach(id=>{ if(linhas.some(l=> l.id === id)) out.porLinha[id] = { itens:o[id], notas:"" }; else out.invalidos++; }); return out; }
+        function lclRevisaoGuardarPendente(l, itens){ __log.pendentes.push(l.id); l.revisaoPendente = { itens:itens }; return itens.length; }
+        async function importarPlanilhaRespostasIA(f, op){ const r = JSON.parse(await f.text()); if(!(op && op.simular)) __log.importados.push(f.name); return Object.assign({ erro:false, aplicados:0, reavaliados:0, atualizados:0, naoAchados:0 }, r); }
+        async function importarPlanilhaIADeVerdade(f, ja){ if(!ja) __log.pontos.push("por area"); __ultimoImportePlanilhaIA = await importarPlanilhaRespostasIA(f); }
+        async function salvarPontoDeRestauracao(m){ if(__o.semPonto) return false; __log.pontos.push(m); return true; }
+        function escapeHtml(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); } function ic(){ return ""; } function tempoRelativoCurto(){ return "5min"; }
+      `, cx);
+      vm.runInContext(constante("BASE_IA_COLUNAS"), cx);
+      vm.runInContext('const IA_FILA_PASTA = "IA", IA_FILA_LOCAL = "f", IA_FILA_MAX_LINHAS = 40, IA_FILA_PARADA_MS = 3*3600000, IA_FILA_RECENTE_MS = 600000; let __iaFila = { dados:null, ocupado:"", erro:"", previa:null, ajuda:false, leu:false };', cx);
+      FNS.forEach(f=> vm.runInContext(funcao(f), cx));
+      return { cx, o, ls, r:(js)=> vm.runInContext(js, cx) };
+    };
+    const COL = (cx, h)=> vm.runInContext("iaFilaColuna(" + JSON.stringify(h) + ")", cx);
+    /* área com máquinas de tamanhos dados (nº de riscos) */
+    const areaDe = (A, tamanhos, comFoto)=>{
+      const iR = COL(A.cx, "ID_Risco"), iM = COL(A.cx, "ID_Maquina"), n = A.r("BASE_IA_COLUNAS.length"), linhas = [], maquinas = [];
+      tamanhos.forEach((q, i)=>{ const riscos = []; for(let k = 0; k < q; k++){ const id = "r" + i + "x" + k; riscos.push({ id, foto:comFoto ? "idbfoto:" + id : null }); const row = new Array(n).fill(""); row[iR] = id; row[iM] = "m" + i; linhas.push(row); }
+        maquinas.push({ id:"m" + i, fotoGeral:comFoto ? "idbfoto:m" + i : null, tarefas:[{ riscos }] }); });
+      return { proj:{ id:"p", empresa:"Empresa", cidade:"Cidade" }, area:{ id:"a", nome:"Area 1", maquinas }, linhas };
+    };
+    const responder = (nuvem, id, estado, corpo, extra)=>{
+      const enc = (s)=> new Uint8Array(Buffer.from(s, "utf8"));
+      const f = Object.assign({ v:1, id, estado, em:Date.now() }, extra || {});
+      if(corpo !== undefined){ f.arquivo = f.arquivo || id + ".xlsx"; const b = enc(corpo); f.tamanho = f.tamanho || b.length; nuvem.arq.set("Apps/X/IA/Respostas/" + f.arquivo, { b, mod:++nuvem.n }); }
+      nuvem.arq.set("Apps/X/IA/Respostas/" + id + ".json", { b:enc(JSON.stringify(f)), mod:++nuvem.n });
+    };
+
+    t("partes: nenhum risco some ou se repete, a ordem fica e equipamento nunca e partido", ()=>{
+      const A = aparelho(nuvemNova()), iR = COL(A.cx, "ID_Risco"), iM = COL(A.cx, "ID_Maquina");
+      let semente = 7; const al = (n)=> (semente = (semente * 1103515245 + 12345) & 0x7fffffff) % n;
+      for(let k = 0; k < 300; k++){
+        const tam = Array.from({ length:1 + al(14) }, ()=> 1 + al(k % 9 === 0 ? 60 : 9)), g = areaDe(A, tam);
+        A.cx.__g = g; const lotes = A.r("iaFilaLotes([__g], 40)");
+        eq([].concat(...lotes.map(l=> l.linhas.map(r=> r[iR]))).join(), g.linhas.map(r=> r[iR]).join(), "linhas " + tam);
+        const dono = new Map(); lotes.forEach((l, i)=> l.linhas.forEach(r=>{ if(dono.has(r[iM])) eq(dono.get(r[iM]), i, "equipamento partido " + tam); dono.set(r[iM], i); }));
+        lotes.forEach(l=> ok(l.linhas.length <= 40 || new Set(l.linhas.map(r=> r[iM])).size === 1, "parte grande demais " + tam));
+        lotes.forEach((l, i)=>{ eq(l.parte, i + 1); eq(l.partes, lotes.length); });
+      }
+    });
+    await ta("ida e volta do NR-12: computador envia, celular ve pronta e importa; o pedido encerra nos dois", async ()=>{
+      const N = nuvemNova(), A = aparelho(N, { nome:"a" }), B = aparelho(N, { nome:"b", celular:true });
+      A.o.grupos = ()=> [areaDe(A, [3, 2], true)];
+      const r = await A.r("iaFilaEnviarNR12()"); eq(r.n, 1);
+      ok(/Pedidos\/.*\.zip$/.test(N.ordem[0]) && /Pedidos\/.*\.json$/.test(N.ordem[1]), "a ficha tem de subir depois do pacote: " + N.ordem.join());
+      await B.r("iaFilaLer()"); const id = B.r("iaFilaAbertos('nr12')[0].id"); eq(B.r("iaFilaAbertos('nr12')[0].sit"), "aguardando");
+      responder(N, id, "em_analise"); await B.r("iaFilaLer()"); eq(B.r("iaFilaAbertos()[0].sit"), "em_analise");
+      responder(N, id, "pronta", JSON.stringify({ aplicados:7 })); await B.r("iaFilaLer()"); eq(B.r("iaFilaAbertos()[0].sit"), "pronta");
+      B.cx.__p = await B.r("iaFilaMontarPrevia(['" + id + "'])"); eq(B.r("__p[0].n"), 7); eq(B.r("__log.importados.length"), 0, "a previa nao grava");
+      const im = await B.r("iaFilaImportarItens(__p)"); eq(im.ok, 1); eq(B.r("__log.importados.length"), 1); eq(B.r("iaFilaAbertos().length"), 0);
+      await A.r("iaFilaLer()"); eq(A.r("iaFilaAbertos().length"), 0, "o outro aparelho tambem encerra");
+      eq((await B.r("iaFilaImportarItens(__p)")).ok, 0, "nao importa duas vezes"); eq(B.r("__log.importados.length"), 1);
+      eq([...N.arq.keys()].filter(k=> k.includes("/" + id)).length, 5, "nada e apagado da nuvem");
+    });
+    await ta("pacote que nao subiu: nao fica ficha solta para quem analisa", async ()=>{
+      const N = nuvemNova(), A = aparelho(N); A.o.grupos = ()=> [areaDe(A, [2], true)]; N.cai = (c)=> /\.zip$/.test(c);
+      let e = ""; try{ await A.r("iaFilaEnviarNR12()"); }catch(x){ e = x.message; } ok(/rede/.test(e), e); eq(N.arq.size, 0); eq(A.r("iaFilaAbertos().length"), 0);
+    });
+    await ta("lote de 10 respostas cria UM ponto de restauracao; sem ponto, nada e importado", async ()=>{
+      const N = nuvemNova(), A = aparelho(N); A.o.grupos = ()=> Array.from({ length:10 }, ()=> areaDe(A, [1], false));
+      await A.r("iaFilaEnviarNR12()"); const ids = A.r("iaFilaAbertos().map(x=> x.id)"); eq(new Set(ids).size, 10, "ids unicos");
+      ids.forEach(id=> responder(N, id, "pronta", JSON.stringify({ aplicados:1 }))); await A.r("iaFilaLer()");
+      A.cx.__p = await A.r("iaFilaMontarPrevia(iaFilaAbertos().map(x=> x.id))");
+      A.o.semPonto = true; const f = await A.r("iaFilaImportarItens(__p)"); eq(f.ok, 0); eq(A.r("__log.importados.length"), 0); eq(A.r("iaFilaAbertos().length"), 10);
+      A.o.semPonto = false; eq((await A.r("iaFilaImportarItens(__p)")).ok, 10); eq(A.r("__log.pontos.length"), 1);
+    });
+    await ta("projeto que nao esta neste aparelho: nao importa e o pedido continua aberto", async ()=>{
+      const N = nuvemNova(), A = aparelho(N); A.o.grupos = ()=> [areaDe(A, [1], false)]; await A.r("iaFilaEnviarNR12()"); const id = A.r("iaFilaAbertos()[0].id");
+      responder(N, id, "pronta", JSON.stringify({ aplicados:0, naoAchados:6 })); await A.r("iaFilaLer()");
+      A.cx.__p = await A.r("iaFilaMontarPrevia(['" + id + "'])"); ok(/não estão neste aparelho/.test(A.r("__p[0].erro"))); eq((await A.r("iaFilaImportarItens(__p)")).ok, 0); eq(A.r("iaFilaAbertos().length"), 1);
+    });
+    await ta("resposta ainda subindo (tamanho diferente) nao abre; ficha pela metade e lida na volta seguinte", async ()=>{
+      const N = nuvemNova(), A = aparelho(N); A.o.grupos = ()=> [areaDe(A, [1], false)]; await A.r("iaFilaEnviarNR12()"); const id = A.r("iaFilaAbertos()[0].id");
+      N.arq.set("Apps/X/IA/Respostas/" + id + ".json", { b:new Uint8Array(Buffer.from('{"estado":"pro')), mod:++N.n }); await A.r("iaFilaLer()"); eq(A.r("iaFilaAbertos()[0].sit"), "aguardando");
+      responder(N, id, "pronta", "{}", { tamanho:999 }); await A.r("iaFilaLer()"); A.cx.__p = await A.r("iaFilaMontarPrevia(['" + id + "'])"); ok(/ainda está subindo/.test(A.r("__p[0].erro")));
+    });
+    await ta("sem rede: cancelar vale aqui na hora e sobe depois; lista que falha nao apaga o que se sabia", async ()=>{
+      const N = nuvemNova(), A = aparelho(N); A.o.grupos = ()=> [areaDe(A, [1], false), areaDe(A, [1], false)]; await A.r("iaFilaEnviarNR12()"); const id = A.r("iaFilaAbertos()[0].id");
+      A.o.semRede = true; await A.r("iaFilaMarcar('" + id + "', 'cancelado')"); eq(A.r("iaFilaAbertos().length"), 1); ok(!N.arq.has("Apps/X/IA/Marcas/" + id + ".json"));
+      eq((await A.r("iaFilaLer()")).ok, false); eq(A.r("iaFilaAbertos().length"), 1); A.o.semRede = false;
+      N.erroLista = true; eq((await A.r("iaFilaLer()")).ok, false); eq(A.r("iaFilaAbertos().length"), 1); N.erroLista = false;
+      await A.r("iaFilaLer()"); ok(N.arq.has("Apps/X/IA/Marcas/" + id + ".json"), "a marca sobe quando a rede volta");
+    });
+    await ta("celular: so leva a foto que ainda nao subiu; a pista da foto vai no pedido", async ()=>{
+      const N = nuvemNova(), ass = { "risco:r0x0":{ pasta:"P/A/M/T", arquivo:"risco_r0x0.json" }, "risco:r0x1":{ pasta:"P", arquivo:"risco_r0x1.json", fotosPendentes:true }, "maquina:m0":{ pasta:"P/A/M", arquivo:"_maquina.json" } };
+      const A = aparelho(N, { celular:true, ass, banco:{ r0x0:"F0", r0x1:"F1", r0x2:"F2", m0:"FM" } }); let g; A.o.grupos = ()=> { g = areaDe(A, [4], true); g.area.maquinas[0].tarefas[0].riscos[3].foto = null; return [g]; };
+      await A.r("iaFilaEnviarNR12()");
+      const zip = [...N.arq.keys()].find(k=> /\.zip$/.test(k)), nomes = JSON.parse(Buffer.from(N.arq.get(zip).b).toString()); eq(nomes.join(), "base.xlsx,fotos/r0x1_1.jpg,fotos/r0x2_1.jpg");
+      const iF = COL(A.cx, "Fotos do risco"), iE = COL(A.cx, "Foto do equipamento"); eq(g.linhas.map(r=> r[iF]).join("|"), "conferir na cópia do OneDrive|r0x1_1.jpg|r0x2_1.jpg|sem foto"); ok(/OneDrive/.test(g.linhas[0][iE]));
+      const ped = JSON.parse(Buffer.from(N.arq.get(zip.replace(/zip$/, "json")).b).toString()); eq(ped.pistasFotos["risco:r0x0"].pasta + "/" + ped.pistasFotos["risco:r0x0"].arquivo, "P/A/M/T/fotos_risco_r0x0.json"); eq(ped.pistasFotos["maquina:m0"].arquivo, "fotos__maquina.json");
+    });
+    await ta("Linhas de Vida: cada pacote e um pedido; a resposta fica PARA VALIDAR e nada e aplicado", async ()=>{
+      const linhas = ["L1", "L2", "L3"].map(id=> ({ id, nome:id })), proj = { id:"pl", empresa:"E", setores:[{ linhas }] }, N = nuvemNova(), A = aparelho(N, { projs:[proj] });
+      A.cx.__s = linhas.map(l=> ({ linha:l })); A.cx.__pr = proj; eq((await A.r("iaFilaEnviarLinhas(__pr, __s)")).n, 2); const x = A.r("iaFilaAbertos('linhas')[0]"); eq(x.ped.linhas.join(), "L1,L2");
+      responder(N, x.id, "pronta", JSON.stringify({ L1:[{ id:"s", depois:"novo" }, { id:"c", igual:true }], ZZ:[{ id:"s" }] }), { arquivo:x.id + ".txt" }); await A.r("iaFilaLer()");
+      A.cx.__p = await A.r("iaFilaMontarPrevia(['" + x.id + "'])"); eq(A.r("__p[0].n"), 1); ok(!linhas[0].revisaoPendente, "a previa nao grava"); await A.r("iaFilaImportarItens(__p)");
+      ok(linhas[0].revisaoPendente && !linhas[1].revisaoPendente); eq(A.r("__log.gravou"), 1);
+    });
+    t("aparelho sem espaco no armazenamento local continua funcionando; titulo com < nao vira codigo", ()=>{
+      const A = aparelho(nuvemNova(), { lsCheio:true }); A.r("iaFilaDados().pedidos.x1 = { modulo:'nr12', titulo:'<b>x', criadoEm:1 }; iaFilaGuardarLocal();"); eq(A.r("iaFilaAbertos().length"), 1);
+      const h = A.r("iaFilaCardHtml('nr12', 0)"); ok(h.includes("&lt;b>x") && !h.includes("<b>x")); ok(/Enviar 0 áreas/.test(h) && /disabled/.test(h));
+    });
+    t("instrucoes da planilha: editar varias vezes nao repete a tabela; linha mudada a mao fica", ()=>{
+      const cx = vm.createContext({ String, Set }); vm.runInContext('var __c = { promptPlanilha:"", iaReavaliarAplicados:true }; function getIAConfig(){ return __c; } function baseIATabelaMedidasTexto(){ return "TABELA X\\n- a: 1\\n- b: 2"; } const BASE_IA_PROMPT = "BASE"; const BASE_IA_NOTA_REAVALIACAO = "NOTA";', cx);
+      vm.runInContext(funcao("iaPromptSemAutomatico") + funcao("basePlanilhaPromptAtual"), cx); const r = (js)=> vm.runInContext(js, cx);
+      for(let i = 0; i < 4; i++){ cx.__v = r("basePlanilhaPromptAtual()").replace("BASE", "BASE" + i); r("__c.promptPlanilha = iaPromptSemAutomatico(__v)"); eq(r("basePlanilhaPromptAtual()").split("TABELA X").length, 2, "edicao " + i); eq(r("basePlanilhaPromptAtual()").split("NOTA").length, 2); }
+      r('__c.promptPlanilha = "MEU\\n\\nTABELA X\\n- a: 1\\n- b: 2\\n\\nTABELA X\\n- a: 1\\n- b: 9 meu\\n\\nfim"'); const f = r("basePlanilhaPromptAtual()"); ok(f.includes("- b: 9 meu") && f.includes("fim") && f.startsWith("MEU")); eq(f.split("- a: 1").length, 2);
+      eq(r('iaPromptSemAutomatico("a\\n\\n\\n\\nb ")'), "a\n\n\n\nb ", "sem parte automatica, o texto nao e tocado");
+      ok(HTML.includes('const s = iaPromptSemAutomatico(v);'));
+    });
+    t("instrucoes da planilha sincronizam: vale a mais nova, e a daqui volta para a nuvem", ()=>{
+      const pac = (txt, em)=>{ iaLimpa(); vm.runInContext("getIAConfig().promptPlanilha = " + JSON.stringify(txt), ctx); STATE.ui.promptsEm = em ? { planilha:em } : {}; STATE.ui.iaSyncEm = 5000; return JSON.parse(JSON.stringify(vm.runInContext("montarPacoteIA()", ctx))); };
+      const recebe = (p, txt, em)=>{ iaLimpa(); vm.runInContext("getIAConfig().promptPlanilha = " + JSON.stringify(txt), ctx); STATE.ui.promptsEm = em ? { planilha:em } : {}; const r = vm.runInContext("aplicarPacoteIA(" + JSON.stringify(p) + ")", ctx); return [vm.runInContext("getIAConfig().promptPlanilha", ctx) || "", r.mudou, r.faltaNoRemoto]; };
+      const p = pac("MEU TEXTO", 100); eq(p.config.promptPlanilha, "MEU TEXTO");
+      let r = recebe(p, "", 0); eq(r[0], "MEU TEXTO"); ok(r[1]); r = recebe(p, "OUTRO", 200); eq(r[0], "OUTRO"); ok(r[2], "a daqui tem de subir"); r = recebe(p, "OUTRO", 50); eq(r[0], "MEU TEXTO");
+      r = recebe(pac("", 300), "OUTRO", 200); eq(r[0], "", "restaurar o padrao tambem viaja");
+      const velho = pac("X", 100); delete velho.config.promptPlanilha; r = recebe(velho, "OUTRO", 50); eq(r[0], "OUTRO", "pacote de versao anterior nao apaga o texto daqui");
+      vm.runInContext("getIAConfig().promptPlanilha = ''", ctx); iaLimpa();
     });
   }
 

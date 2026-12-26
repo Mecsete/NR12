@@ -64,6 +64,25 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 26/12/2026 12:56
+
+**Enviar para o Claude e receber a resposta sem copiar arquivo. Vale para APR NR-12 e Linhas de Vida, no celular e no computador.**
+
+1. Botão "Enviar para o Claude" no NR-12 (Laudo, IA, Textos do laudo) e nas Linhas de Vida (Revisão com o Claude). O pedido vai para a pasta `IA` do OneDrive do app, separada do backup. Quem analisa é o Claude do computador, numa tarefa agendada, pelo plano que já existe: sem chave de API.
+2. No NR-12, cada área é um pedido, e área com mais de 40 riscos vai em partes, sem dividir equipamento. As fotos do risco e do equipamento são analisadas. Nas Linhas de Vida vai só o texto.
+3. No celular vai só a planilha (cerca de 120 KB por área) e as fotos que ainda não subiram; as outras o computador pega da cópia do OneDrive.
+4. Quando a resposta chega, aparece "Resposta pronta". A prévia mostra quantos textos entram, as pendências e os avisos. Nada é gravado antes de tocar em Importar, e os textos entram como sugestão, para o engenheiro decidir. Nas Linhas de Vida ficam para validar.
+5. Várias respostas importadas juntas criam um ponto de restauração só, para não empurrar os antigos para fora.
+6. Pedido pode ser cancelado, e o que já foi importado num aparelho some da fila dos outros. Nada é apagado da nuvem.
+
+Correções:
+
+7. As instruções da planilha (Laudo, IA, Instruções) agora sincronizam entre os aparelhos. A tela dizia que sincronizavam, mas só o carimbo viajava.
+8. Editar essas instruções repetia a tabela de medidas a cada edição. O texto já guardado com repetição é limpo sozinho; linha alterada à mão é mantida.
+9. A ajuda do celular dizia que o envio ao sair do app era garantido. O app tenta, mas o celular pode interromper: para garantir, deixe o app aberto até o envio terminar.
+
+Motor de sincronização e Módulo Completo não foram alterados.
+
 ## 24/12/2026 20:49
 
 **O celular envia sozinho e só baixa quando você pede. Vale para APR NR-12 e Linhas de Vida.**
