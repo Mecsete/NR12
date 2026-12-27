@@ -3772,7 +3772,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "26/12/2026 23:10";
+const APP_BUILD = "27/12/2026 08:26";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -10477,6 +10477,23 @@ function novidadesLeuTudo(qual){
   STATE.oneDriveSelo = novo;
   return true;
 }
+/* LEITURA COMPLETA (27/12/2026). O aviso só conta o que mudou DEPOIS que este
+   aparelho começou a perguntar. Quem já estava atrasado antes disso continuava
+   atrasado com o aviso dizendo só "61 de Linhas de Vida": caso real, um iPhone com
+   mais de mil itens em versão antiga. Por isso fica anotado, por aparelho, se a
+   nuvem já foi lida inteira neste modo. SÓ PARA O AVISO: não decide envio nem
+   recebimento. Sem anotação ainda, vale a leitura completa feita de 27/12 em
+   diante, que no celular só acontece pelo botão. */
+const CHAVE_LEU_TUDO = "apr-leu-tudo", LEU_TUDO_VALE_DESDE = 1798340400000;
+function novidadesLeituraCompleta(){
+  const v = __lsLer(CHAVE_LEU_TUDO);
+  if(v) return v === "1";
+  const em = STATE.ultimoFullScanSegurancaEm || 0;
+  if(!em) return false;
+  __lsGravar(CHAVE_LEU_TUDO, em >= LEU_TUDO_VALE_DESDE ? "1" : "0");
+  return em >= LEU_TUDO_VALE_DESDE;
+}
+function novidadesFaltaLerTudo(){ return !novidadesEmDia("s") || !novidadesLeituraCompleta(); }
 /* Aparelho que vinha sincronizando sozinho na versão anterior já estava em dia. */
 function novidadesHerdar(){
   if(__lsObj(CHAVE_SELO_NOVIDADES) || STATE.oneDriveSelo) return;
@@ -10524,7 +10541,7 @@ function onedriveContarNovidades(){
   c.itens = donos.size + k.itens; c.linhas = k.itens;
   c.bytes += k.bytes; c.bytesFotos += k.bytesFotos; c.fotos += k.fotos;
   c.totalReceber = c.itens;
-  c.precisaLer = !novidadesEmDia("s");
+  c.precisaLer = novidadesFaltaLerTudo();
   c.chave = c.itens ? chkSyncHash(marcas.sort().join("\n") + "\n" + k.chave) : "";
   c.verificadoEm = STATE.oneDriveNovidadesEm || 0;
   __novidadesConta = c;
@@ -10683,7 +10700,8 @@ async function onedriveBaixarNovidades(comFotos){
     const n = res.itens + res.linhas, partes = [];
     if(n) partes.push(`${n} ite${n === 1 ? "m" : "ns"}`);
     if(res.fotos) partes.push(`${res.fotos} pacote${res.fotos === 1 ? "" : "s"} de fotos`);
-    toast(partes.length ? "Baixado: " + partes.join(" e ") : "Este aparelho já está em dia");
+    const falta = !!(__novidadesConta || {}).precisaLer;
+    toast((partes.length ? "Baixado: " + partes.join(" e ") : (falta ? "Nada para baixar do que foi anunciado" : "Este aparelho já está em dia")) + (falta ? ". Falta a leitura completa: toque em Sincronizar agora." : ""));
   }
   return res;
 }
@@ -10713,18 +10731,25 @@ function novidadesResumoTexto(c){
   if(c.fotos > 0) p.push(`${c.fotos} com fotos (${fmtBytes(c.bytesFotos)})`);
   return p.join(" · ");
 }
+/* Falta a leitura completa: é isso que vem primeiro. O que já foi anunciado
+   (Linhas de Vida, por exemplo) escondia este aviso, e o número parecia ser tudo. */
+function novidadesFaltaTexto(c){
+  return "Pode haver textos do APR NR-12 mudados em outro aparelho que ainda não aparecem aqui nem nesta conta."
+    + (c.itens > 0 ? ` Já anunciado${c.itens === 1 ? "" : "s"}: ${novidadesResumoTexto(c)} · ${fmtBytes(c.bytes)}.` : "");
+}
+const NOVIDADES_AJUDA_FALTA = "<b>Falta receber a lista da nuvem:</b> este aparelho ainda não conferiu a nuvem inteira, então não sabe tudo o que mudou. Toque em Sincronizar uma vez, no Wi-Fi, e deixe o app aberto até terminar; pode levar vários minutos. Vêm só os textos. Exemplo: você aplicou mil textos no computador e aqui eles aparecem como a revisar.";
 function novidadesAvisoHtml(c){
-  const so = !(c.itens > 0);
+  const so = !(c.itens > 0), falta = !!c.precisaLer;
   return `<div style="display:flex;align-items:flex-start;gap:8px">
       <div style="flex:1;min-width:0">
-        <div style="font-weight:800;font-size:14px">${so ? "Falta receber a lista da nuvem" : `${c.itens} ite${c.itens === 1 ? "m novo" : "ns novos"} na nuvem · ${fmtBytes(c.bytes)}`}
+        <div style="font-weight:800;font-size:14px">${falta ? "Falta receber a lista da nuvem" : `${c.itens} ite${c.itens === 1 ? "m novo" : "ns novos"} na nuvem · ${fmtBytes(c.bytes)}`}
           <button type="button" class="info-btn" onclick="App.novidadesAjuda()" title="O que é este aviso">${ic('info')}</button></div>
-        <div style="font-size:12px;color:var(--ink-dim);margin-top:2px">${so ? "Uma vez só, de preferência no Wi-Fi. Enquanto isso, o que você faz aqui continua subindo." : novidadesResumoTexto(c)}</div>
-        <div id="ajudaNovidades" class="info-box" style="margin:6px 0 0;display:none"><b>O que é:</b> no celular, o app só envia sozinho; o que outro aparelho fez fica esperando você. <b>Baixar tudo</b> traz textos e fotos. <b>Só textos</b> gasta bem menos, e cada foto pode ser baixada depois tocando no cartão. Exemplo: 30 itens com 2 MB de texto e 80 MB de fotos: em campo, use Só textos ou deixe para o Wi-Fi.</div>
+        <div style="font-size:12px;color:var(--ink-dim);margin-top:2px">${falta ? novidadesFaltaTexto(c) + " Uma vez só, de preferência no Wi-Fi. Enquanto isso, o que você faz aqui continua subindo." : novidadesResumoTexto(c)}</div>
+        <div id="ajudaNovidades" class="info-box" style="margin:6px 0 0;display:none">${falta ? NOVIDADES_AJUDA_FALTA + "<br>" : ""}<b>O que é:</b> no celular, o app só envia sozinho; o que outro aparelho fez fica esperando você. <b>Baixar tudo</b> traz textos e fotos. <b>Só textos</b> gasta bem menos, e cada foto pode ser baixada depois tocando no cartão. Exemplo: 30 itens com 2 MB de texto e 80 MB de fotos: em campo, use Só textos ou deixe para o Wi-Fi.</div>
       </div>
     </div>
     <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
-      ${so ? `<button class="btn btn-primary" style="flex:1" onclick="App.novidadesSincronizar()">Sincronizar</button>`
+      ${falta ? `<button class="btn btn-primary" style="flex:1" onclick="App.novidadesSincronizar()">Sincronizar</button>${so ? "" : `<button class="btn btn-secondary" style="flex:1;min-width:104px" onclick="App.novidadesBaixar(false)">Só ${c.itens === 1 ? "o anunciado" : "os " + c.itens}</button>`}`
            : `<button class="btn btn-primary" style="flex:1;min-width:104px" onclick="App.novidadesBaixar(true)">Baixar${c.bytesFotos > 0 ? " tudo" : ""}</button>${c.bytesFotos > 0 ? `<button class="btn btn-secondary" style="flex:1;min-width:104px" onclick="App.novidadesBaixar(false)">Só textos</button>` : ""}`}
       <button class="btn btn-ghost" style="flex:1;min-width:92px" onclick="App.novidadesDepois()">Agora não</button>
     </div>`;
@@ -10748,12 +10773,12 @@ function celularSyncHtml(){
   const rel = STATE.oneDriveNovidadesEm ? tempoRelativoCurto(STATE.oneDriveNovidadesEm) : "";
   const ocupado = __baixandoNovidades || __sincronizandoAgora;
   return `<div class="card card-pad" id="cardCelularSync" style="margin-top:8px">
-    ${so ? `<div style="font-weight:800;font-size:14px">${c.itens > 0 ? `${c.itens} ite${c.itens === 1 ? "m novo" : "ns novos"} na nuvem · ${fmtBytes(c.bytes)}` : (c.precisaLer ? "Falta receber a lista da nuvem" : "Nada novo na nuvem")}
+    ${so ? `<div style="font-weight:800;font-size:14px">${c.precisaLer ? "Falta receber a lista da nuvem" : (c.itens > 0 ? `${c.itens} ite${c.itens === 1 ? "m novo" : "ns novos"} na nuvem · ${fmtBytes(c.bytes)}` : "Nada novo na nuvem")}
         <button type="button" class="info-btn" onclick="App.alternarAjudaBackup('ajudaCelularSync')" title="Como o celular sincroniza">${ic('info')}</button></div>
-      <div style="font-size:12px;color:var(--ink-dim);margin-top:2px">${c.itens > 0 ? novidadesResumoTexto(c) : (c.precisaLer ? "Toque em Sincronizar agora uma vez, de preferência no Wi-Fi." : "O que você faz aqui sobe sozinho.")}${rel ? ` · conferido ${rel}` : ""}</div>
-      <div id="ajudaCelularSync" class="info-box" style="margin:8px 0 0;${aberta ? '' : 'display:none'}"><b>Como funciona:</b> este aparelho envia sozinho, em qualquer rede, cerca de 1 minuto depois de você salvar. Ao sair do app ele tenta enviar na hora, mas o celular pode interromper: para garantir, deixe o app aberto até o envio terminar. O que não subiu fica guardado aqui e sobe quando você abrir de novo. Ele não baixa nada sem você pedir; só avisa quando há novidade. Exclusões feitas em outro aparelho chegam sozinhas. <b>Antes de ir a campo</b>, baixe no Wi-Fi para levar os textos atualizados. Exemplo: você revisou um risco no computador; no celular ele aparece antigo até tocar em Baixar.</div>
+      <div style="font-size:12px;color:var(--ink-dim);margin-top:2px">${c.precisaLer ? novidadesFaltaTexto(c) + " <b>Toque em Sincronizar agora</b> uma vez, de preferência no Wi-Fi." : (c.itens > 0 ? novidadesResumoTexto(c) : "O que você faz aqui sobe sozinho.")}${rel ? ` · conferido ${rel}` : ""}</div>
+      <div id="ajudaCelularSync" class="info-box" style="margin:8px 0 0;${aberta ? '' : 'display:none'}">${c.precisaLer ? NOVIDADES_AJUDA_FALTA + "<br>" : ""}<b>Como funciona:</b> este aparelho envia sozinho, em qualquer rede, cerca de 1 minuto depois de você salvar. Ao sair do app ele tenta enviar na hora, mas o celular pode interromper: para garantir, deixe o app aberto até o envio terminar. O que não subiu fica guardado aqui e sobe quando você abrir de novo. Ele não baixa nada sem você pedir; só avisa quando há novidade. Exclusões feitas em outro aparelho chegam sozinhas. <b>Antes de ir a campo</b>, baixe no Wi-Fi para levar os textos atualizados. Exemplo: você revisou um risco no computador; no celular ele aparece antigo até tocar em Baixar.</div>
       <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
-        ${c.itens > 0 ? `<button class="btn btn-primary" style="flex:1;min-width:104px" ${ocupado ? 'disabled' : ''} onclick="App.novidadesBaixar(true)">Baixar${c.bytesFotos > 0 ? " tudo" : ""}</button>${c.bytesFotos > 0 ? `<button class="btn btn-secondary" style="flex:1;min-width:104px" ${ocupado ? 'disabled' : ''} onclick="App.novidadesBaixar(false)">Só textos</button>` : ""}` : ""}
+        ${c.itens > 0 ? `<button class="btn ${c.precisaLer ? "btn-secondary" : "btn-primary"}" style="flex:1;min-width:104px" ${ocupado ? 'disabled' : ''} onclick="App.novidadesBaixar(true)">${c.precisaLer ? (c.itens === 1 ? "Baixar só o anunciado" : `Baixar só os ${c.itens}`) : "Baixar" + (c.bytesFotos > 0 ? " tudo" : "")}</button>${c.bytesFotos > 0 ? `<button class="btn btn-secondary" style="flex:1;min-width:104px" ${ocupado ? 'disabled' : ''} onclick="App.novidadesBaixar(false)">Só textos</button>` : ""}` : ""}
         <button class="btn btn-secondary" style="flex:1;min-width:124px" ${ocupado ? 'disabled' : ''} onclick="App.novidadesConferir()">Conferir agora</button>
         <button class="btn btn-secondary" style="flex:1;min-width:124px" ${ocupado ? 'disabled' : ''} onclick="App.celularEnviarAgora()">Enviar agora</button>
       </div>` : ""}
@@ -10813,6 +10838,7 @@ function novidadesDepoisDeLerTudo(sobras){
   const ja = new Set(STATE.oneDriveDeltaFila.map(e=> e.caminho));
   faltou.forEach(d=>{ if(d && d.caminho && !ja.has(d.caminho)){ ja.add(d.caminho); STATE.oneDriveDeltaFila.push({ caminho:d.caminho, nome:d.nome || d.caminho.split("/").pop(), tamanho:d.tamanho||0, ...(d.mod ? { mod:d.mod } : {}), ts:Date.now() }); } });
   if(!novidadesLeuTudo("s")) return;
+  __lsGravar(CHAVE_LEU_TUDO, "1");
   delete STATE.oneDriveEnvioLimitadoEm;
   STATE.oneDriveNovidadesEm = Date.now();
   onedriveContarNovidades();
@@ -12637,13 +12663,17 @@ function syncPainelHtml(){
     const bytes = up.totalBytes + fotosUp.totalBytes + bytesReceber;
     if(itens===0){
       nadaPendente = true;
+      if(s.precisaLer) topo = `<div style="font-weight:800;font-size:14px">Falta a leitura completa da nuvem</div>
+        <div style="font-size:12px;color:var(--ink-dim);margin-top:3px">Nada esperando envio. O que outro aparelho mudou ainda não foi conferido aqui.</div>`;
+      else{
       const quando = s.verificadoEm ? new Date(s.verificadoEm).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : null;
       topo = `<div style="font-weight:800;font-size:14px;color:#2E7D32;display:flex;align-items:center;gap:7px">${ic('check')} Tudo sincronizado</div>
         <div style="font-size:12px;color:var(--ink-dim);margin-top:3px">Nada esperando envio nem download${quando? ` · nuvem verificada ${quando}`:""}.</div>`;
+      }
     }else{
       const tempo = syncTempoEstimado(bytes);
       topo = `<div style="font-weight:800;font-size:14px">${itens} ite${itens===1?'m':'ns'} para sincronizar</div>
-        <div style="font-size:12px;color:var(--ink-dim);margin-top:3px">${fmtBytes(bytes)}${tempo? ` · ${tempo} nesta conexão`:""}</div>`;
+        <div style="font-size:12px;color:var(--ink-dim);margin-top:3px">${fmtBytes(bytes)}${tempo? ` · ${tempo} nesta conexão`:""}</div>${s.precisaLer ? `<div style="font-size:12px;color:#8A5B00;margin-top:3px"><b>Este número ainda não é o total:</b> falta a leitura completa da nuvem.</div>` : ""}`;
     }
   }
 
@@ -38149,7 +38179,7 @@ const App = {
     toast("Conferindo a nuvem…");
     const c = await onedriveConferirNovidades(true);
     if(!c) toast("A nuvem não respondeu agora. Tente de novo em instantes.", false);
-    else toast(c.itens ? `${c.itens} ite${c.itens === 1 ? "m novo" : "ns novos"} para baixar (${fmtBytes(c.bytes)})` : (c.precisaLer ? "Toque em Sincronizar agora uma vez para receber a lista da nuvem." : "Nada novo na nuvem"));
+    else toast(c.precisaLer ? "Falta a leitura completa da nuvem. Toque em Sincronizar agora uma vez, de preferência no Wi-Fi." : (c.itens ? `${c.itens} ite${c.itens === 1 ? "m novo" : "ns novos"} para baixar (${fmtBytes(c.bytes)})` : "Nada novo na nuvem"));
     render();
   },
   async celularEnviarAgora(){

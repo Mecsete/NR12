@@ -13942,6 +13942,92 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       });
     }
 
+    /* 27/12/2026: o aviso do celular dizia "61 de Linhas de Vida" e escondia que
+       faltava a leitura completa — o iPhone tinha mais de mil itens atrasados. */
+    {
+      const DESDE = 1798340400000;
+      const novoCelular = (st, ls)=>{
+        const g = Object.assign({}, ls || {});
+        const cx = vm.createContext({ Date, Math, JSON, Object, Set, STATE: Object.assign({ ui:{}, oneDriveNovidadesEm: DESDE }, st || {}),
+          ic:()=>"", fmtBytes:n=> (n/1048576).toFixed(1) + " MB", ajudaBackupAberta:()=>true, tempoRelativoCurto:()=>"1min",
+          dadosHoje:()=>({ env:0, rec:0 }), ehComputadorDeMesa:()=>false, celularSoEnvia:()=>true, uid:()=>"abc",
+          onedriveDeltaLerLink:()=> cxLink.v, __lsLer:k=> (k in g ? g[k] : null), __lsGravar:(k,v)=>{ if(v === null) delete g[k]; else g[k] = String(v); return true; },
+          __baixandoNovidades:null, __sincronizandoAgora:false, __novidadesConta:null, onedriveContarNovidades:()=>null, NOVIDADES_AVISO_NOVO_MS:3600000, NOVIDADES_AVISO_MESMO_MS:43200000 });
+        const cxLink = { v:"link" };
+        vm.runInContext('var CHAVE_SELO_NOVIDADES = "apr-novidades-selo", CHAVE_AVISO_NOVIDADES = "apr-novidades-aviso", CHAVE_LEU_TUDO = "apr-leu-tudo", LEU_TUDO_VALE_DESDE = ' + /LEU_TUDO_VALE_DESDE = (\d+);/.exec(HTML)[1] + ';'
+          + /const NOVIDADES_AJUDA_FALTA = ".*";/.exec(HTML)[0].replace("const ", "var "), cx);
+        ["__lsObj","novidadesSeloAqui","novidadesEmDia","novidadesLeuTudo","novidadesHerdar","novidadesLeituraCompleta","novidadesFaltaLerTudo","novidadesDepoisDeLerTudo",
+         "novidadesDeveMostrar","novidadesResumoTexto","novidadesFaltaTexto","novidadesAvisoHtml","celularSyncHtml"].forEach(n=> vm.runInContext(funcao(n), cx));
+        return { cx, g, link:cxLink, R:c=> vm.runInContext(c, cx) };
+      };
+      const conta = (mais)=> Object.assign({ itens:61, linhas:61, fotos:0, bytes:5242880, bytesFotos:0, chave:"k", precisaLer:true }, mais || {});
+      const tela = (f, c)=>{ const a = novoCelular(); a.cx.__novidadesConta = c; a.cx.__c = c; return a.R(f); };
+
+      t("aviso do celular: o caso real (61 de Linhas de Vida e a leitura completa por fazer) diz o que falta, e nao so os 61", ()=>{
+        ["novidadesAvisoHtml(__c)", "celularSyncHtml()"].forEach(f=>{
+          const x = tela(f, conta());
+          ok(x.indexOf("Falta receber a lista da nuvem") > 0, f + ": titulo");
+          ok(x.indexOf("61 itens novos na nuvem") < 0, f + ": o numero parcial nao e mais o titulo");
+          ok(x.indexOf("textos do APR NR-12") > 0 && x.indexOf("nem nesta conta") > 0, f + ": explica");
+          ok(x.indexOf("Já anunciados: 61 de Linhas de Vida") > 0, f + ": o que ja se sabe continua a mostra");
+          ok(x.indexOf("Exemplo:") > 0, f + ": ajuda com exemplo");
+        });
+        ok(tela("novidadesAvisoHtml(__c)", conta()).indexOf('btn-primary" style="flex:1" onclick="App.novidadesSincronizar()"') > 0, "o botao principal e Sincronizar");
+        ok(tela("novidadesAvisoHtml(__c)", conta()).indexOf("Só os 61") > 0, "ainda da para baixar so os anunciados");
+        ok(tela("celularSyncHtml()", conta()).indexOf("Baixar só os 61") > 0 && tela("celularSyncHtml()", conta()).indexOf("Toque em Sincronizar agora") > 0);
+      });
+      t("aviso do celular: com a leitura completa feita, continua como era", ()=>{
+        const a = tela("novidadesAvisoHtml(__c)", conta({ precisaLer:false })), b = tela("celularSyncHtml()", conta({ precisaLer:false }));
+        [a, b].forEach(x=>{ ok(x.indexOf("61 itens novos na nuvem · 5.0 MB") > 0); ok(x.indexOf("Falta receber") < 0); ok(x.indexOf(">Baixar</button>") > 0); });
+        ok(tela("celularSyncHtml()", conta({ itens:0, linhas:0, precisaLer:false })).indexOf("Nada novo na nuvem") > 0);
+      });
+      t("aviso do celular: sem nada anunciado e sem leitura completa, pede so a sincronizacao", ()=>{
+        const x = tela("novidadesAvisoHtml(__c)", conta({ itens:0, linhas:0, bytes:0 }));
+        ok(x.indexOf("Falta receber a lista da nuvem") > 0 && x.indexOf("Já anunciado") < 0 && x.indexOf("novidadesBaixar") < 0);
+      });
+      t("aviso do celular: um item so, no singular", ()=>{
+        const c = conta({ itens:1, linhas:0 });
+        ok(tela("novidadesAvisoHtml(__c)", c).indexOf("Só o anunciado") > 0); ok(tela("celularSyncHtml()", c).indexOf("Já anunciado: 1 do APR NR-12") > 0);
+      });
+      t("leitura completa: aparelho que so herdou o 'em dia' da versao antiga ainda precisa ler tudo", ()=>{
+        const a = novoCelular({ ultimoFullScanSegurancaEm: DESDE - 86400000 });
+        a.R("novidadesHerdar()"); eq(a.R('novidadesEmDia("s")'), true, "a sequencia ele herdou");
+        eq(a.R("novidadesFaltaLerTudo()"), true); eq(a.g["apr-leu-tudo"], "0");
+        a.cx.STATE.ultimoFullScanSegurancaEm = DESDE + 5000;
+        eq(a.R("novidadesFaltaLerTudo()"), true, "uma leitura que nao terminou de receber nao conta");
+      });
+      t("leitura completa: quem ja sincronizou tudo em 27/12, antes desta versao, nao e cobrado de novo", ()=>{
+        const a = novoCelular({ ultimoFullScanSegurancaEm: DESDE + 9*3600000 });
+        a.R("novidadesHerdar()"); eq(a.R("novidadesFaltaLerTudo()"), false); eq(a.g["apr-leu-tudo"], "1");
+      });
+      t("leitura completa: terminou de receber tudo, o aviso some e nao volta", ()=>{
+        const a = novoCelular({ ultimoFullScanSegurancaEm: DESDE - 86400000 });
+        a.R("novidadesHerdar()"); eq(a.R("novidadesFaltaLerTudo()"), true);
+        a.R("novidadesDepoisDeLerTudo({ abaixo:{ textos:0, fotos:0 }, pequenos:[], conferir:[], grandes:[] })");
+        eq(a.R("novidadesFaltaLerTudo()"), false); eq(a.g["apr-leu-tudo"], "1");
+      });
+      t("leitura completa: faltou uma pasta inteira, o aviso continua", ()=>{
+        const a = novoCelular({ ultimoFullScanSegurancaEm: DESDE - 86400000 });
+        a.R("novidadesHerdar()"); a.R("novidadesFaltaLerTudo()");
+        a.R("novidadesDepoisDeLerTudo({ abaixo:{ textos:3, fotos:0 }, pequenos:[], conferir:[], grandes:[] })");
+        eq(a.R("novidadesFaltaLerTudo()"), true);
+      });
+      t("leitura completa: marcador perdido ou ponto de restauracao pedem nova leitura mesmo com a anotacao feita", ()=>{
+        const a = novoCelular({ ultimoFullScanSegurancaEm: DESDE + 1000 });
+        a.R("novidadesHerdar()"); eq(a.R("novidadesFaltaLerTudo()"), false);
+        a.link.v = null; eq(a.R("novidadesFaltaLerTudo()"), true); a.link.v = "link";
+        a.cx.STATE.oneDriveSelo = null; eq(a.R("novidadesFaltaLerTudo()"), true);
+      });
+      t("leitura completa: aparelho que nunca leu nada nao grava resposta antes da hora", ()=>{
+        const a = novoCelular({}); eq(a.R("novidadesLeituraCompleta()"), false); eq("apr-leu-tudo" in a.g, false);
+      });
+      t("numero do topo de Backup: avisa que ainda nao e o total, e nunca diz 'Tudo sincronizado' com leitura por fazer", ()=>{
+        const i = HTML.indexOf("if(s.precisaLer) topo = "), j = HTML.indexOf("Tudo sincronizado</div>", i);
+        ok(i > 0 && j > i && HTML.slice(i, j).indexOf("else{") > 0, "o 'Tudo sincronizado' fica no outro ramo");
+        ok(HTML.indexOf("Este número ainda não é o total:</b> falta a leitura completa da nuvem.") > j);
+      });
+    }
+
     t("o selo do topo avisa quando ha item sem enviar, nos dois estados em que o OneDrive e o unico backup", ()=>{
       const f = funcao("chipSyncHtml");
       ok(f.indexOf("syncFalhasNaoResolvidas()") > 0, "o selo precisa consultar as falhas");

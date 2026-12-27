@@ -7432,6 +7432,21 @@ chk("as tres so leem: nao gravam no historico, no STATE nem no aparelho",
 chk("motor de sincronizacao intocado pela correcao do aviso",
     all(_corpoDe(novo, f) == _corpoDe(orig, f) for f in ["registrarEventoSync", "registrarFalhaLocalSync", "onedriveSincronizarModulo", "onedriveEnviarBlob", "onedriveSincronizarConfigIA", "onedriveSincronizarLapides", "sincronizarIncrementalOneDrive"]))
 
+print("\n=== 261. AVISO DO CELULAR NAO ESCONDE A LEITURA COMPLETA (27/12/2026) ===")
+_f261 = {f: _so_funcao(novo, f) for f in ["novidadesLeituraCompleta", "novidadesFaltaLerTudo", "novidadesAvisoHtml", "celularSyncHtml", "onedriveContarNovidades", "novidadesDepoisDeLerTudo"]}
+chk("falta ler tudo vem antes do numero anunciado, no aviso e no cartao",
+    '${falta ? "Falta receber a lista da nuvem"' in _f261["novidadesAvisoHtml"] and '${c.precisaLer ? "Falta receber a lista da nuvem"' in _f261["celularSyncHtml"])
+chk("a anotacao da leitura completa so vira sim no fim de uma leitura que recebeu tudo",
+    novo.count('__lsGravar(CHAVE_LEU_TUDO') == 2 and '__lsGravar(CHAVE_LEU_TUDO, "1")' in _f261["novidadesDepoisDeLerTudo"]
+    and _f261["novidadesDepoisDeLerTudo"].index('if(!novidadesLeuTudo("s")) return;') < _f261["novidadesDepoisDeLerTudo"].index("CHAVE_LEU_TUDO"))
+chk("a anotacao e so para o aviso: fica no aparelho, fora do STATE, e nenhuma decisao de envio ou recebimento a consulta",
+    novo.count("novidadesFaltaLerTudo(") == 2 and novo.count("novidadesLeituraCompleta(") == 2
+    and "novidadesFaltaLerTudo()" in _f261["onedriveContarNovidades"] and "STATE.oneDriveLeuTudo" not in novo
+    and all(x not in _f261[f] for f in ["novidadesLeituraCompleta", "novidadesFaltaLerTudo"] for x in ["dbSet(", "marcarAlterado", "STATE.ultimoFullScanSegurancaEm ="]))
+chk("motor de sincronizacao intocado pela correcao do aviso do celular",
+    all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveSincronizarAgora", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "sincronizarIncrementalOneDrive", "onedriveSincronizarModulo",
+        "onedriveConferirNovidades", "onedriveDeltaProcessarFila", "onedriveMesclarItemNovo", "onedriveConferirVersoes", "novidadesEmDia", "novidadesHerdar", "novidadesLeuTudo", "novidadesSelar", "onedriveEstimarPendentesUpload", "celularLimitarEnvio"]))
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 

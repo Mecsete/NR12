@@ -64,6 +64,16 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 27/12/2026 08:26
+
+**O celular avisa quando falta a leitura completa da nuvem.**
+
+1. O aviso do celular contava só o que mudou depois que o aparelho começou a perguntar. Quem já estava atrasado via apenas os itens de Linhas de Vida, sem saber que faltavam textos do APR NR-12. Agora "Falta receber a lista da nuvem" vem primeiro, no aviso e no cartão de Backup, e o que já foi anunciado aparece embaixo.
+2. O número grande no topo de Backup diz quando ainda não é o total, e não aparece mais "Tudo sincronizado" com a leitura completa por fazer.
+3. O aviso some depois de uma sincronização completa, uma vez por aparelho. Quem já fez a sincronização completa em 27/12 não precisa repetir.
+
+Motor de sincronização e Módulo Completo não foram alterados.
+
 ## 26/12/2026 23:10
 
 **O aviso vermelho de falha no envio some quando o item já subiu.**
