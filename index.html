@@ -789,6 +789,7 @@ del.rev-sai{color:#c62828;text-decoration:line-through;}
 .laudo-dash-cel .dash-pill{padding:7px 4px;}
 .laudo-dash-cel .dash-pill b{font-size:17px;}
 .laudo-cel-botoes{display:flex;gap:8px;margin:8px 0;}
+.laudo-th-nuvem{color:var(--accent);border-style:dashed;}
 .laudo-cel-botoes .btn{min-height:42px;}
 .laudo-cel-botoes .laudo-painel-btn{flex:1;min-width:0;}
 .laudo-painel-btn .laudo-btn-seta{transition:transform .15s;}
@@ -3835,7 +3836,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "27/12/2026 18:59";
+const APP_BUILD = "27/12/2026 19:35";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -9380,7 +9381,7 @@ async function buscarFotosQueFaltam(alvos, ctl, aoAvancar){
   await manterTelaAcesa();
   let ultimaGravacao = Date.now();
   try{
-    await buscaFotosLocalizar(alvos, ctl, avisar);
+    if(!ctl.localizados) await buscaFotosLocalizar(alvos, ctl, avisar);   // por área, o lugar já foi visto junto com o tamanho
     const comPacote = alvos.filter(a=> a.pacotes.length > 0);
     alvos.forEach(a=>{ if(a.pacotes.length === 0 && !a.falhou) a.conferido = true; });
     let feito = 0;
@@ -9415,6 +9416,103 @@ async function buscarFotosQueFaltam(alvos, ctl, aoAvancar){
   if(res.recuperados > 0) marcarAlterado();
   if(res.recuperados > 0 || anotou) await dbSet(STATE);
   return res;
+}
+/* FOTOS POR ÁREA, A PEDIDO (27/12/2026) --------------------------------------
+   O celular não baixa foto sozinho. Para revisar o laudo por ele, a pessoa marca
+   só as áreas que quer ver; o app olha o tamanho na nuvem (sem baixar foto) e só
+   baixa depois do toque. Usa a mesma busca do "Devolver fotos": abre apenas as
+   pastas destas áreas, grava aos poucos e pode ser parada. */
+function fotoPorBaixar(obj){ const m = fotoFaltaNoItem(obj); return m === "esperando" || m === "liberada"; }
+/* Quantos equipamentos e riscos desta lista têm foto só na nuvem. Quem já foi
+   procurado há menos de um dia, sem achar, não fica pedindo de novo. */
+function fotosFaltamNaLista(itens){
+  const vistos = new Set();
+  itens.forEach(it=> [it.maquina, it.risco].forEach(o=>{
+    if(o && !vistos.has(o.id) && fotoPorBaixar(o) && (Date.now() - (Number(o.__fotoNuvemVerificadaEm) || 0)) >= BUSCA_FOTOS_REPETIR_ESPERANDO_MS) vistos.add(o.id);
+  }));
+  return vistos.size;
+}
+/* id da área -> o que falta baixar nela. A foto liberada para ganhar espaço entra
+   aqui (a pessoa está pedindo a área); nas buscas automáticas continua de fora. */
+function fotosAlvosPorArea(){
+  const por = new Map(), tinha = "fotosLiberadas" in STATE, liberadas = STATE.fotosLiberadas;
+  let todos = [];
+  try{ STATE.fotosLiberadas = {}; todos = fotosItensQueFaltam(false); }
+  finally{ if(tinha) STATE.fotosLiberadas = liberadas; else delete STATE.fotosLiberadas; }
+  todos.forEach(a=>{
+    if(a.motivo !== "esperando") return;
+    const l = a.lugares.find(x=> x.cadeia[1] && !projetoArquivado(x.cadeia[0]));
+    if(!l) return;
+    if(!por.has(l.cadeia[1])) por.set(l.cadeia[1], []);
+    por.get(l.cadeia[1]).push(a);
+  });
+  return por;
+}
+let __fotosArea = null; // { sel:Set(areaId), outras, medida:Map(areaId -> { bytes, achados, pac }), ctl, msg }
+/* Só lê a lista das pastas. Área que não respondeu fica sem tamanho, nunca com "nada". */
+async function fotosAreaMedirAgora(c, ids, ctl){
+  const por = fotosAlvosPorArea(), alvos = [];
+  ids.forEach(id=> (por.get(id) || []).forEach(a=> alvos.push(a)));
+  await buscaFotosLocalizar(alvos, ctl, ()=>{});
+  ids.forEach(id=>{
+    const l = por.get(id) || [], ok = l.filter(a=> !a.falhou), com = ok.filter(a=> a.pacotes.length > 0);
+    if(l.length > 0 && ok.length === 0) return;
+    c.medida.set(id, { bytes:com.reduce((s, a)=> s + (a.pacotes[0].tamanho || 0), 0), achados:com.length, pac:new Map(ok.map(a=> [a.chave, a.pacotes])) });
+  });
+}
+/* A lista do que falta é refeita aqui: entre ver o tamanho e tocar em baixar, o item pode ter mudado. */
+async function fotosAreaBaixarAgora(c, ctl, aoAvancar){
+  const por = fotosAlvosPorArea(), alvos = [];
+  c.sel.forEach(id=>{
+    const m = c.medida.get(id);
+    (por.get(id) || []).forEach(a=>{ const p = m && m.pac.get(a.chave); if(p) a.pacotes = p; else a.falhou = true; alvos.push(a); });
+  });
+  ctl.localizados = true;
+  const r = await buscarFotosQueFaltam(alvos, ctl, aoAvancar);
+  alvos.forEach(a=>{ if(a.fotos > 0 && STATE.fotosLiberadas) delete STATE.fotosLiberadas[a.id]; });
+  return r;
+}
+function fotosAreaResultadoTexto(r){
+  const s = (n, um, varios)=> `${n} ${n === 1 ? um : varios}`;
+  let t = r.fotos > 0 ? s(r.fotos, "foto baixada", "fotos baixadas") + "." : "Nenhuma foto baixada.";
+  if(r.semNada > 0) t += ` ${s(r.semNada, "item não tem", "itens não têm")} foto na nuvem.`;
+  if(r.naoConferidos > 0) t += ` ${s(r.naoConferidos, "item ficou", "itens ficaram")} para depois${r.parado === "parado" ? "" : ": a conexão falhou"}. O que chegou está salvo.`;
+  return t;
+}
+function fotosAreaBotaoHtml(itens){
+  const n = getOneDriveConta() ? fotosFaltamNaLista(itens) : 0;
+  return n ? `<button type="button" class="btn btn-secondary btn-block" style="margin:0 0 8px" onclick="App.fotosAreaAbrir()">${ic('download')} Baixar fotos por área (${n} sem foto aqui)</button>` : "";
+}
+function fotosAreaHtml(){
+  const c = __fotosArea, por = fotosAlvosPorArea(), escopo = getAreasSelecionadasExport(), todas = [];
+  (STATE.projetosSimples||[]).forEach(p=> (p.areas||[]).forEach(a=>{ if(por.has(a.id)) todas.push({ proj:p, area:a, n:por.get(a.id).length }); }));
+  const doLaudo = todas.filter(x=> escopo.includes(x.area.id)), outras = todas.filter(x=> !escopo.includes(x.area.id));
+  const linha = x=>{
+    const m = c.medida.get(x.area.id), itens = `${x.n} ite${x.n === 1 ? "m" : "ns"}`;
+    return `<label class="copia-multi-maq"><input type="checkbox" ${c.sel.has(x.area.id) ? 'checked' : ''} ${c.ctl ? 'disabled' : ''} onchange="App.fotosAreaMarcar('${x.area.id}', this.checked)"><span class="copia-multi-nome">${escapeHtml(x.area.nome || 'Área sem nome')}<small style="display:block;color:var(--ink-faint);font-size:11px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(x.proj.empresa || x.proj.nome || '')}</small></span><em>${m ? (m.achados ? `${itens} · <b style="color:var(--ink)">${fmtBytes(m.bytes)}</b>` : "sem foto na nuvem") : itens}</em></label>`;
+  };
+  const sel = [...c.sel].filter(id=> por.has(id)), semMedida = sel.filter(id=> !c.medida.has(id));
+  const bytes = sel.reduce((s, id)=> s + ((c.medida.get(id) || {}).bytes || 0), 0);
+  const botao = c.ctl ? `<button class="btn btn-primary" disabled>Vendo o tamanho…</button>`
+    : !sel.length ? `<button class="btn btn-primary" disabled>Marque as áreas</button>`
+    : semMedida.length ? `<button class="btn btn-primary" onclick="App.fotosAreaMedir()">Ver o tamanho</button>`
+    : `<button class="btn btn-primary" ${bytes ? '' : 'disabled'} onclick="App.fotosAreaBaixar()">${ic('download')} ${bytes ? 'Baixar ' + fmtBytes(bytes) : 'Nada para baixar'}</button>`;
+  return `<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.fotosAreaFechar()"><div class="modal-card" style="max-width:520px">
+    <h3 style="display:flex;align-items:center;gap:6px">Baixar fotos por área <button type="button" class="info-btn" onclick="App.fotosAreaAjuda()" title="Como funciona" aria-label="Como funciona">${ic('info')}</button></h3>
+    <div id="ajudaFotosArea" class="info-box" style="margin:0 0 8px;display:none"><b>Como funciona:</b> só as áreas marcadas são baixadas. O app mostra o tamanho antes, sem gastar quase nada, e só baixa quando você toca em Baixar. As fotos ficam guardadas neste aparelho. <b>Exemplo:</b> você vai revisar uma área no carro: deixe só ela marcada, veja quantos MB são e baixe. Para uma foto só, toque na miniatura com a seta para baixo.</div>
+    <div class="copia-multi-lista" id="fotosAreaLista">
+      ${doLaudo.length ? `<div class="copia-multi-area">${doLaudo.map(linha).join("")}</div>` : `<div class="field-hint" style="padding:8px 2px">As áreas deste laudo já têm as fotos neste aparelho.</div>`}
+      ${outras.length ? `<button type="button" class="btn btn-secondary copia-multi-outras" onclick="App.fotosAreaOutras()">${ic(c.outras ? 'close' : 'plus')} ${c.outras ? 'Ocultar outras áreas' : 'Mostrar outras áreas (' + outras.length + ')'}</button>${c.outras ? `<div class="copia-multi-area">${outras.map(linha).join("")}</div>` : ""}` : ""}
+    </div>
+    <div class="field-hint" style="margin-top:8px">${c.msg ? `<b style="color:var(--danger)">${escapeHtml(c.msg)}</b>` : (onedriveEstaEmWifi() ? "Conectado ao Wi-Fi." : "Fora do Wi-Fi, usa os seus dados móveis.")}</div>
+    <div class="modal-actions" style="margin-top:10px"><button class="btn btn-secondary" onclick="App.fotosAreaFechar()">Cancelar</button>${botao}</div>
+  </div></div>`;
+}
+function fotosAreaRedesenhar(){
+  const el = document.getElementById("fotosAreaLista"), topo = el ? el.scrollTop : 0;
+  abrirOverlay(fotosAreaHtml());
+  const novo = document.getElementById("fotosAreaLista");
+  if(novo) novo.scrollTop = topo;
 }
 /* O resultado em uma frase, para a tela e para o resumo do backup. */
 function fotosResultadoTexto(r){
@@ -33130,6 +33228,7 @@ function laudoAbaRevisao(){
     <button type="button" class="btn btn-secondary" onclick="App.laudoNovoRiscoEscolher()">${ic('plus')} Novo risco</button>
   </div>
   ${__laudoPainelAberto ? `<div class="laudo-painel-cel">${htmlSeletores}${htmlIA}</div>` : ""}
+  ${fotosAreaBotaoHtml(lista)}
   ${temEscolha? `<button class="btn btn-ghost btn-sm" style="margin:0 0 10px;border:1px solid var(--line);max-width:100%;text-align:left" onclick="App.laudoLimparFiltros()">${ic('close')} Limpar filtro: ${escapeHtml(nomesEscolha)}</button>`:""}` : `${htmlDash}
   ${htmlIA}
   <div style="display:flex;justify-content:flex-end;margin:8px 0 0"><button class="btn btn-secondary btn-sm" onclick="App.laudoNovoRiscoEscolher()">${ic('plus')} Novo risco</button></div>
@@ -33540,6 +33639,8 @@ function laudoMiniatura(item, tipo){
     : (tipo==="risco2" ? fotosRisco[1] : fotosRisco[0]);
   if(tipo==="risco2" && !foto) return "";
   const rot = tipo==="equipamento" ? "EQUIP." : (tipo==="risco2" ? "RISCO 2" : "RISCO");
+  const dono = tipo==="equipamento" ? item.maquina : item.risco;
+  if(!foto && getOneDriveConta() && fotoPorBaixar(dono)) return `<span class="laudo-th vazia laudo-th-nuvem" onclick="event.stopPropagation();App.onedriveBaixarFotosDeItem('${dono.id}')" title="A foto está na nuvem: toque para baixar">${ic('download')}<em>${rot}</em></span>`;
   if(!foto) return `<span class="laudo-th vazia" title="Sem foto de ${tipo}">${ic('camera')}<em>${rot}</em></span>`;
   const i = Math.max(0, laudoFotosDoItem(item).findIndex(f=> f.src === foto));
   return `<span class="laudo-th" onclick="event.stopPropagation();App.laudoAbrirFotoNoIndice('${item.risco.id}',${i})" title="Abrir esta foto em tela cheia">
@@ -33910,6 +34011,7 @@ function laudoAjudaHtml(tipo){
       <p><b>Aplicar e ir para o próximo</b> — aplica os cartões verdes que ainda aguardam decisão neste risco e abre o próximo pendente. Pede confirmação. O que já foi aplicado, editado ou recusado não muda.</p>
       <p><b>Seta para baixo</b> — escolhe o que aplicar: cartões verdes, sugestão da IA, texto de campo ou editados.<br><b>Pular</b> — vai para o próximo pendente sem aplicar nada.<br><b>Setas dos lados</b> — risco anterior e seguinte da lista.</p>
       <p><b>Letras</b> — E escopo, T tarefa, N nome do risco, R descrição do risco, M mitigação existente, S solução. Verde já está decidido; amarelo aguarda você.</p>
+      <p><b>Foto com seta para baixo</b> — a foto está na nuvem e ainda não neste celular. Toque nela para baixar só essa, ou use Baixar fotos por área, na lista.</p>
       ${ex("Ex.: os seis cartões verdes estão bons — toque em Aplicar 6, confirme, e o próximo risco pendente já abre.")}`,
     plaqueta: `<div class="rep-ajuda-tit">Plaqueta do equipamento</div>
       <p>Dados de identificação da máquina. Valem para a máquina inteira: preencher aqui vale para todos os riscos dela.</p>
@@ -38460,6 +38562,42 @@ const App = {
     apagarTambemNaNuvem(idsSincronizaveisDe(tipo, v.item));
     tirarItemQueVoltou(v);
     marcarAlterado(); render(); toast("Excluído de novo");
+  },
+  /* ---- Baixar as fotos só das áreas escolhidas (27/12/2026) ---- */
+  fotosAreaAbrir(){
+    if(!getOneDriveConta()){ toast("O OneDrive não está conectado neste aparelho.", false); return; }
+    const por = fotosAlvosPorArea(), escopo = getAreasSelecionadasExport().filter(id=> por.has(id)), so = STATE.ui.laudoFiltroArea;
+    const sel = so && por.has(so) ? [so] : escopo;
+    __fotosArea = { sel:new Set(sel), outras:!escopo.length, medida:new Map(), ctl:null, msg:"" };
+    fotosAreaRedesenhar();
+    if(sel.length) App.fotosAreaMedir();
+  },
+  fotosAreaFechar(){ const c = __fotosArea; __fotosArea = null; if(c && c.ctl) c.ctl.parar("parado"); App.fecharModal(); },
+  fotosAreaAjuda(){ const el = document.getElementById("ajudaFotosArea"); if(el) el.style.display = el.style.display === "none" ? "" : "none"; },
+  fotosAreaOutras(){ if(__fotosArea){ __fotosArea.outras = !__fotosArea.outras; fotosAreaRedesenhar(); } },
+  fotosAreaMarcar(id, sim){ const c = __fotosArea; if(!c || c.ctl) return; if(sim) c.sel.add(id); else c.sel.delete(id); c.msg = ""; fotosAreaRedesenhar(); },
+  async fotosAreaMedir(){
+    const c = __fotosArea; if(!c || c.ctl) return;
+    if(!navigator.onLine){ c.msg = "Sem internet agora."; fotosAreaRedesenhar(); return; }
+    const ids = [...c.sel].filter(id=> !c.medida.has(id)), ctl = c.ctl = buscaFotosControle(BUSCA_FOTOS_LIMITE_AUTO_MS);
+    c.msg = ""; fotosAreaRedesenhar();
+    try{ await fotosAreaMedirAgora(c, ids, ctl); }catch(e){}
+    ctl.soltar(); c.ctl = null;
+    if(__fotosArea !== c) return;               // a pessoa fechou a janela enquanto lia
+    if(ids.some(id=> !c.medida.has(id))) c.msg = "Não consegui ver o tamanho agora. Tente de novo em instantes.";
+    fotosAreaRedesenhar();
+  },
+  async fotosAreaBaixar(){
+    const c = __fotosArea; if(!c || c.ctl) return;
+    if(__sincronizandoAgora || __baixandoNovidades){ c.msg = "Sincronizando agora. Tente de novo em instantes."; fotosAreaRedesenhar(); return; }
+    __fotosArea = null; App.fecharModal();
+    const ctl = buscaFotosControle(BUSCA_FOTOS_LIMITE_MANUAL_MS), dono = progressoAbrir("Baixando as fotos", 0);
+    __progresso.aoParar = ()=> ctl.parar("parado");
+    let r = null;
+    try{ r = await fotosAreaBaixarAgora(c, ctl, (texto, feito, total)=> progressoAtualizar(feito, total, texto)); }
+    finally{ ctl.soltar(); progressoFechar(dono); }
+    if(r.fotos > 0){ marcarAlterado(); if(celularSoEnvia()) onedriveContarNovidades(); }
+    render(); toast(fotosAreaResultadoTexto(r), r.fotos > 0 && !r.naoConferidos);
   },
   /* ---- Linha de vida que está só na nuvem, sem setor (27/12/2026) ---- */
   chkSemLugarExcluir(chave){

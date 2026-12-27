@@ -64,6 +64,14 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 27/12/2026 19:35
+
+**Revisão do laudo no celular: baixar as fotos só das áreas escolhidas.**
+
+1. Na lista da Revisão, o botão **Baixar fotos por área** aparece quando faltam fotos no celular. Você marca as áreas, vê o tamanho em MB e só então baixa. Dá para parar no meio: o que chegou fica salvo.
+2. A miniatura de foto que está só na nuvem mostra uma seta para baixo: toque para baixar só aquela.
+3. O celular continua sem baixar nada sozinho. O envio e a sincronização não foram alterados.
+
 ## 27/12/2026 18:59
 
 **O aviso "1 item novo na nuvem" não volta mais depois de baixar.**

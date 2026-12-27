@@ -239,6 +239,7 @@ function novoAparelho(nome, nuvem){
    "fotosIdsPeloConteudo","fotoFaltaNoItem","fotosItensQueFaltam","fotoProcuradaHaPouco","juntarFotosDaLista","preencherFotosQueFaltam","contarFotosDoItem",
    "encaixarPacoteDeFotos","buscaFotosControle","buscaFotosComPrazo","buscaFotosPedir","__buscaFotosPedir","buscaFotosLocalizar",
    "buscarFotosQueFaltam","fotosResultadoTexto",
+   "fotoPorBaixar","fotosFaltamNaLista","fotosAlvosPorArea","fotosAreaMedirAgora","fotosAreaBaixarAgora","fotosAreaResultadoTexto",   // por area, a pedido (27/12/2026)
    "__itemExisteAlgumLugar","riscoOrfaoConhecido","marcarRiscoOrfaoConhecido",
    // Falha local por item (05/10/2026) — ENSAIO 39. Nao existe em original.html.
    "registrarFalhaLocalSync",
@@ -4028,6 +4029,50 @@ async function rodarAteParar(ap, maxCiclos, rotulo){
     checar("preparacao: o outro aparelho tem as tres", F.every(f=> tem(R(B, 0), f)));
     R(A, 0, `r.fotosOutras = __fs.slice(1); r.atualizadoEm = agoraSync() + 5`); await rodarAteParar(A, 10); await rodarAteParar(B, 12); await rodarAteParar(A, 6);
     checar("O PONTO: os dois ficam com as mesmas duas", [A, B].every(x=> !tem(R(x, 0), F[0]) && tem(R(x, 0), F[1]) && tem(R(x, 0), F[2])), R(A, 0).fotosOutras.length + "/" + R(B, 0).fotosOutras.length);
+  });
+  await ensaio("ENSAIO 108 - fotos por area: so a area marcada e lida, medida e baixada; nada muda na nuvem", async ()=>{
+    const nuvem = novaNuvem(), A = novoAparelho("A", nuvem), B = novoAparelho("B", nuvem);
+    A.ctx.STATE.projetosSimples = [arvoreExemplo(3, 2, 1, 3, true)]; await rodarAteParar(A, 16); await rodarAteParar(B, 20);
+    const areas = ap=> ap.ctx.STATE.projetosSimples[0].areas, riscos = (ap, k)=> areas(ap)[k].maquinas.flatMap(x=> x.tarefas.flatMap(t=> t.riscos)), com = (ap, k)=> riscos(ap, k).filter(r=> /^data:image/.test(String(r.foto))).length;
+    const zera = ()=>{ [0, 1, 2].forEach(k=> riscos(B, k).forEach(r=>{ r.foto = null; r.__fotosOmitidas = true; })); };
+    zera(); const lib = riscos(B, 0)[0]; B.ctx.STATE.fotosLiberadas = { [lib.id]:{ em:1 }, outro:{ em:1 } };
+    const retrato = ()=> JSON.stringify([...nuvem.arquivos.entries()].map(([c, v])=> [c, v.texto]).sort()), antes = retrato();
+    B.ctx.__c = { sel:new Set([areas(B)[0].id]), medida:new Map() }; B.ctx.__ids = [areas(B)[0].id]; B.lidas = []; B.baixados = [];
+    const por = roda(B, "[...fotosAlvosPorArea().values()].map(l=> l.length).join()");
+    checar("as tres areas aparecem com o que falta; a liberada conta, porque a pessoa pediu", por === "6,6,6", por);
+    checar("olhar a lista nao mexe nas liberadas", Object.keys(B.ctx.STATE.fotosLiberadas).length === 2);
+    B.ctx.__ctl = roda(B, "buscaFotosControle(60000)"); await roda(B, "fotosAreaMedirAgora(__c, __ids, __ctl)"); roda(B, "__ctl.soltar()");
+    const med = B.ctx.__c.medida.get(areas(B)[0].id), ids0 = new Set(riscos(B, 0).map(r=> r.id));
+    const real = [...nuvem.arquivos.entries()].filter(([c])=> { const x = /fotos_risco_(.+)\.json$/.exec(c); return x && ids0.has(x[1]); }).reduce((s, [, v])=> s + Buffer.byteLength(v.texto, "utf8"), 0);
+    checar("O PONTO: o tamanho e o real, e ver o tamanho nao baixa foto nenhuma", med && med.achados === 6 && med.bytes === real && B.baixados.length === 0, JSON.stringify([med && med.bytes, real, B.baixados.length]));
+    checar("so abre as pastas da area marcada", B.lidas.length > 0 && !B.lidas.some(c=> /Area 1|Area 2/.test(c)), B.lidas.join(" | ").slice(0, 200));
+    const nLidas = B.lidas.length;
+    B.ctx.__ctl = roda(B, "buscaFotosControle(60000)"); const r = await roda(B, "fotosAreaBaixarAgora(__c, __ctl, null)"); roda(B, "__ctl.soltar()");
+    checar("O PONTO: baixa as 6 da area e nenhuma das outras", r.fotos === 6 && com(B, 0) === 6 && com(B, 1) === 0 && com(B, 2) === 0 && B.baixados.length === 6, JSON.stringify(r));
+    checar("nao le as pastas de novo", B.lidas.length === nLidas);
+    checar("a que tinha sido liberada volta e sai do registro; a de outro item fica", !(lib.id in B.ctx.STATE.fotosLiberadas) && "outro" in B.ctx.STATE.fotosLiberadas);
+    checar("a frase", /^6 fotos baixadas\.$/.test(roda(B, "fotosAreaResultadoTexto(" + JSON.stringify(r) + ")")));
+    checar("nada foi gravado na nuvem", retrato() === antes);
+    const conf = ()=> riscos(B, 0).map(x=> x.id + String(x.foto)).join() === riscos(A, 0).map(x=> x.id + String(x.foto)).join(); checar("cada foto no seu risco", conf());
+    delete B.ctx.STATE.fotosLiberadas; roda(B, "fotosAlvosPorArea()"); checar("sem registro de liberadas, nao cria um", !("fotosLiberadas" in B.ctx.STATE));
+    await rodarAteParar(A, 8); checar("o outro aparelho nao perde foto", [0, 1, 2].every(k=> com(A, k) === 6));
+  });
+  await ensaio("ENSAIO 109 - fotos por area: rede caida, Parar no meio e foto que nao existe na nuvem", async ()=>{
+    const nuvem = novaNuvem(), A = novoAparelho("A", nuvem), B = novoAparelho("B", nuvem);
+    A.ctx.STATE.projetosSimples = [arvoreExemplo(1, 1, 1, 6, true)]; await rodarAteParar(A, 14); await rodarAteParar(B, 16);
+    const a0 = B.ctx.STATE.projetosSimples[0].areas[0], rs = a0.maquinas[0].tarefas[0].riscos, com = ()=> rs.filter(r=> /^data:image/.test(String(r.foto))).length;
+    rs.forEach(r=>{ r.foto = null; r.__fotosOmitidas = true; }); const itens = "[" + rs.map((r, i)=> `{ maquina:STATE.projetosSimples[0].areas[0].maquinas[0], risco:STATE.projetosSimples[0].areas[0].maquinas[0].tarefas[0].riscos[${i}] }`).join() + "]";
+    checar("o botao conta os 6", roda(B, "fotosFaltamNaLista(" + itens + ")") === 6);
+    B.ctx.__c = { sel:new Set([a0.id]), medida:new Map() }; B.ctx.__ids = [a0.id];
+    const medir = async ()=>{ B.ctx.__ctl = roda(B, "buscaFotosControle(60000)"); await roda(B, "fotosAreaMedirAgora(__c, __ids, __ctl)"); roda(B, "__ctl.soltar()"); };
+    nuvem.semRede = true; await medir(); checar("sem rede: a area fica SEM tamanho, nao com 'nada para baixar'", B.ctx.__c.medida.size === 0); nuvem.semRede = false;
+    nuvem.del([...nuvem.arquivos.keys()].find(c=> c.endsWith("/fotos_risco_" + rs[5].id + ".json"))); await medir(); checar("um pacote sumiu da nuvem: mede os outros 5", B.ctx.__c.medida.get(a0.id).achados === 5);
+    let n = 0; const real = B.ctx.buscaFotosBaixar; B.ctx.buscaFotosBaixar = (c, ctl)=>{ if(++n === 3) ctl.parar("parado"); return n >= 3 ? Promise.reject(new Error("parado")) : Promise.resolve(nuvem.get(c)); };
+    B.ctx.__ctl = roda(B, "buscaFotosControle(60000)"); let r = await roda(B, "fotosAreaBaixarAgora(__c, __ctl, null)"); roda(B, "__ctl.soltar()");
+    checar("O PONTO: parar no meio guarda as que chegaram", com() === 2 && r.fotos === 2 && r.parado === "parado", JSON.stringify(r)); checar("e a frase diz", /2 fotos baixadas\..*para depois\. O que chegou está salvo/.test(roda(B, "fotosAreaResultadoTexto(" + JSON.stringify(r) + ")")), roda(B, "fotosAreaResultadoTexto(" + JSON.stringify(r) + ")"));
+    B.ctx.buscaFotosBaixar = real; B.ctx.__c.medida = new Map(); await medir(); B.ctx.__ctl = roda(B, "buscaFotosControle(60000)"); r = await roda(B, "fotosAreaBaixarAgora(__c, __ctl, null)"); roda(B, "__ctl.soltar()");
+    checar("continua de onde parou, sem baixar de novo o que ja tem", com() === 5 && r.fotos === 3 && r.semNada === 1, JSON.stringify(r));
+    checar("a que nao existe na nuvem para de ser pedida por um dia", roda(B, "fotosFaltamNaLista(" + itens + ")") === 0);
   });
 
   console.log("\n" + L);

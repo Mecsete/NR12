@@ -168,7 +168,7 @@ function progressoAbrir(titulo, total){
 function progressoAtualizar(feito, total, sub, aviso){ painelTeste.atualizacoes.push({ feito, total, sub, aviso }); }
 function progressoFechar(meu){ if(meu === false) return; painelTeste.fechamentos++; painelTeste.aberto = false; }
 function progressoCancelado(){ return painelTeste.cancelar; }
-const ctx = { OUTRO, STATE, linhasEscopoSimples, nomeMaquinaS, valOuOutro, escapeHtml, ic, toast, marcarAlterado,
+const ctx = { getOneDriveConta:()=> ctx.__contaNuvem || null, fotoPorBaixar:o=> !!(o && o.__fotosOmitidas && !o.foto && !o.fotoGeral), OUTRO, STATE, linhasEscopoSimples, nomeMaquinaS, valOuOutro, escapeHtml, ic, toast, marcarAlterado,
   progressoAbrir, progressoAtualizar, progressoFechar, progressoCancelado,
   render, go, esperar, uid, imgReg, abrirOverlay, getIAConfig, resetIAConfigTeste, localStorage,
   chamarIAResiliente, parseRespostaJsonIA,
@@ -839,6 +839,13 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     ok(h.indexOf("data-imgref") > 0, "referencia deixou de virar miniatura — a revisao diria 'sem foto' para tudo");
     ok(h.indexOf("laudo-th vazia") < 0, "tratou foto existente como ausente");
     it.risco.foto = null;
+  });
+  t("foto que esta so na nuvem vira seta para baixar, e nao 'sem foto' (27/12/2026)", ()=>{
+    const it = C.linhasEscopoSimples()[1], bak = it.risco.foto; it.risco.foto = null; it.risco.__fotosOmitidas = true;
+    ok(C.laudoMiniatura(it, "risco").indexOf("laudo-th-nuvem") < 0, "sem OneDrive conectado nao ha de onde baixar");
+    C.__contaNuvem = { email:"x" }; const h = C.laudoMiniatura(it, "risco"); C.__contaNuvem = null;
+    ok(h.indexOf("laudo-th-nuvem") > 0 && h.indexOf("App.onedriveBaixarFotosDeItem('" + it.risco.id + "')") > 0 && h.indexOf("event.stopPropagation()") > 0, h);
+    delete it.risco.__fotosOmitidas; it.risco.foto = bak;
   });
   t("campo realmente vazio continua mostrando a miniatura vazia", ()=>{
     const it = C.linhasEscopoSimples()[1];
@@ -3799,8 +3806,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   t("o painel some em qualquer desfecho das exportações", ()=>{
     eq((HTML.match(/progressoFechar\(painelExport\)/g)||[]).length, 1);
     eq((HTML.match(/progressoFechar\(painelWord\)/g)||[]).length, 1);
-    eq((HTML.match(/\}\s*finally\s*\{[^}]*progressoFechar/g)||[]).length, 5,
-       "Excel, Word, a geração de textos, a recuperação de fotos perdidas e (11/12/2026) o backup completo — sem finally, um erro deixaria o painel preso na frente do app");
+    eq((HTML.match(/\}\s*finally\s*\{[^}]*progressoFechar/g)||[]).length, 6,
+       "Excel, Word, a geração de textos, a recuperação de fotos perdidas, (11/12/2026) o backup completo e (27/12/2026) as fotos por área — sem finally, um erro deixaria o painel preso na frente do app");
     ok(funcao("gerarLaudoIAItens").indexOf("finally{ progressoFechar(meuPainel); }") > 0);
     ok(HTML.indexOf("finally{\n      ctl.soltar();\n      progressoFechar(souDono);\n    }") > 0);
   });

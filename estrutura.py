@@ -85,6 +85,9 @@ def _sem263(s):
                    ("  chkSemLugarPodar(ctx);\n", "")]:
         s = s.replace(_n, _o)
     return s
+# 27/12/2026: fotos por area (secao 265) -- a busca so ganhou o desvio de quem ja viu o lugar
+def _sem265(s):
+    return s.replace("    if(!ctl.localizados) await buscaFotosLocalizar(alvos, ctl, avisar);   // por área, o lugar já foi visto junto com o tamanho\n", "    await buscaFotosLocalizar(alvos, ctl, avisar);\n")
 _desfaz259_so, _desfaz251_so = _desfaz259, _desfaz251
 def _desfaz259(s):
     return _desfaz259_so(_desfaz262(s))
@@ -327,7 +330,7 @@ for marca, n in [('body = screenSimplesLaudo();', 1),
                  ('function laudoMiniatura(', 1),
                  ('function laudoBlocoPlaqueta(', 1),
                  ('function laudoFotoValida(', 1),
-                 ('laudo-th', 14 + (1 if "function laudoBuscaForaHtml(" in novo else 0) + (2 if "function laudoTopoCelularHtml(" in novo else 0)),  # 27/12/2026: +2 de proposito -- tamanho das fotos no celular, em pe e deitado  # 13/12/2026: +1 de proposito -- cartao do quadro da busca por numero
+                 ('laudo-th', 14 + (3 if "function fotosAreaHtml(" in novo else 0) + (1 if "function laudoBuscaForaHtml(" in novo else 0) + (2 if "function laudoTopoCelularHtml(" in novo else 0)),  # 27/12/2026: +2 de proposito -- tamanho das fotos no celular, em pe e deitado  # 13/12/2026: +1 de proposito -- cartao do quadro da busca por numero
                  ('function ajustarTopoLaudo(', 1),
                  ('class="laudo-topo"', 1),
                  ('function laudoListaAtual(', 1),
@@ -1166,7 +1169,7 @@ chk("parar sai antes da proxima chamada, nao no meio de uma",
 # fotos perdidas. Sem finally o painel ficaria preso na tela — exatamente o
 # defeito do aviso que se renovava sozinho.
 chk("o painel fecha em qualquer desfecho",
-    len(re.findall(r"\}\s*finally\s*\{[^}]*progressoFechar", novo)) == 5  # 11/12/2026: +1, o backup completo
+    len(re.findall(r"\}\s*finally\s*\{[^}]*progressoFechar", novo)) == 6 and novo.count("ctl.soltar(); progressoFechar(dono); }") == 1  # 11/12/2026: +1, o backup completo; 27/12/2026: +1, fotos por area
     and novo.count("}finally{ progressoFechar(meu); }") == 1
     and novo.count("progressoFechar(painelExport)") == 1
     and novo.count("progressoFechar(painelWord)") == 1
@@ -2708,7 +2711,7 @@ chk("so libera o item (tira a marca de dano) quando achou algo de verdade na nuv
 chk("o botao de sempre chama as DUAS fontes em sequencia, sem botao novo",
     novo.count('onclick="App.recuperarFotosPerdidas(7)"') == 1
     and novo.count('onclick="App.recuperarFotosPerdidas(0)"') == 1
-    and novo.count("await buscarFotosQueFaltam(") == 1)
+    and novo.count("await buscarFotosQueFaltam(") == 2 and "await buscarFotosQueFaltam(" in _corpoDe(novo, "fotosAreaBaixarAgora"))  # 27/12/2026: +1, fotos por area
 chk("item duplicado (mesma id em duas posicoes) so baixa o pacote da nuvem UMA vez",
     "let alvo = porChave.get(chave);" in _corpoDe(novo, "fotosItensQueFaltam")
     and "alvo.lugares.push({ obj, cadeia, ids, motivo });" in _corpoDe(novo, "fotosItensQueFaltam"))
@@ -7044,7 +7047,7 @@ for _old, _new, _cnt in reversed(_PARES249):
 _rev249 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev249, count=1)
 chk("so mudaram os trechos desta entrega (resto byte a byte)", (_ok249 and _rev249 == orig) or ("recuperarFotosPerdidas(0, true)" in orig))
 chk("motor de sincronizacao, importacao e as etapas da recuperacao nao mudaram",
-    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "onedriveSincronizarModulo", "aplicarAtualizacaoRemota", "__backupV2AplicarLinha", "interpretarTextoBackup", "lerArquivoBackup", "recuperarFotosDosPontos", "contarFotosRecuperaveis", "buscarFotosQueFaltam", "encaixarPacoteDeFotos", "preencherFotosQueFaltam", "juntarFotosDaLista"]))
+    all((f in _ENTREGA_2312 or _sem265(_so_funcao(novo, f)) == _sem265(_so_funcao(orig, f))) for f in ["sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive", "onedriveSincronizarModulo", "aplicarAtualizacaoRemota", "__backupV2AplicarLinha", "interpretarTextoBackup", "lerArquivoBackup", "recuperarFotosDosPontos", "contarFotosRecuperaveis", "buscarFotosQueFaltam", "encaixarPacoteDeFotos", "preencherFotosQueFaltam", "juntarFotosDaLista"]))
 _ex249 = _so_funcao(novo, "__exportarBackupInterno")
 # 24/12/2026: o arquivo passou a sair ANTES da busca (secao 255).
 chk("a recuperacao automatica so roda quando faltou foto",
@@ -7512,6 +7515,22 @@ chk("a pista da foto usa barra entre as pastas e o celular distingue 'ainda nao 
     'Array.isArray(a.pasta) ? a.pasta.join("/")' in _so_funcao(novo, "iaFilaPistasFotos") and _so_funcao(novo, "iaFilaFotosLeves").count("onedriveItemIncompletoDeFotos(") == 2)
 chk("o envio do pedido, a volta da resposta e a regra das fotos do app nao mudaram",
     all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["iaFilaEnviarNR12", "iaFilaEnviarLinhas", "iaFilaGravarPedido", "iaFilaLerFoto", "onedriveItemIncompletoDeFotos", "baseIAFotosDosGrupos"]))
+
+print("\n=== 265. FOTOS POR AREA, A PEDIDO (27/12/2026) ===")
+_f265 = {f: _so_funcao(novo, f) for f in ["fotoPorBaixar", "fotosFaltamNaLista", "fotosAlvosPorArea", "fotosAreaMedirAgora", "fotosAreaBaixarAgora", "fotosAreaResultadoTexto", "fotosAreaBotaoHtml", "fotosAreaHtml", "fotosAreaRedesenhar"]}
+_a265 = novo[novo.index("\n  fotosAreaAbrir(){"):novo.index("/* ---- Linha de vida que está só na nuvem, sem setor (27/12/2026) ---- */", novo.index("\n  fotosAreaAbrir(){"))]
+chk("as funcoes existem e nenhuma envia, apaga ou exclui nada", all(_f265.values())
+    and all(x not in "".join(_f265.values()) + _a265 for x in ["onedriveEnviarBlob", "onedriveApagarBlob", "apagarTambemNaNuvem", "atualizadoEm ="]))
+chk("ver o tamanho nao baixa foto; baixar so acontece pelo botao que mostra os MB",
+    "buscarFotosQueFaltam" not in _f265["fotosAreaMedirAgora"] and "buscaFotosBaixar" not in _f265["fotosAreaMedirAgora"]
+    and novo.count("App.fotosAreaBaixar()") == 1 and "'Baixar ' + fmtBytes(bytes)" in _f265["fotosAreaHtml"] and novo.count("fotosAreaBaixarAgora(") == 2 and "fotosAreaBaixarAgora(" in _a265)
+chk("ninguem abre a janela nem baixa por area sozinho", novo.count("App.fotosAreaAbrir()") == 1 and "App.fotosAreaAbrir()" in _f265["fotosAreaBotaoHtml"] and novo.count("fotosAreaBotaoHtml(") == 2)
+chk("a busca de fotos so ganhou o desvio de quem ja viu o lugar",
+    _sem265(_so_funcao(novo, "buscarFotosQueFaltam")) == _sem265(_so_funcao(orig, "buscarFotosQueFaltam"))
+    and all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["fotosItensQueFaltam", "fotoFaltaNoItem", "buscaFotosLocalizar", "encaixarPacoteDeFotos", "onedriveBaixarFotosDeItem", "onedriveMesclarItemNovo", "onedriveSincronizarAgora",
+        "sincronizarDownloadOneDriveUmaPassada", "onedriveSincronizarModulo", "onedriveBaixarNovidades", "onedriveContarNovidades", "celularSoEnvia", "receberSozinhoAqui"]))
+chk("computador: a lista da Revisao nao ganhou botao", "${fotosAreaBotaoHtml(lista)}\n  ${temEscolha?" in _corpoDe(novo, "laudoAbaRevisao"))
+chk("a janela tem ajuda com exemplo", 'id="ajudaFotosArea"' in _f265["fotosAreaHtml"] and "<b>Exemplo:</b>" in _f265["fotosAreaHtml"])
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
