@@ -76,6 +76,15 @@ def _desfaz262(s):
             _i = s.index(_ini)
             s = s[:_i] + s[s.index(_fim, _i):]
     return s
+# 27/12/2026: linha de vida sem setor (secao 263)
+def _sem263(s):
+    # tira as quatro linhas acrescentadas; o resto do motor tem de ser o anterior, byte a byte
+    for _n, _o in [("    if(chkSemLugarAinda(sy, chave, e.ts)) return;   // já lido e sem setor: aparece no cartão próprio, não como novidade\n", ""),
+                   ('  if(r !== "ok"){ chkSemLugarAnotar(ctx, rem, payload); return false; }\n', '  if(r !== "ok") return false;\n'),
+                   ("    if(chkSemLugarAinda(sy, chave, rem.ts)) return;   // já lido e sem setor: ver LINHA DE VIDA SEM SETOR\n", ""),
+                   ("  chkSemLugarPodar(ctx);\n", "")]:
+        s = s.replace(_n, _o)
+    return s
 _desfaz259_so, _desfaz251_so = _desfaz259, _desfaz251
 def _desfaz259(s):
     return _desfaz259_so(_desfaz262(s))
@@ -5814,7 +5823,8 @@ chk("a pergunta unica existe e a segunda pergunta, com o 'manter na nuvem' que f
     and "perguntarApagarTambemNaNuvem" not in novo and "esquecerAssinaturasDeUpload" not in novo
     and "Cancelar = manter na nuvem" not in novo)
 chk("os 8 pontos de exclusao do modulo simplificado perguntam por confirmarExclusao e gravam a lapide na hora",  # 24/12/2026: +1, Excluir de novo
-    novo.count("if(!confirmarExclusao(") == 8 and novo.count("apagarTambemNaNuvem(") == 9)
+    novo.count("if(!confirmarExclusao(") - novo.count("if(!confirmarExclusao(`Excluir da nuvem ") == 8 and novo.count("if(!confirmarExclusao(`Excluir da nuvem ") == 1   # 27/12/2026: a de Linhas de Vida e contada a parte
+    and novo.count("apagarTambemNaNuvem(") == 9)
 chk("a lapide continua sendo registrada pela MESMA funcao de antes (registrarLapidesExclusao) e com as mesmas travas na chegada",
     "registrarLapidesExclusao(ids)" in _corpoDe(novo, "apagarTambemNaNuvem")
     and ("registrarLapidesExclusao" in _ENTREGA_2412 or _so_funcao(novo, "registrarLapidesExclusao") == _so_funcao(orig, "registrarLapidesExclusao"))
@@ -7431,7 +7441,7 @@ chk("sozinho, so consulta com pedido em aberto (ou uma vez por abertura)",
     'if(iaFilaHoraDeConferir(Date.now(), voltou))' in _so_funcao(novo, "iaFilaConferirSozinha")
     and 'if(!ab.length) return (!__iaFila.leu || ehComputadorDeMesa()) && passou >= 10 * 60000;' in _so_funcao(novo, "iaFilaHoraDeConferir"))
 chk("motor de sincronizacao intocado",
-    all(_corpoDe(novo, f) == _corpoDe(orig, f) for f in ["onedriveSincronizarModulo", "onedriveEnviarBlob", "onedriveListarFilhos", "onedriveBaixarTexto", "chkSyncEnviar", "chkSyncRodar"]))
+    all(_sem263(_corpoDe(novo, f)) == _sem263(_corpoDe(orig, f)) for f in ["onedriveSincronizarModulo", "onedriveEnviarBlob", "onedriveListarFilhos", "onedriveBaixarTexto", "chkSyncEnviar", "chkSyncRodar"]))   # 27/12/2026: chkSyncRodar ganhou uma linha (secao 263)
 chk("a ajuda do celular nao promete envio garantido ao sair",
     "ou na hora em que sai do app" not in novo and "deixe o app aberto até o envio terminar" in novo)
 
@@ -7463,12 +7473,13 @@ chk("motor de sincronizacao intocado pela correcao do aviso do celular",
 
 print("\n=== 262. REVISAO DO LAUDO NO CELULAR (27/12/2026) ===")
 _item_n, _item_o = _so_funcao(novo, "screenSimplesLaudoItem"), _so_funcao(orig, "screenSimplesLaudoItem")
-chk("computador: a tela do risco e montada pelo mesmo codigo de antes; o celular so entra no lugar do cabecalho e tira o botao redondo",
-    len(_item_o) > 2000 and _item_n
+_tela262 = lambda s: (s
       .replace("  if(pos >= 0) __laudoOrdem = { rid:item.risco.id, ids:lista.map(x=> x.risco.id) };\n  const temOutraPendente = !!laudoRidProximoPendente(item.risco.id);\n  const cel = laudoTelaCelular();\n", "  const temOutraPendente = laudoPosProximaPendente(lista, pos) >= 0;\n")
       .replace("${cel ? laudoTopoCelularHtml(item, { lista, pos, trilha, nomeRisco, hrn, metaHrn, nFotos:fotos.length }) : `", "")
       .replace("    </div>\n  </div>`}\n", "    </div>\n  </div>\n", 1)
-      .replace("${fotos.length && !cel? ", "${fotos.length? ") == _item_o)
+      .replace("${fotos.length && !cel? ", "${fotos.length? "))
+chk("computador: a tela do risco e montada pelo mesmo codigo de antes; o celular so entra no lugar do cabecalho e tira o botao redondo",
+    len(_item_o) > 2000 and _tela262(_item_n) == _tela262(_item_o))
 chk("as barras do celular so aparecem depois de laudoTelaCelular()",
     novo.count("laudoRodapeCelularHtml(") == 2 and novo.count("laudoTopoCelularHtml(") == 2
     and 'if(s==="simples-laudo-item" && laudoTelaCelular()){' in _corpoDe(novo, "bottomNavS") and 'const compacta = s==="simples-laudo-item" && laudoTelaCelular();' in _corpoDe(novo, "topBarS"))
@@ -7482,6 +7493,25 @@ chk("gravacao dos textos do laudo intocada",
     and all(novo[novo.index("\n  " + a):][:900].split("\n  },")[0] == orig[orig.index("\n  " + a):][:900].split("\n  },")[0] for a in ["async laudoAprovarLinha(", "laudoAplicarLinhaModo(", "laudoIrPara("]))
 chk("sincronizacao intocada pela revisao no celular",
     all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveSincronizarAgora", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "onedriveConferirVersoes", "onedriveMesclarItemNovo", "onedriveEnviarBlob", "journalGravarItem"]))
+
+print("\n=== 263. LINHA DE VIDA SEM SETOR NA NUVEM (27/12/2026) ===")
+chk("motor das Linhas de Vida so ganhou as quatro linhas da correcao",
+    all(_so_funcao(novo, f) and _sem263(_so_funcao(novo, f)) == _sem263(_so_funcao(orig, f)) for f in ["chkNovidadesContar", "chkSyncBaixar", "chkSyncEntidade", "chkSyncRodar"])
+    and all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["chkSyncEnviar", "chkSyncConflito", "chkSyncAplicar", "chkSyncApagarRemoto", "chkSyncRemoverLocal", "chkSyncRodarSoEnvio", "chkSyncSingleton", "chkSyncParseNomes",
+        "chkSyncRegistrarRemocao", "chkSyncMesclarRemovidos", "onedriveSincronizarChecklist", "onedriveBaixarNovidades", "onedriveMesclarItemNovo", "onedriveSincronizarAgora", "sincronizarDownloadOneDriveUmaPassada"]))
+_f263 = "".join(_so_funcao(novo, f) for f in ["chkTemLugar", "chkSemLugarAinda", "chkSemLugarAnotar", "chkSemLugarPodar", "chkSemLugarLista", "chkSemLugarRecuperar", "chkSemLugarHtml"])
+chk("nenhuma rotina da correcao apaga arquivo ou registra exclusao sozinha",
+    len(_f263) > 3000 and all(x not in _f263 for x in [".apagar(", "chkSyncApagarRemoto", "chkSyncRegistrarRemocao", "sy.removidos["+"n.id] ="]))
+_ex263 = novo[novo.index("\n  chkSemLugarExcluir(chave){"):]
+_ex263 = _ex263[:_ex263.index("\n  },")]
+chk("excluir da nuvem pergunta antes de registrar a exclusao, e so da linha escolhida",
+    _ex263.index("confirmarExclusao(") < _ex263.index("chkSyncRegistrarRemocao([n.id])"))
+
+print("\n=== 264. FOTOS DOS PEDIDOS ENVIADOS PELO CELULAR (27/12/2026) ===")
+chk("a pista da foto usa barra entre as pastas e o celular distingue 'ainda nao baixei' de 'sem foto'",
+    'Array.isArray(a.pasta) ? a.pasta.join("/")' in _so_funcao(novo, "iaFilaPistasFotos") and _so_funcao(novo, "iaFilaFotosLeves").count("onedriveItemIncompletoDeFotos(") == 2)
+chk("o envio do pedido, a volta da resposta e a regra das fotos do app nao mudaram",
+    all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["iaFilaEnviarNR12", "iaFilaEnviarLinhas", "iaFilaGravarPedido", "iaFilaLerFoto", "onedriveItemIncompletoDeFotos", "baseIAFotosDosGrupos"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

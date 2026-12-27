@@ -172,6 +172,7 @@ const FUNCOES = [
   "chkSyncParseNomes", "chkSyncRegistrarRemocao", "chkSyncMesclarRemovidos", "chkSyncMesclarInspetores", "chkSyncLerRemoto", "chkSyncSingleton",
   "chkSyncApagarRemoto", "chkSyncEnviar", "chkSyncRotuloCopia", "chkSyncInserir", "chkSyncAplicar", "chkSyncBaixar", "chkSyncCopiarLocal", "chkSyncConflito",
   // Celular que so envia e linhas mexidas em dois aparelhos (24/12/2026).
+  "chkTemLugar", "chkSemLugarAinda", "chkSemLugarAnotar", "chkSemLugarPodar", "chkSemLugarLista", "chkSemLugarRecuperar", "chkSemLugarHtml",   // linha sem setor na nuvem (27/12/2026)
   "chkContarFotos", "chkNovidadeAnotar", "chkNovidadeAnotarNome", "chkNovidades", "chkNovidadesContar", "chkSepararEmEdicao", "chkSyncJuntarEsquecido", "chkSyncResgatarTexto", "chkSyncRodarSoEnvio", "chkTsDoNome", "chkVistoTs", "chkViuDe", "chkViuFalta", "chkViuSomar",
   "chkResumoCardLinha", "chkRolarParaProximoItem", "chkProximaSecaoPendente", "chkRodapeSecaoHtml", "chkIncoerencias", "lclNumeroSecao", "getMecseteConfig", "chkAcoesCartao", "chkBotaoMenu", "chkBotaoNovoTopo", "chkLarguraTela", "lclColunas", "lclAjFixo", "lclLaudosDoProjeto", "chkPainelLinhaHtml", "screenChkModelos", "screenModuloSelect", "screenChkProjetos", "chkFabNovo", "screenChkConfigIA", "chkBuscaChipsHtml", "chkSyncInfoHtml", "chkPrimeiraSecaoPendente", "lclSemResposta", "lclAvisos", "chkResumoLinhas", "chkPassaFiltroStatus", "chkContagensFiltro", "chkNaoConformesHtml", "chkUltimaLinhaEmAndamento", "chkContinuarHtml", "lclPrioridadeNc", "chkMoverLinha", "lclRevisaoConfig", "lclRevisaoMaxPacote", "lclRevisaoSalvarConfig", "lclBlocoRevisaoLinha", "lclCabecalhoRevisao", "lclPacotesRevisao", "lclRevisaoRegistrar", "lclRevisaoGuardarPendente", "lclRevisaoTirarDoPendente", "lclRevisaoAplicarItens", "lclRevisaoDescartarPendente", "lclRevisaoContagem", "lclRevisaoAlvo", "lclRevisaoAvisosDoTexto", "lclRevisaoEditarDepois", "lclRevisaoPersistirEdicao", "lclRevisaoAvisosHtml", "lclRevisaoHistoricoHtml", "lclRevisaoPendenteParaConferir", "chkRevLinhasDoProjeto", "chkRevEstadoPacote", "lclArquivoRevisao", "lclArquivoRevisaoNome", "lclRevisaoLoteSemAviso", "chkRevPacotesHtml", "chkRevSelecionadas", "screenChkRevisao", "lclPromptRevisao", "lclTextoSemMarcas", "lclRevisaoItens", "lclPacoteRevisao", "lclRevisaoInterpretar", "lclRevisaoDesfazer", "lclRevisaoModalHtml", "lclRevisaoResultadoHtml", "chkCaracContexto", "chkListaPt", "chkCondResolver", "chkCondTexto", "chkTextosV2TipoDe", "chkTextosV2AplicarSecoes", "chkTextosV2Aplicar", "chkTextosV2Pendente", "chkCaracResumo", "chkCaracCardHtml", "novoChkLinha", "lclPrioChip", "lclPrioLegenda", "chkEuInspetorId", "chkNomeInspetor", "chkDonoDaLinhaOutro", "chkFotoPendId", "chkFotosRefsObrigatorias", "chkFotosParaPendentes", "chkFotosPendentesIds", "chkFotosPendentesTrocar", "chkSyncBaixarFotosPendentes", "chkFotosNuvemTotal", "screenChkSetores", "screenChkLinhas", "chkAcoesCartao", "chkVistosAtuais", "ehComputadorDeMesa", "chkModoVisual", "chkEhCampo", "chkPendentesTotal", "chkFaixaHtml", "chkAvisoDeProjeto", "chkProntoParaLaudo", "screenChkPronto", "chkBuscarTudo", "chkBuscaResultadosHtml", "screenChkBusca", "chkLinhaEmBranco", "chkLinhaCopiaCompleta", "chkSetorCopia", "chkDuplicarSetor", "chkDuplicarProjeto", "configAparenciaHtml", "bottomNavChk", "screenChkConfig", "topBarChk", "chkTabsRolagem", "chkLinhasPendentesEnvio", "chkDevePuxarAntesDeAbrir", "chkAltConteudo", "chkAltSig", "chkAltEntrada", "chkAltUnir", "chkAltAdicionar", "chkAltResumo", "chkAltTrocar", "chkAltExcluir", "chkNomeCopia", "chkAltCopiarVisivel", "chkEsconderCopiasLinhas", "chkAltModalHtml", "chkAltDaLinha", "chkAcharLinhaPorId", "chkCopiarLinha", "chkPendenciasLinhas", "chkSyncFotoValorId", "chkSyncFotoId", "chkSyncRespondidos", "chkSyncDivergencias", "chkSyncMesclarLinha", "chkConsolidarCopiasLinhas", "chkSyncVisto", "chkSyncMudou", "chkSyncRemoverLocal", "chkSyncEntidade", "chkSyncRodar", "chkModeloResetTela", "chkModeloArvoreHtml", "getChkModeloSelecao", "screenChkModeloForm",
 ];
@@ -4132,6 +4133,50 @@ async function testarSincronizacaoChecklist(){
   sandbox.STATE = B;
   await sync(B);
   T(roda(`lclPromptRevisao()`) === "PROMPT QUE VALE PARA TODOS" && roda(`lclRevisaoMaxPacote()`) === 48000, "o prompt e o tamanho do pacote editados num aparelho chegam no outro");
+  // ---------------------------------------------------------------- 16) linha na nuvem cujo setor foi excluido (caso real de 27/12/2026): nao baixa para sempre, nao some calada
+  {
+    const nuvemInteira = new Map(pasta("Backup/Checklist")); pasta("Backup/Checklist").clear();
+    const D0 = dispositivo(); sandbox.STATE = D0;
+    roda(`(function(){ const m = STATE.checklists.modelos.find(x => x.id === CHK_MODELO_PADRAO_ID), p = novoChkProjeto(); p.empresa = "Empresa Z"; const s = novoChkSetor(); s.nome = "Setor vivo"; const l = novoChkLinha(m); l.nome = "Linha viva"; s.linhas.push(l); p.setores.push(s); STATE.checklists.projetos.push(p); })()`);
+    await sync(D0);
+    const D = dispositivo(); await sync(D); r = await sync(D); T(!r.baixou && !r.falhas && !r.enviou, "preparo: nuvem limpa e aparelho em dia: " + J(r));
+    const em = (e, c)=>{ sandbox.STATE = e; return roda(c); }, avisos = (e)=> em(e, "chkNovidadesContar().itens"), lista = (e)=> em(e, "chkSemLugarLista()");
+    let lidas = 0; const conta = { aoBaixar:()=>{ lidas++; } }, orfas = ()=> nomesNuvem().filter(n=> n.startsWith("l_ORFA"));
+    const base = JSON.parse(pasta("Backup/Checklist").get(nomesNuvem().find(n=> n.startsWith("l_")))), proj = base.projetoId;
+    const por = (ts, extra)=>{ orfas().forEach(n=> pasta("Backup/Checklist").delete(n)); const n = "l_ORFA_" + ts + ".json"; pasta("Backup/Checklist").set(n, JSON.stringify(Object.assign({}, base, { viu:[], setorId:"SUMIU", obj:Object.assign({}, base.obj, { id:"ORFA", nome:"Linha sem setor" }) }, extra || {}))); return n; };
+    let ts = roda("agoraSync()") + 10, arq = por(ts);
+    em(D, "chkNovidadeAnotarNome(" + J(arq) + ", 156200)"); T(avisos(D) === 1, "preparo: a nuvem anuncia a linha");
+    r = await sync(D, conta); T(lidas >= 1 && r.baixou === 0 && r.falhas === 0 && r.mudouLocal === true, "le uma vez, nao acha o setor e guarda a anotacao: " + J(r));
+    T(avisos(D) === 0, "o aviso de item novo nao fica para sempre"); T(lista(D).length === 1 && lista(D)[0].nome === "Linha sem setor" && lista(D)[0].id === "ORFA", "a linha aparece para a pessoa decidir");
+    lidas = 0; r = await sync(D, conta); r = await sync(D, conta); T(lidas === 0 && r.mudouLocal === false, "os ciclos seguintes nao baixam de novo: " + lidas);
+    T(orfas().length === 1, "nada e apagado sozinho");
+    if(typeof sandbox.ajudaBackupAberta !== "function") sandbox.ajudaBackupAberta = ()=> false;
+    const h = em(D, "chkSemLugarHtml()"); T(h.includes("Linha de vida: Linha sem setor") && h.includes("App.chkSemLugarRecuperar('l:ORFA')") && h.includes("App.chkSemLugarExcluir('l:ORFA')") && h.includes("Exemplo:"), "o cartao tem o nome, os dois botoes e o exemplo");
+    // versao nova do arquivo: le de novo (pode ter ganhado setor)
+    ts += 1000; arq = por(ts); em(D, "chkNovidadeAnotarNome(" + J(arq) + ", 156200)"); T(avisos(D) === 1, "versao nova volta a ser novidade");
+    lidas = 0; await sync(D, conta); T(lidas >= 1 && avisos(D) === 0 && lista(D).length === 1 && lista(D)[0].ts === ts, "le a versao nova uma vez");
+    // o setor volta pela nuvem: a linha entra sozinha
+    const E = JSON.parse(J(D)), setorNovo = "s_SUMIU_" + (ts + 5) + ".json";
+    pasta("Backup/Checklist").set(setorNovo, J({ tipo:"s", projetoId:proj, obj:{ id:"SUMIU", nome:"Setor que voltou", atualizadoEm:ts + 5 } }));
+    r = await sync(E); const pe = E.checklists.projetos.find(p=> p.id === proj); T(r.baixou === 2 && pe.setores.find(s=> s.id === "SUMIU").linhas.length === 1 && lista(E).length === 0, "com o setor de volta a linha entra e a anotacao some: " + J(r));
+    pasta("Backup/Checklist").delete(setorNovo);
+    // setor esta na nuvem, mas a leitura dele falhou: nao e linha perdida, continua tentando
+    const F = dispositivo(); pasta("Backup/Checklist").set(setorNovo, J({ tipo:"s", projetoId:proj, obj:{ id:"SUMIU", nome:"Setor que voltou", atualizadoEm:ts + 5 } }));
+    r = await sync(F, { falharBaixar:(p, n)=> n === setorNovo }); T(r.falhas >= 1 && lista(F).length === 0, "falha ao ler o setor nao vira 'sem setor'"); r = await sync(F); T(r.baixou === 2 && lista(F).length === 0, "no ciclo seguinte entram os dois: " + J(r));
+    pasta("Backup/Checklist").delete(setorNovo);
+    // recuperar: refaz o setor e traz so a linha; se a leitura falha, nao deixa setor vazio para tras
+    const G = JSON.parse(J(D)); sandbox.STATE = G; const nS = ()=> G.checklists.projetos.find(p=> p.id === proj).setores.length, antesS = nS();
+    sandbox.__T = mkT({ falharBaixar:()=> true }); sandbox.__T.log = ()=>{}; T(await roda("chkSemLugarRecuperar(__T, 'l:ORFA')") === false && nS() === antesS && lista(G).length === 1, "sem leitura, nada muda");
+    sandbox.STATE = G; sandbox.__T = mkT(); sandbox.__T.log = ()=>{}; T(await roda("chkSemLugarRecuperar(__T, 'l:ORFA')") === true && nS() === antesS + 1 && lista(G).length === 0, "recuperou");
+    const sG = G.checklists.projetos.find(p=> p.id === proj).setores.find(s=> s.id === "SUMIU"); T(sG.nome === "Setor recuperado" && sG.linhas[0].nome === "Linha sem setor", "no Setor recuperado, com a linha dentro");
+    const nuvemAntes = new Map(pasta("Backup/Checklist")); T(await emDia(G, D), "os outros aparelhos recebem e param de mover"); T(D.checklists.projetos.find(p=> p.id === proj).setores.some(s=> s.id === "SUMIU" && s.linhas.length === 1) && lista(D).length === 0, "chega nos outros aparelhos");
+    pasta("Backup/Checklist").clear(); nuvemAntes.forEach((v, k)=> pasta("Backup/Checklist").set(k, v));
+    // excluir da nuvem: so com a decisao da pessoa, e so esta linha
+    const H = dispositivo(); await sync(H); T(lista(H).length === 1, "preparo"); const outras = nomesNuvem().filter(n=> /^[lsp]_/.test(n) && !n.startsWith("l_ORFA")).length;
+    em(H, "chkSyncRegistrarRemocao(['ORFA'])"); T(lista(H).length === 0, "decidiu: sai do cartao na hora"); await sync(H);
+    T(orfas().length === 0 && nomesNuvem().filter(n=> /^[lsp]_/.test(n)).length === outras, "so a linha escolhida sai da nuvem");
+    pasta("Backup/Checklist").clear(); nuvemInteira.forEach((v, k)=> pasta("Backup/Checklist").set(k, v));
+  }
   sandbox.STATE = estadoOriginal;
 }
 // ---------- atualizar modelos (e as linhas feitas com eles) pela planilha: regras, repetibilidade e dados reais ----------

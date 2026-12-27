@@ -64,6 +64,18 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 27/12/2026 18:59
+
+**O aviso "1 item novo na nuvem" não volta mais depois de baixar.**
+
+1. Uma linha de vida ficou na nuvem sem setor: o setor foi excluído num aparelho e outro aparelho ainda enviou a linha. A cada ciclo o app baixava o arquivo e a foto de novo, não tinha onde colocar e não dizia nada. O celular anunciava o mesmo item para sempre.
+2. Agora o app lê uma vez e guarda a anotação. Só lê de novo se o arquivo mudar ou se o setor voltar a existir; nesse caso a linha entra sozinha.
+3. O item aparece em Configurações > Backup, no cartão "Linhas de Vida sem setor", com **Recuperar** e **Excluir da nuvem**. Nada é apagado sozinho.
+
+**Pedido enviado pelo celular agora leva todas as fotos para a análise.** Quando o celular ainda não tinha baixado a foto, o pedido saía como "sem foto" e a resposta era escrita sem ela. Agora o pedido avisa que a foto está no OneDrive, e o computador a pega de lá.
+
+O envio, as exclusões e a sincronização do APR NR-12 não foram alterados.
+
 ## 27/12/2026 10:02
 
 **Revisão do laudo refeita para o celular.**

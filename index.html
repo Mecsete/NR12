@@ -3835,7 +3835,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "27/12/2026 10:02";
+const APP_BUILD = "27/12/2026 18:59";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -11930,6 +11930,10 @@ function onedriveDiagnosticoTexto(){
   l.push("");
   l.push("QUARENTENA (" + d.quarentena.length + ")");
   d.quarentena.slice(0,30).forEach(x=> l.push("  · " + x.nome + " — " + x.motivo));
+  l.push("");
+  const semLugar = chkSemLugarLista();
+  l.push("LINHAS DE VIDA NA NUVEM SEM SETOR (" + semLugar.length + ")");
+  semLugar.slice(0,30).forEach(x=> l.push("  · " + x.nome + " — " + x.arquivo + " — " + x.respondidos + "/" + x.itens + " respondidos"));
   l.push("");
   const voltaram = itensQueVoltaram();
   l.push("VOLTARAM DEPOIS DE EXCLUIDOS (" + voltaram.length + ") · exclusoes guardadas: " + Object.keys(STATE.exclusoesConfirmadas || {}).length);
@@ -26426,7 +26430,7 @@ async function chkSyncBaixar(ctx, loc, rem, opc){
   const remSemente = chkSyncSementeIntocada({ tipo: rem.tipo, obj: payload.obj });
   if(!remSemente) payload.obj.atualizadoEm = rem.ts;
   const r = chkSyncAplicar(payload, rem.tipo, rem.id, false);
-  if(r !== "ok") return false;
+  if(r !== "ok"){ chkSemLugarAnotar(ctx, rem, payload); return false; }
   const novo = chkSyncLocalDe(rem.chave);
   chkViuSomar(sy, rem.chave, (payload.viu || []).concat(rem.ts));
   sy.vistos[rem.chave] = novo ? chkSyncVisto(rem.ts, chkSyncVista(novo)) : { ts: rem.ts, sig: "" };
@@ -26616,6 +26620,83 @@ function chkNovidadeAnotarNome(nome, tamanho){
   ["i","x"].forEach(k=> par.singles[k].forEach(e=>{ const o = n[k] || {}; por(o, k + ":", e); if(o.ts) n[k] = o; }));
   return foi;
 }
+/* LINHA DE VIDA SEM SETOR NA NUVEM (27/12/2026) -----------------------------
+   Caso real: um setor foi excluído e, minutos depois, outro aparelho reenviou só a linha
+   que estava nele. O arquivo ficou na nuvem sem lugar para entrar: a cada ciclo era
+   baixado de novo (com a foto), descartado sem dizer nada, e o celular anunciava
+   "1 item novo" para sempre. Agora fica anotado: só é lido de novo se o arquivo mudar ou
+   se o setor voltar a existir, e a pessoa decide em Configurações > Backup. Nada é
+   apagado sozinho. */
+function chkTemLugar(tipo, projetoId, setorId){
+  const p = ((STATE.checklists || {}).projetos || []).find(x=> x && x.id === projetoId);
+  return !!p && (tipo !== "l" || (p.setores || []).some(s=> s && s.id === setorId));
+}
+function chkSemLugarAinda(sy, chave, ts){
+  const n = sy.semLugar && sy.semLugar[chave];
+  return !!n && n.ts === ts && !chkTemLugar(n.tipo, n.projetoId, n.setorId);
+}
+function chkSemLugarAnotar(ctx, rem, payload){
+  if(rem.tipo !== "l" && rem.tipo !== "s") return;
+  /* O setor está na nuvem e só não chegou ainda (falha no meio): continua tentando, como sempre. */
+  const pais = ["p:" + payload.projetoId].concat(rem.tipo === "l" ? ["s:" + payload.setorId] : []);
+  if(!pais.some(k=> !ctx.parse.entidades.has(k) && !chkSyncLocalDe(k))) return;
+  const o = payload.obj, itens = Array.isArray(o.itens) ? o.itens : [];
+  if(!ctx.sy.semLugar || typeof ctx.sy.semLugar !== "object" || Array.isArray(ctx.sy.semLugar)) ctx.sy.semLugar = {};
+  ctx.sy.semLugar[rem.chave] = { ts:rem.ts, arquivo:rem.nome, tipo:rem.tipo, id:rem.id, projetoId:payload.projetoId || "", setorId:payload.setorId || "", nome:String(o.nome || ""),
+    itens:itens.length, respondidos:itens.filter(i=> i && i.conforme).length, fotos:chkContarFotos(o) };
+  ctx.res.mudouLocal = true;
+}
+/* Com a lista da nuvem na mão: some da anotação o que saiu de lá, mudou de versão ou ganhou lugar. */
+function chkSemLugarPodar(ctx){
+  const s = ctx.sy.semLugar || {};
+  Object.keys(s).forEach(k=>{ const e = ctx.parse.entidades.get(k); if(!e || !chkSemLugarAinda(ctx.sy, k, e.ts)){ delete s[k]; ctx.res.mudouLocal = true; } });
+}
+function chkSemLugarLista(){
+  if(!STATE.checklists) return [];
+  const sy = chkSyncGarantir(STATE), s = sy.semLugar || {};
+  return Object.keys(s).map(k=> Object.assign({ chave:k }, s[k])).filter(n=> chkSemLugarAinda(sy, n.chave, n.ts) && !((sy.removidos[n.id] || 0) > n.ts)).sort((a, b)=> b.ts - a.ts);
+}
+/* Recuperar: refaz o setor (e o projeto, se também não existe) com o mesmo endereço e
+   traz só este item. Se a leitura falhar, o que foi criado é desfeito. */
+async function chkSemLugarRecuperar(T, chave){
+  const n = chkSemLugarLista().find(x=> x.chave === chave), ns = STATE.checklists;
+  if(!n) return false;
+  let p = ns.projetos.find(x=> x.id === n.projetoId), novoP = null, novoS = null;
+  if(!p){ p = novoP = novoChkProjeto(); p.id = n.projetoId; p.empresa = "Projeto recuperado"; p.atualizadoEm = agoraSync(); ns.projetos.push(p); }
+  if(n.tipo === "l" && !(p.setores || []).some(s=> s.id === n.setorId)){ novoS = novoChkSetor(); novoS.id = n.setorId; novoS.nome = "Setor recuperado"; novoS.atualizadoEm = agoraSync(); p.setores = (p.setores || []).concat(novoS); }
+  const ctx = { T, sy:chkSyncGarantir(STATE), res:{ baixou:0, enviou:0, conflitos:0, guardadas:0, removeu:0, falhas:0, mudouLocal:false }, parse:{ entidades:new Map(), singles:{ i:[], x:[] } }, ops:0, limite:Infinity, fotosLocais:null, baixarFotos:true };
+  let ok = false;
+  try{ ok = await chkSyncBaixar(ctx, null, { chave, tipo:n.tipo, id:n.id, ts:n.ts, nome:n.arquivo, antigos:[] }); }catch(e){ ok = false; }
+  if(ok){ delete ctx.sy.semLugar[chave]; return true; }
+  if(novoS) p.setores = p.setores.filter(s=> s !== novoS);
+  if(novoP) ns.projetos = ns.projetos.filter(x=> x !== novoP);
+  return false;
+}
+function chkSemLugarHtml(){
+  const lista = chkSemLugarLista();
+  if(!lista.length) return "";
+  const sy = chkSyncGarantir(STATE), ajuda = ajudaBackupAberta('ajudaSemLugar'), um = lista.length === 1;
+  const linha = (n)=>{
+    const p = STATE.checklists.projetos.find(x=> x.id === n.projetoId), quando = sy.removidos[n.setorId] || sy.removidos[n.projetoId] || 0;
+    const tem = n.tipo === "l" ? `${n.respondidos} de ${n.itens} itens respondidos${n.fotos ? ` · ${n.fotos} foto${n.fotos === 1 ? "" : "s"}` : " · sem foto"}` : "Setor";
+    return `<div style="border-top:1px solid var(--line);padding:10px 0">
+      <div style="font-weight:800;font-size:13.5px;overflow-wrap:anywhere">${n.tipo === "l" ? "Linha de vida" : "Setor"}: ${escapeHtml(n.nome || "sem nome")}</div>
+      <div style="font-size:12px;color:var(--ink-dim);overflow-wrap:anywhere">${p ? escapeHtml(p.empresa || "Projeto sem nome") + " · " : ""}${tem}</div>
+      <div style="font-size:12px;color:var(--ink-dim)">${quando ? `${n.tipo === "l" && sy.removidos[n.setorId] ? "Setor" : "Projeto"} excluído em ${new Date(quando).toLocaleDateString('pt-BR')} · ` : ""}${n.tipo === "l" ? "linha enviada" : "enviado"} em ${new Date(n.ts).toLocaleString('pt-BR').slice(0, 17)}</div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn btn-secondary" style="flex:1;min-width:110px" onclick="App.chkSemLugarRecuperar('${n.chave}')">Recuperar</button>
+        <button class="btn btn-danger" style="flex:1;min-width:130px" onclick="App.chkSemLugarExcluir('${n.chave}')">Excluir da nuvem</button>
+      </div>
+    </div>`;
+  };
+  return `<div class="card card-pad" id="cardSemLugar" style="margin-top:8px;border:1.5px solid #E9C46A">
+    <div style="font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px">${ic('warn')} ${lista.length} ite${um ? "m" : "ns"} de Linhas de Vida sem setor
+      <button type="button" class="info-btn" onclick="App.alternarAjudaBackup('ajudaSemLugar')" title="O que é isto">${ic('info')}</button></div>
+    <div style="font-size:12.5px;color:var(--ink-dim);margin-top:3px">Está só na nuvem e não aparece em nenhum projeto. Nada é apagado sozinho: você decide.</div>
+    <div id="ajudaSemLugar" class="info-box" style="margin:8px 0 0;${ajuda ? '' : 'display:none'}"><b>O que é:</b> o setor foi excluído num aparelho e outro aparelho ainda enviou a linha que estava nele. <b>Recuperar</b> traz a linha para o projeto, dentro de um "Setor recuperado". <b>Excluir da nuvem</b> manda o arquivo para a lixeira do OneDrive. <b>Exemplo:</b> você excluiu o setor e cadastrou a linha de novo em outro: esta é a cópia velha, pode excluir.</div>
+    ${lista.slice(0, 30).map(linha).join("")}
+  </div>`;
+}
 /* Quantos itens de Linhas de Vida há para baixar. Tira da lista o que já chegou. */
 function chkNovidadesContar(){
   const c = { itens:0, bytes:0, bytesFotos:0, fotos:0, chave:"" };
@@ -26624,6 +26705,7 @@ function chkNovidadesContar(){
   Object.keys(n.ents).forEach(chave=>{
     const e = n.ents[chave], id = chave.slice(2);
     if(e.ts <= chkVistoTs(chave) || (sy.removidos[id] || 0) > e.ts){ delete n.ents[chave]; return; }
+    if(chkSemLugarAinda(sy, chave, e.ts)) return;   // já lido e sem setor: aparece no cartão próprio, não como novidade
     c.itens++; c.bytes += e.tam || 0; marcas.push(chave + e.ts);
   });
   if(n.i && n.i.ts <= chkVistoTs("i:")) delete n.i;
@@ -26787,6 +26869,7 @@ async function chkSyncEntidade(ctx, chave){
   if(!loc){
     // nada daqui: excluído de propósito (a nuvem acompanha) ou novo vindo de outro aparelho
     if(tomb > rem.ts){ await chkSyncApagarRemoto(ctx, rem); return; }
+    if(chkSemLugarAinda(sy, chave, rem.ts)) return;   // já lido e sem setor: ver LINHA DE VIDA SEM SETOR
     await chkSyncBaixar(ctx, null, rem);
     return;
   }
@@ -26854,6 +26937,7 @@ async function chkSyncRodar(T, opc){
   if(!Array.isArray(nomes)){ res.erro = true; return res; }
   const ctx = { T, sy, res, parse: chkSyncParseNomes(nomes), ops: 0, limite: opc.limite || Infinity, fotosLocais: null, baixarFotos: opc.baixarFotos !== false };
   nomes.forEach(n=>{ const m = /_(\d+)\.json$/.exec(n); if(m) registrarCarimboVisto(Number(m[1])); });
+  chkSemLugarPodar(ctx);
   await chkSyncSingleton(ctx, "x");
   await chkSyncSingleton(ctx, "i");
   const chaves = [];
@@ -35106,6 +35190,7 @@ function screenSimplesConfigBackup(){
   ${syncPainelHtml()}
   ${celularSyncHtml()}
   ${guardadosHtml()}
+  ${chkSemLugarHtml()}
   ${voltaramHtml()}
   <button class="btn btn-onedrive btn-block${__sincronizandoAgora?' btn-sincronizando':''}" style="margin-top:8px" ${__sincronizandoAgora?'disabled':''} onclick="App.onedriveSincronizarAgora()">${ic('onedrive')} ${__sincronizandoAgora?'Sincronizando…':'Sincronizar agora'}</button>
   ${(STATE.oneDrivePendentes||[]).length>0 ? `
@@ -38069,7 +38154,7 @@ function iaFilaLotes(grupos, max){
 /* Onde está, na cópia da nuvem, o pacote de fotos de cada item da planilha. */
 function iaFilaPistasFotos(linhas){
   const iR = iaFilaColuna("ID_Risco"), iM = iaFilaColuna("ID_Maquina"), ass = STATE.oneDriveAssinaturasSimples || {}, out = {};
-  const anota = (chave)=>{ const a = ass[chave]; if(a && a.arquivo && !out[chave]) out[chave] = { pasta:String(a.pasta || ""), arquivo:"fotos_" + a.arquivo }; };
+  const anota = (chave)=>{ const a = ass[chave]; if(a && a.arquivo && !out[chave]) out[chave] = { pasta:Array.isArray(a.pasta) ? a.pasta.join("/") : String(a.pasta || ""), arquivo:"fotos_" + a.arquivo }; };
   linhas.forEach(row=>{ if(row[iR]) anota("risco:" + row[iR]); if(row[iM]) anota("maquina:" + row[iM]); });
   return out;
 }
@@ -38080,7 +38165,8 @@ async function iaFilaLerFoto(v){
   return mapa.get(id) || null;
 }
 /* CELULAR: a planilha vai sem as fotos que já estão na nuvem (o computador as
-   pega da cópia do OneDrive). Só seguem junto as que ainda não subiram. */
+   pega da cópia do OneDrive). Só seguem junto as que ainda não subiram. Foto que este
+   aparelho ainda não baixou também está na nuvem: não é "sem foto" (27/12/2026). */
 async function iaFilaFotosLeves(grupos){
   const iR = iaFilaColuna("ID_Risco"), iM = iaFilaColuna("ID_Maquina"), iF = iaFilaColuna("Fotos do risco"), iE = iaFilaColuna("Foto do equipamento");
   const ass = STATE.oneDriveAssinaturasSimples || {}, files = [], nomes = new Map(), NUVEM = "conferir na cópia do OneDrive";
@@ -38094,9 +38180,11 @@ async function iaFilaFotosLeves(grupos){
   const usados = new Set();                     // só o que vai na planilha: risco desativado não gasta dados
   grupos.forEach(g=> g.linhas.forEach(row=>{ usados.add("r" + row[iR]); usados.add("m" + row[iM]); }));
   for(const g of grupos) for(const m of ((g.area && g.area.maquinas) || [])){
+    if(!m.fotoGeral && usados.has("m" + m.id) && onedriveItemIncompletoDeFotos("maquina", m)) nomes.set("m" + m.id, NUVEM);
     if(m.fotoGeral && usados.has("m" + m.id)) nomes.set("m" + m.id, porSubir("maquina:" + m.id) && await por(m.id + "_equip.jpg", m.fotoGeral) ? m.id + "_equip.jpg" : NUVEM);
     for(const t of (m.tarefas || [])) for(const r of (t.riscos || [])){
       const fs = baseIAFotosDoRisco(r), ok = [];
+      if(!fs.length && usados.has("r" + r.id) && onedriveItemIncompletoDeFotos("risco", r)) nomes.set("r" + r.id, NUVEM);
       if(!fs.length || !usados.has("r" + r.id)) continue;
       if(porSubir("risco:" + r.id)) for(let i = 0; i < fs.length; i++) if(await por(r.id + "_" + (i + 1) + ".jpg", fs[i])) ok.push(r.id + "_" + (i + 1) + ".jpg");
       nomes.set("r" + r.id, ok.length ? ok.join(" | ") : NUVEM);
@@ -38372,6 +38460,26 @@ const App = {
     apagarTambemNaNuvem(idsSincronizaveisDe(tipo, v.item));
     tirarItemQueVoltou(v);
     marcarAlterado(); render(); toast("Excluído de novo");
+  },
+  /* ---- Linha de vida que está só na nuvem, sem setor (27/12/2026) ---- */
+  chkSemLugarExcluir(chave){
+    const n = chkSemLugarLista().find(x=> x.chave === chave); if(!n) return;
+    if(!confirmarExclusao(`Excluir da nuvem "${n.nome || "sem nome"}"${n.tipo === "l" ? ` (${n.respondidos} de ${n.itens} itens respondidos)` : ""}?`)) return;
+    chkSyncRegistrarRemocao([n.id]);
+    marcarAlterado(); render(); toast("Excluído. O arquivo vai para a lixeira do OneDrive.");
+    onedriveSincronizarChecklist(true).catch(()=>{});
+  },
+  async chkSemLugarRecuperar(chave){
+    if(!navigator.onLine){ toast("Sem internet agora. Tente de novo com conexão.", false); return; }
+    if(__chkSyncEmAndamento){ toast("Sincronizando agora. Tente de novo em instantes.", false); return; }
+    let ok = false;
+    __chkSyncEmAndamento = true;
+    try{ if(await onedriveObterToken()) ok = await chkSemLugarRecuperar(chkSyncTransporteOneDrive(), chave); }
+    catch(e){ ok = false; }
+    finally{ __chkSyncEmAndamento = false; }
+    if(ok) marcarAlterado();
+    render();
+    toast(ok ? "Recuperado: está em Linhas de Vida, no Setor recuperado." : "Não consegui ler da nuvem agora. Tente de novo em instantes.", ok);
   },
   /* ---- Celular: só envia sozinho, baixa a pedido ---- */
   novidadesAjuda(){

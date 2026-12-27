@@ -14141,11 +14141,14 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("os 7 pontos de exclusao do modulo simplificado usam a pergunta unica e a lapide; a segunda pergunta e a limpeza de assinatura sairam", ()=>{
       ok(HTML.indexOf("perguntarApagarTambemNaNuvem") < 0, "a segunda pergunta nao existe mais em lugar nenhum");
       ok(HTML.indexOf("esquecerAssinaturasDeUpload") < 0, "o 'manter na nuvem' (que fazia o item voltar) saiu junto");
-      const chamadas = HTML.split("if(!confirmarExclusao(").length - 1;
+      const chamadas = HTML.split("if(!confirmarExclusao(").length - HTML.split("if(!confirmarExclusao(`Excluir da nuvem ").length;   // 27/12/2026: a de Linhas de Vida fica fora desta conta
       eq(chamadas, 8, "projeto, area, maquina, tarefa, risco (2 telas), a selecao em lote e o Excluir de novo (24/12/2026)");
       let pos = 0, n = 0;
       while((pos = HTML.indexOf("if(!confirmarExclusao(", pos)) >= 0){
         const trecho = HTML.slice(pos, pos + 700);
+        if(trecho.startsWith("if(!confirmarExclusao(`Excluir da nuvem ")){   // Linhas de Vida (27/12/2026): a exclusao dela e registrada no proprio modulo
+          const lap = trecho.indexOf("chkSyncRegistrarRemocao([n.id])"); ok(lap > 0 && !/\bconfirm\(/.test(trecho.slice(0, lap)), "Linhas de Vida: depois de confirmar, a exclusao e registrada"); pos += 10; continue;
+        }
         ok(trecho.indexOf("apagarTambemNaNuvem(") > 0, "depois de confirmar, a lapide precisa ser gravada: " + trecho.slice(0, 60));
         ok(!/\bconfirm\(/.test(trecho.slice(0, trecho.indexOf("apagarTambemNaNuvem("))), "nenhum confirm solto entre a pergunta e a lapide");
         pos += 10; n++;
@@ -18127,7 +18130,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   {
     const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
     const FNS = ["iaFilaDados","iaFilaGuardarLocal","iaFilaSituacao","iaFilaAbertos","iaFilaNovoId","iaFilaProntoParaNuvem","iaFilaLer","iaFilaSubirMarca","iaFilaMarcar","iaFilaGravarPedido",
-      "iaFilaColuna","iaFilaLotes","iaFilaPistasFotos","iaFilaLerFoto","iaFilaFotosLeves","iaFilaEnviarNR12","iaFilaEnviarLinhas","iaFilaBaixarArquivo","iaFilaGuardarLinhas","iaFilaMontarPrevia",
+      "iaFilaColuna","iaFilaLotes","onedriveItemIncompletoDeFotos","iaFilaPistasFotos","iaFilaLerFoto","iaFilaFotosLeves","iaFilaEnviarNR12","iaFilaEnviarLinhas","iaFilaBaixarArquivo","iaFilaGuardarLinhas","iaFilaMontarPrevia",
       "iaFilaPreviaHtml","iaFilaImportarItens","iaFilaHa","iaFilaCardHtml","iaFilaHoraDeConferir"];
     /* Uma nuvem (Map caminho -> bytes) para vários aparelhos. */
     const nuvemNova = ()=>({ arq:new Map(), n:0, cai:null, ordem:[] });
@@ -18274,6 +18277,15 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const zip = [...N.arq.keys()].find(k=> /\.zip$/.test(k)), nomes = JSON.parse(Buffer.from(N.arq.get(zip).b).toString()); eq(nomes.join(), "base.xlsx,fotos/r0x1_1.jpg,fotos/r0x2_1.jpg");
       const iF = COL(A.cx, "Fotos do risco"), iE = COL(A.cx, "Foto do equipamento"); eq(g.linhas.map(r=> r[iF]).join("|"), "conferir na cópia do OneDrive|r0x1_1.jpg|r0x2_1.jpg|sem foto"); ok(/OneDrive/.test(g.linhas[0][iE]));
       const ped = JSON.parse(Buffer.from(N.arq.get(zip.replace(/zip$/, "json")).b).toString()); eq(ped.pistasFotos["risco:r0x0"].pasta + "/" + ped.pistasFotos["risco:r0x0"].arquivo, "P/A/M/T/fotos_risco_r0x0.json"); eq(ped.pistasFotos["maquina:m0"].arquivo, "fotos__maquina.json");
+    });
+    await ta("celular: foto que ele ainda nao baixou nao vira 'sem foto', e a pista leva a pasta como o app guarda (lista)", async ()=>{
+      const N = nuvemNova(), ass = { "risco:r0x0":{ pasta:["P, com virgula (p1)", "A (a1)", "M (m0)", "T (t1)"], arquivo:"risco_r0x0.json" }, "maquina:m0":{ pasta:["P, com virgula (p1)", "A (a1)", "M (m0)"], arquivo:"_maquina.json" } };
+      const A = aparelho(N, { celular:true, ass, banco:{} }); let g;
+      A.o.grupos = ()=>{ g = areaDe(A, [2], true); const m = g.area.maquinas[0]; m.fotoGeral = null; m.__fotosOmitidas = true; m.tarefas[0].riscos.forEach(r=>{ r.foto = null; r.fotosOutras = []; }); m.tarefas[0].riscos[0].__fotosOmitidas = true; return [g]; };
+      await A.r("iaFilaEnviarNR12()");
+      const iF = COL(A.cx, "Fotos do risco"), iE = COL(A.cx, "Foto do equipamento"); eq(g.linhas.map(r=> r[iF]).join("|"), "conferir na cópia do OneDrive|sem foto", "a que falta baixar e a que nao existe"); ok(/OneDrive/.test(g.linhas[0][iE]), "equipamento tambem");
+      const ped = JSON.parse(Buffer.from(N.arq.get([...N.arq.keys()].find(k=> /Pedidos.*json$/.test(k))).b).toString());
+      eq(ped.pistasFotos["risco:r0x0"].pasta, "P, com virgula (p1)/A (a1)/M (m0)/T (t1)"); eq(ped.pistasFotos["maquina:m0"].pasta, "P, com virgula (p1)/A (a1)/M (m0)");
     });
     await ta("Linhas de Vida: cada pacote e um pedido; a resposta fica PARA VALIDAR e nada e aplicado", async ()=>{
       const linhas = ["L1", "L2", "L3"].map(id=> ({ id, nome:id })), proj = { id:"pl", empresa:"E", setores:[{ linhas }] }, N = nuvemNova(), A = aparelho(N, { projs:[proj] });
