@@ -64,6 +64,15 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 26/12/2026 23:10
+
+**O aviso vermelho de falha no envio some quando o item já subiu.**
+
+1. Em Backup, o quadro "Falhou ao enviar" mostrava a última falha do histórico mesmo depois de resolvida, dizendo que o item continuava na fila. Agora só aparece a falha que ainda não deu certo.
+2. O selo do topo ("N sem enviar") usa a mesma regra: não conta de novo o arquivo que subiu com outro nome, e não confunde dois equipamentos diferentes.
+
+O histórico e o diagnóstico continuam mostrando tudo o que aconteceu. Motor de sincronização e Módulo Completo não foram alterados.
+
 ## 26/12/2026 16:10
 
 **Enviar para o Claude e receber a resposta sem copiar arquivo. Vale para APR NR-12 e Linhas de Vida, no celular e no computador.**

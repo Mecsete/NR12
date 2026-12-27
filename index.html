@@ -3772,7 +3772,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "26/12/2026 16:10";
+const APP_BUILD = "26/12/2026 23:10";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -4864,11 +4864,30 @@ function syncTempoEstimado(bytes){
 }
 /* A falha mais recente do histórico, para a tela poder dizer O QUE deu errado
    sem a pessoa precisar abrir o diagnóstico. Ignora o que já foi corrigido
-   sozinho (reparo) — isso não é erro. */
+   sozinho (reparo) — isso não é erro — e a falha que já deu certo depois
+   (26/12/2026: uma queda de login do dia anterior seguia em vermelho, dizendo
+   que o item estava na fila, com o envio já feito). O histórico vai do mais
+   novo para o mais antigo: sucesso visto antes é sucesso posterior. */
 function syncUltimaFalha(){
-  const log = STATE.logSincronizacao || [];
-  for(const ev of log){ if(ev && ev.ok === false && !ev.reparo) return ev; }
+  const log = STATE.logSincronizacao || [], deuCerto = new Set();
+  for(const ev of log){
+    if(ev && !ev.reparo){
+      const chave = syncChaveDoEvento(ev);
+      if(ev.ok !== false) deuCerto.add(chave);
+      else if(deuCerto.has(chave)) continue;
+      /* Falha da rodada de envio inteira, sem item: resolvida quando uma rodada terminou depois. */
+      else if(/^\(rodada .*envio\)$/.test(ev.nome || "") && (STATE.ultimaSincronizacaoOneDriveEm || 0) > ev.ts) continue;
+    }
+    if(ev && ev.ok === false && !ev.reparo) return ev;
+  }
   return null;
+}
+/* De que item é este registro. O nome sozinho não serve: configurações da IA,
+   equipe, exclusões e checklist sobem com a hora no nome (cada tentativa é um
+   nome novo), e equipamentos diferentes usam o mesmo "_maquina.json". */
+function syncChaveDoEvento(ev){
+  const nome = String(ev.nome || "").replace(/_\d{13}(?=\.json$)/, "").replace(/\.json$/, "").replace(":", "_");
+  return ev.dir + "|" + nome + (/^(fotos_)?_/.test(nome) ? "|" + (ev.caminho || "") : "");
 }
 /* Quantos arquivos falharam no envio nos últimos 30 minutos e AINDA não deram
    certo depois. O histórico é do mais novo para o mais antigo; para cada
@@ -4884,9 +4903,10 @@ function syncFalhasNaoResolvidas(){
   for(const ev of log){
     if(!ev || ev.reparo || ev.dir !== "up") continue;
     if(ev.ts < limite) break;
-    if(vistos.has(ev.nome)) continue;
-    vistos.add(ev.nome);
-    if(ev.ok === false) abertas.add(ev.nome);
+    const chave = syncChaveDoEvento(ev);
+    if(vistos.has(chave)) continue;
+    vistos.add(chave);
+    if(ev.ok === false) abertas.add(chave);
   }
   return abertas.size;
 }

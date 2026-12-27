@@ -7421,6 +7421,17 @@ chk("motor de sincronizacao intocado",
 chk("a ajuda do celular nao promete envio garantido ao sair",
     "ou na hora em que sai do app" not in novo and "deixe o app aberto até o envio terminar" in novo)
 
+print("\n=== 260. FALHA DE ENVIO JA RESOLVIDA SAI DA TELA (26/12/2026) ===")
+_f260 = {f: _so_funcao(novo, f) for f in ["syncUltimaFalha", "syncFalhasNaoResolvidas", "syncChaveDoEvento"]}
+chk("o quadro vermelho e o selo do topo reconhecem o item pela mesma chave",
+    "syncChaveDoEvento(ev)" in _f260["syncUltimaFalha"] and "syncChaveDoEvento(ev)" in _f260["syncFalhasNaoResolvidas"])
+chk("arquivo de nome repetido (_maquina.json) so conta como o mesmo item se o caminho for o mesmo",
+    '/^(fotos_)?_/.test(nome) ? "|" + (ev.caminho || "")' in _f260["syncChaveDoEvento"])
+chk("as tres so leem: nao gravam no historico, no STATE nem no aparelho",
+    all(x not in c for c in _f260.values() for x in ["STATE.logSincronizacao =", ".unshift(", ".splice(", "dbSet(", "localStorage", "marcarAlterado"]))
+chk("motor de sincronizacao intocado pela correcao do aviso",
+    all(_corpoDe(novo, f) == _corpoDe(orig, f) for f in ["registrarEventoSync", "registrarFalhaLocalSync", "onedriveSincronizarModulo", "onedriveEnviarBlob", "onedriveSincronizarConfigIA", "onedriveSincronizarLapides", "sincronizarIncrementalOneDrive"]))
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 

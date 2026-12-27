@@ -5163,7 +5163,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       syncGruposHtml: ()=>"<!--grupos-->",
     };
     vm.createContext(ctxP);
-    ["fmtBytes","progressoTempo","syncTempoEstimado","syncUltimaFalha","syncPainelHtml","syncFecharMedicaoVelocidade"]
+    ["fmtBytes","progressoTempo","syncTempoEstimado","syncChaveDoEvento","syncUltimaFalha","syncPainelHtml","syncFecharMedicaoVelocidade"]
       .forEach(n=> vm.runInContext(funcao(n), ctxP));
     comVersaoDoArquivo(ctxP);
     vm.runInContext("var __syncBytesRodada = 0;", ctxP);
@@ -13859,7 +13859,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
 
     t("syncFalhasNaoResolvidas: so conta falha recente de ENVIO que ainda nao deu certo depois", ()=>{
       const cx = vm.createContext({ Date, Set });
-      vm.runInContext(funcao("syncFalhasNaoResolvidas"), cx);
+      vm.runInContext(funcao("syncChaveDoEvento") + "\n" + funcao("syncFalhasNaoResolvidas"), cx);
       const agora = Date.now(), min = 60*1000;
       const conta = (log)=>{ cx.STATE = { logSincronizacao: log }; return vm.runInContext("syncFalhasNaoResolvidas()", cx); };
       eq(conta([]), 0, "sem historico nao ha alerta");
@@ -13874,6 +13874,73 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(conta([{ ts:agora, dir:"up", nome:"a.json", ok:true, reparo:"x" }, { ts:agora, dir:"down", nome:"b.json", ok:false }]), 0,
          "correcao automatica e recebimento nao entram na conta de envio");
     });
+
+    /* 26/12/2026: o quadro vermelho mostrava falha ja resolvida. */
+    {
+      const cxF = vm.createContext({ Date, Set });
+      vm.runInContext(funcao("syncChaveDoEvento") + "\n" + funcao("syncUltimaFalha") + "\n" + funcao("syncFalhasNaoResolvidas"), cxF);
+      const agora = Date.now(), min = 60*1000, dia = 24*60*min;
+      const ultima = (log, st)=>{ cxF.STATE = Object.assign({ logSincronizacao: log }, st || {}); return vm.runInContext("syncUltimaFalha()", cxF); };
+      const selo = (log)=>{ cxF.STATE = { logSincronizacao: log }; return vm.runInContext("syncFalhasNaoResolvidas()", cxF); };
+      const ev = (idade, dir, nome, ok, caminho, mais)=> Object.assign({ ts: agora - idade, dir, nome, ok, caminho }, mais || {});
+      t("quadro vermelho: o caso real (login caiu, os dois arquivos subiram no dia seguinte com outro nome) some", ()=>{
+        eq(ultima([
+          ev(5*min, "up", "lapides_1798336662601.json", true, "Exclusões deste aparelho"),
+          ev(7*min, "up", "ia_1798336581832.json", true, "Configurações → IA"),
+          ev(dia, "up", "ia_1794344367608.json", false, "Configurações → IA"),
+          ev(dia + 5*min, "up", "lapides_1798048028000.json", false, "Exclusões deste aparelho"),
+        ]), null);
+      });
+      t("quadro vermelho: se só um dos dois subiu, a falha do outro continua na tela", ()=>{
+        const f = ultima([
+          ev(7*min, "up", "ia_1798336581832.json", true, "Configurações → IA"),
+          ev(dia, "up", "ia_1794344367608.json", false, "Configurações → IA"),
+          ev(dia + 5*min, "up", "lapides_1798048028000.json", false, "Exclusões deste aparelho"),
+        ]);
+        eq(f && f.nome, "lapides_1798048028000.json");
+      });
+      t("quadro vermelho: sucesso ANTERIOR à falha não resolve nada", ()=>{
+        const f = ultima([ ev(min, "up", "risco_a.json", false, "X"), ev(9*min, "up", "risco_a.json", true, "X") ]);
+        eq(f && f.nome, "risco_a.json");
+      });
+      t("quadro vermelho: outro equipamento com o mesmo nome de arquivo não esconde a falha deste", ()=>{
+        const log = [ ev(min, "up", "_maquina.json", true, "Proj › Área › Silo 1"), ev(2*min, "up", "_maquina.json", false, "Proj › Área › Silo 2") ];
+        const f = ultima(log); eq(f && f.caminho, "Proj › Área › Silo 2"); eq(selo(log), 1);
+        const fotos = [ ev(min, "up", "fotos__maquina.json", true, "Proj › Área › Silo 1"), ev(2*min, "up", "fotos__maquina.json", false, "Proj › Área › Silo 2") ];
+        eq((ultima(fotos) || {}).caminho, "Proj › Área › Silo 2"); eq(selo(fotos), 1);
+        eq(ultima([ ev(min, "up", "_maquina.json", true, "Proj › Área › Silo 2"), ev(2*min, "up", "_maquina.json", false, "Proj › Área › Silo 2") ]), null);
+      });
+      t("quadro vermelho: texto enviado não resolve foto, e recebimento não resolve envio", ()=>{
+        eq((ultima([ ev(min, "up", "risco_a.json", true, "X"), ev(2*min, "up", "fotos_risco_a.json", false, "X") ]) || {}).nome, "fotos_risco_a.json");
+        eq((ultima([ ev(min, "down", "risco_a.json", true, "X"), ev(2*min, "up", "risco_a.json", false, "X") ]) || {}).nome, "risco_a.json");
+      });
+      t("quadro vermelho: reenvio só agendado (reparo) não conta como resolvido", ()=>{
+        eq((ultima([ ev(min, "up", "risco_a.json", true, "X", { reparo:"r" }), ev(2*min, "up", "risco_a.json", false, "X") ]) || {}).nome, "risco_a.json");
+      });
+      t("quadro vermelho: item movido de equipamento que subiu no lugar novo sai da tela", ()=>{
+        eq(ultima([ ev(min, "up", "risco_a.json", true, "Silo 2"), ev(2*min, "up", "risco_a.json", false, "Silo 1") ]), null);
+      });
+      t("quadro vermelho: checklist, com a hora no nome ou só a chave, some quando o mesmo item sobe; outro item não vale", ()=>{
+        eq(ultima([ ev(min, "up", "m_abc_1796995890365.json", true, "Checklist"), ev(9*min, "up", "m_abc_1796995880000.json", false, "Checklist"), ev(9*min, "up", "m:abc", false, "Checklist") ]), null);
+        eq((ultima([ ev(min, "up", "m_xyz_1796995890365.json", true, "Checklist"), ev(9*min, "up", "m_abc_1796995880000.json", false, "Checklist") ]) || {}).nome, "m_abc_1796995880000.json");
+      });
+      t("quadro vermelho: falha da rodada de envio some só quando uma rodada termina depois; a de recebimento e a do checklist ficam", ()=>{
+        const r = (nome, st)=> ultima([ ev(5*min, "up", nome, false, "") ], st);
+        ok(r("(rodada de envio)", { ultimaSincronizacaoOneDriveEm: agora - 9*min }), "rodada terminada antes da falha não resolve");
+        eq(r("(rodada de envio)", { ultimaSincronizacaoOneDriveEm: agora - min }), null);
+        eq(r("(rodada automática de envio)", { ultimaSincronizacaoOneDriveEm: agora - min }), null);
+        ok(r("(rodada automática de recebimento)", { ultimaSincronizacaoOneDriveEm: agora - min }), "enviar não prova que recebeu");
+        ok(r("(Checklist)", { ultimaSincronizacaoOneDriveEm: agora - min }), "a rodada termina mesmo com o checklist em erro");
+      });
+      t("selo do topo: a mesma configuração que falhou e subiu com outro nome não conta como 'sem enviar'", ()=>{
+        eq(selo([ ev(min, "up", "ia_1798336581832.json", true, "Configurações → IA"), ev(3*min, "up", "ia_1798336500000.json", false, "Configurações → IA") ]), 0);
+        eq(selo([ ev(min, "up", "ia_1798336581832.json", false, "Configurações → IA"), ev(3*min, "up", "ia_1798336500000.json", false, "Configurações → IA") ]), 1, "duas tentativas do mesmo item são um item");
+      });
+      t("quadro vermelho: as duas consultas só leem o histórico", ()=>{
+        const log = [ ev(min, "up", "a.json", true, "X"), ev(2*min, "up", "a.json", false, "X"), null ], antes = JSON.stringify(log);
+        ultima(log); selo(log.filter(Boolean)); eq(JSON.stringify(log), antes);
+      });
+    }
 
     t("o selo do topo avisa quando ha item sem enviar, nos dois estados em que o OneDrive e o unico backup", ()=>{
       const f = funcao("chipSyncHtml");
