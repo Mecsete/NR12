@@ -750,6 +750,69 @@ del.rev-sai{color:#c62828;text-decoration:line-through;}
 .laudo-viewer-tira button.ativa{border-color:#fff;opacity:1;}
 .laudo-viewer-tira img{width:100%;height:100%;object-fit:cover;display:block;}
 .laudo-viewer-tira em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:8px;font-style:normal;font-weight:800;text-align:center;line-height:1.5;}
+/* ===== REVISÃO NO CELULAR (27/12/2026) =====
+   Classes próprias (…-cel, .laudo-rodape, .lr-…): só existem no HTML quando
+   laudoTelaCelular() é verdadeira. O computador continua com o cabeçalho dele. */
+.topbar.topbar-laudo-cel{padding:6px 12px;}
+.topbar-laudo-cel .topbar-title h1{font-size:15px;line-height:1.2;}
+.topbar-laudo-cel .savechip{margin-top:1px;}
+.laudo-topo-cel{padding:8px 12px;}
+.laudo-topo-cel .ltc-linha{display:flex;align-items:center;gap:8px;}
+.laudo-topo-cel .ltc-linha + .ltc-linha{margin-top:6px;}
+.laudo-topo-cel .lt-risco{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;}
+.laudo-topo-cel .ltc-mais{width:36px;height:36px;flex-shrink:0;margin-right:-6px;border:none;background:none;border-radius:8px;color:var(--ink-dim);display:flex;align-items:center;justify-content:center;}
+.laudo-topo-cel .ltc-mais:active{background:var(--bg-soft);}
+.laudo-topo-cel .laudo-topo-thumbs .laudo-th{width:60px;height:48px;}
+.laudo-topo-cel .ltc-lado{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+.laudo-topo-cel .laudo-topo-siglas{display:flex;gap:3px;}
+.laudo-topo-cel .laudo-topo-siglas > span{width:21px!important;height:20px!important;}
+.laudo-topo-cel .ltc-pe{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:11.5px;font-weight:800;color:var(--ink-faint);white-space:nowrap;}
+.laudo-topo-cel .ltc-fotos{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:7px;padding:3px 8px;font-size:12px;font-weight:800;position:relative;}
+.laudo-topo-cel .ltc-fotos svg{width:14px;height:14px;}
+.laudo-topo-cel .ltc-fotos::after{content:"";position:absolute;inset:-6px -4px;}
+.laudo-topo-cel .rep-ajuda{margin:8px 0 0;max-height:46vh;overflow:auto;}
+.laudo-rodape{align-items:center;gap:6px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));}
+.laudo-rodape button{border:none;border-radius:10px;height:44px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:rgba(255,255,255,.14);flex-shrink:0;}
+.laudo-rodape button:active{background:rgba(255,255,255,.26);}
+.laudo-rodape button:disabled{opacity:.35;}
+.laudo-rodape .lr-seta{width:42px;}
+.laudo-rodape .lr-meio{flex:1;min-width:0;display:flex;gap:1px;}
+.laudo-rodape .lr-principal{flex:1;min-width:0;flex-direction:column;line-height:1.15;background:var(--accent);padding:0 6px;}
+.laudo-rodape .lr-principal b{font-size:14px;white-space:nowrap;}
+.laudo-rodape .lr-principal span{font-size:11px;font-weight:700;white-space:nowrap;}
+.laudo-rodape .lr-principal:active,.laudo-rodape .lr-menu:active{background:var(--accent-ink);}
+.laudo-rodape .lr-menu{width:36px;background:var(--accent);}
+.laudo-rodape .lr-com-menu .lr-principal{border-radius:10px 0 0 10px;}
+.laudo-rodape .lr-com-menu .lr-menu{border-radius:0 10px 10px 0;}
+.laudo-rodape .lr-pular{padding:0 11px;font-size:13px;}
+.laudo-dash-cel{margin-bottom:8px;}
+.laudo-dash-cel .dash-pill{padding:7px 4px;}
+.laudo-dash-cel .dash-pill b{font-size:17px;}
+.laudo-cel-botoes{display:flex;gap:8px;margin:8px 0;}
+.laudo-cel-botoes .btn{min-height:42px;}
+.laudo-cel-botoes .laudo-painel-btn{flex:1;min-width:0;}
+.laudo-painel-btn .laudo-btn-seta{transition:transform .15s;}
+.laudo-painel-btn.aberto .laudo-btn-seta{transform:rotate(180deg);}
+.laudo-painel-cel{border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);padding:10px;margin:0 0 10px;display:flex;flex-direction:column;gap:8px;}
+.laudo-painel-cel .laudo-acoes{margin-top:0!important;}
+.laudo-painel-cel .card{margin-bottom:0;box-shadow:none;}
+@media (max-width:899px){
+  /* Alvos do dedo: o desenho do "i" não muda, só a área que responde ao toque. */
+  .screen-laudo .laudo-opcao-lapis{padding:9px;margin:-9px -3px -9px 0;}
+  .screen-laudo .laudo-opcao-lapis svg{width:18px;height:18px;}
+  .screen-laudo .info-btn{position:relative;}
+  .screen-laudo .info-btn::after{content:"";position:absolute;inset:-11px -11px -7px;}
+}
+@media (max-width:899px) and (max-height:480px){
+  /* Celular deitado: as duas linhas do cabeçalho ficam lado a lado. */
+  .laudo-topo-cel{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:5px 12px;}
+  .laudo-topo-cel .ltc-linha:first-child{flex:1;min-width:0;}
+  .laudo-topo-cel .ltc-linha + .ltc-linha{margin-top:0;}
+  .laudo-topo-cel .laudo-topo-thumbs .laudo-th{width:52px;height:42px;}
+  .laudo-topo-cel .rep-ajuda{flex-basis:100%;}
+  .laudo-rodape{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom));}
+  .laudo-rodape button{height:38px;}
+}
 /* ===== Computador: mais largura e duas colunas ===== */
 .screen.screen-laudo{max-width:1560px;}
 .laudo-barra{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px;}
@@ -3772,7 +3835,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "27/12/2026 08:26";
+const APP_BUILD = "27/12/2026 10:02";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -18070,12 +18133,15 @@ function topBarS(){
   /* Gancho do módulo de impressão (bloco removível): na aba Imprimir ele troca o título e as ações. Sem o módulo, nada muda. */
   const extTopo = (typeof App.lpTopoS === "function") ? App.lpTopoS(s) : null;
   if(extTopo){ sub = extTopo.sub; title = extTopo.title; acoes = extTopo.acoes; }
-  return `<div class="topbar"><div class="topbar-row${acoes ? ' s-com-acoes' : ''}">
-    ${showBack? `<button class="topbar-back" onclick='App.go("${backTarget}", ${JSON.stringify(backParams)})'>${ic('back')}</button>`:""}
-    <div class="topbar-title"><span class="eyebrow">${escapeHtml(sub)}</span><h1>${escapeHtml(title)}</h1></div>
+  /* Revisão de um risco no celular: título e selo de salvamento numa linha só (27/12/2026). */
+  const compacta = s==="simples-laudo-item" && laudoTelaCelular();
+  const chipSalvo = `<span class="savechip${__ultimoErroSalvar?' erro-salvar':''}" id="saveChip" onclick="App.tentarSalvarNovamente()"><span class="dot"></span><span class="lbl">${__ultimoErroSalvar?'Não foi possível salvar — toque aqui':'Salvo no aparelho'}</span></span>`;
+  return `<div class="topbar${compacta ? ' topbar-laudo-cel' : ''}"><div class="topbar-row${acoes ? ' s-com-acoes' : ''}">
+    ${showBack? `<button class="topbar-back" onclick='${s==="simples-laudo-item" ? "App.laudoVoltarLista()" : `App.go("${backTarget}", ${JSON.stringify(backParams)})`}'>${ic('back')}</button>`:""}
+    <div class="topbar-title">${compacta ? "" : `<span class="eyebrow">${escapeHtml(sub)}</span>`}<h1>${escapeHtml(title)}</h1>${compacta ? chipSalvo : ""}</div>
     ${acoes}${chipSyncHtml()}
   </div>
-  ${s!=="simples-tabela" ? `<div style="margin-top:8px"><span class="savechip${__ultimoErroSalvar?' erro-salvar':''}" id="saveChip" onclick="App.tentarSalvarNovamente()"><span class="dot"></span><span class="lbl">${__ultimoErroSalvar?'Não foi possível salvar — toque aqui':'Salvo no aparelho'}</span></span></div>` : ""}
+  ${s!=="simples-tabela" && !compacta ? `<div style="margin-top:8px">${chipSalvo}</div>` : ""}
   ${avisoVersaoNovaHtml()}
   </div>`;
 }
@@ -18103,6 +18169,10 @@ function crumbBarS(){
 }
 function bottomNavS(){
   const s = STATE.ui.screen;
+  if(s==="simples-laudo-item" && laudoTelaCelular()){
+    const itemRev = laudoItemPorId(STATE.ui.laudoRiscoId);
+    if(itemRev) return laudoRodapeCelularHtml(itemRev);
+  }
   const telasConfig = (s==="simples-backup" || s==="simples-config" || s==="simples-config-backup" || s==="simples-config-exportacoes" || s==="simples-config-ia" || s==="simples-config-empresa" || s==="simples-config-relatorio");
   const telasLaudo = (s==="simples-laudo" || s==="simples-laudo-item");
   const podeAdicionarRisco = !!STATE.ui.projetoSId && s!=="simples-projetos" && !telasConfig && !telasLaudo;
@@ -31026,6 +31096,47 @@ function laudoPosProximaPendente(lista, pos){
   }
   return -1;
 }
+/* REVISÃO NO CELULAR (27/12/2026) ------------------------------------------
+   A tela é a mesma do computador; o que muda é só a arrumação das barras e dos
+   filtros. O corte é o mesmo 900px das regras de estilo do laudo. */
+function laudoTelaCelular(){
+  try{ return !!(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width:899px)").matches); }catch(e){ return false; }
+}
+/* Ordem da lista enquanto o risco aberto ainda estava nela. Aplicar tira o
+   risco do filtro "A decidir": sem esta memória, "próximo" recomeçava do
+   primeiro da lista em vez de seguir de onde a pessoa estava. */
+let __laudoOrdem = null;
+/* De onde a pessoa saiu da lista (rolagem e busca), para voltar ao mesmo ponto. */
+let __laudoListaVolta = null;
+let __laudoPainelAberto = false;
+function laudoOrdemDaLista(rid, lista){
+  if(lista.some(x=> x.risco.id === rid)) return lista.map(x=> x.risco.id);
+  return (__laudoOrdem && __laudoOrdem.rid === rid) ? __laudoOrdem.ids : lista.map(x=> x.risco.id);
+}
+/* Próxima linha com pendência, a partir de rid, dando a volta. "" = nenhuma. */
+function laudoRidProximoPendente(rid){
+  const lista = laudoListaAtual();
+  const porId = new Map(lista.map(x=> [x.risco.id, x]));
+  const ordem = laudoOrdemDaLista(rid, lista);
+  const ini = ordem.indexOf(rid) + 1;
+  for(let i = 0; i < ordem.length; i++){
+    const id = ordem[(ini + i) % ordem.length];
+    if(id === rid) continue;
+    const it = porId.get(id);
+    if(it && laudoLinhaPendente(it)) return id;
+  }
+  return "";
+}
+/* Linha vizinha (passo +1 ou -1) que ainda está na lista. "" = não há. */
+function laudoRidVizinho(rid, passo){
+  const lista = laudoListaAtual();
+  const naLista = new Set(lista.map(x=> x.risco.id));
+  const ordem = laudoOrdemDaLista(rid, lista);
+  const pos = ordem.indexOf(rid);
+  if(pos < 0) return "";
+  for(let i = pos + passo; i >= 0 && i < ordem.length; i += passo) if(naLista.has(ordem[i])) return ordem[i];
+  return "";
+}
 function laudoResumoLista(itens){
   const t = { linhas:itens.length, campos:0, gerados:0, pend:0, ok:0, no:0, duv:0, linhasPend:0, linhasProntas:0, linhasComDuvida:0, fora:0, foraCampos:0 };
   itens.forEach(it=>{
@@ -32880,15 +32991,15 @@ function laudoAbaRevisao(){
     </div>`;
   }).join("");
 
-  return `
-  <div class="dash">
+  const cel = laudoTelaCelular();
+  const htmlDash = `<div class="dash${cel ? " laudo-dash-cel" : ""}">
     <div class="dash-pill"><b>${t.linhas}</b><span>Linhas</span></div>
     <div class="dash-pill${t.pend>0?' warn':''}"><b>${t.pend}</b><span>A decidir</span></div>
     <div class="dash-pill"><b>${t.ok+t.no}</b><span>Resolvidos</span></div>
     <div class="dash-pill${t.duv>0?' warn':''}"><b>${t.duv}</b><span>Dúvidas</span></div>
     ${t.fora ? `<div class="dash-pill" title="${t.fora} ${t.fora===1?"risco desativado":"riscos desativados"} (fora do laudo), com ${t.foraCampos} ${t.foraCampos===1?"texto":"textos"}. Não entram em Linhas, A decidir nem Resolvidos."><b>${t.fora}</b><span>Desativados</span></div>` : ""}
-  </div>
-  ${!temIA? `<div class="card card-pad" style="background:#FFF3D6;border-color:#E9C46A">
+  </div>`;
+  const htmlIA = `${!temIA? `<div class="card card-pad" style="background:#FFF3D6;border-color:#E9C46A">
       <div style="font-weight:800;font-size:13.5px;margin-bottom:3px">Chave da IA não configurada</div>
       <div style="font-size:12.5px;color:var(--ink-dim);margin-bottom:10px">Sem ela você ainda escreve e aprova os textos à mão — só não há geração automática.</div>
       <button class="btn btn-secondary btn-sm" onclick="App.laudoSetAba('ia')">${ic('cog')} Configurar a IA</button>
@@ -32899,14 +33010,12 @@ function laudoAbaRevisao(){
     </div>`}
   ${nIAPendente? `<div class="laudo-acoes" style="margin-top:8px">
       <button class="btn btn-secondary laudo-btn-aplicar-ia" onclick="App.laudoAplicarIANaArea()" title="Aplica a sugestão da IA só nos campos que ainda aguardam decisão, em todas as linhas do filtro de área/equipamento/tarefa. Pede confirmação antes.">${ic('check')} Aplicar sugestões da IA nos pendentes (${nIAPendente})</button>
-    </div>` : ""}
-  <div style="display:flex;justify-content:flex-end;margin:8px 0 0"><button class="btn btn-secondary btn-sm" onclick="App.laudoNovoRiscoEscolher()">${ic('plus')} Novo risco</button></div>
-  <div class="laudo-barra">
-    <div class="search-wrap">
+    </div>` : ""}`;
+  const htmlBusca = `<div class="search-wrap">
       <input type="text" id="buscaInput" class="search-input" placeholder="Buscar por nº do item, máquina, tarefa ou risco…" value="${escapeHtml(__buscaAtual)}" oninput="App.onBuscaChange(this.value)">
       ${__buscaAtual? `<button class="search-clear" onclick="App.onBuscaChange('')">${ic('close')}</button>` : ""}
-    </div>
-    <div class="field" style="margin-bottom:0">
+    </div>`;
+  const htmlSeletores = `<div class="field" style="margin-bottom:0">
       <select class="sp-select-sm" onchange="App.laudoSetFiltroArea(this.value)">
         <option value="">Todas as áreas (${opArea.length})</option>
         ${opArea.map(o=>`<option value="${o.id}" ${STATE.ui.laudoFiltroArea===o.id?'selected':''}>${escapeHtml(o.nome)}</option>`).join("")}
@@ -32923,9 +33032,30 @@ function laudoAbaRevisao(){
         <option value="">Todas as tarefas (${opTarefa.length})</option>
         ${opTarefa.map(o=>`<option value="${escapeHtml(o.id)}" ${STATE.ui.laudoFiltroTar===o.id?'selected':''}>${escapeHtml(o.nome)}${o.nEquip>1? " ("+o.nEquip+" equipamentos)" : ""}</option>`).join("")}
       </select>
-    </div>
+    </div>`;
+  /* No celular (27/12/2026) os seletores e as ações ficam recolhidos num botão:
+     abertos, ocupavam a primeira tela inteira e nenhum risco aparecia. O filtro
+     ligado continua dito na tela, com o botão de limpar ao lado. */
+  const nEscolhas = [STATE.ui.laudoFiltroArea, STATE.ui.laudoFiltroMaq, STATE.ui.laudoFiltroTar].filter(Boolean).length;
+  const nomesEscolha = [[opArea, STATE.ui.laudoFiltroArea], [opEquip, STATE.ui.laudoFiltroMaq], [opTarefa, STATE.ui.laudoFiltroTar]]
+    .map(x=> (x[0].find(o=> o.id === x[1]) || {}).nome).filter(Boolean).join(" · ");
+  const htmlCabeca = cel ? `${htmlDash}
+  ${htmlBusca}
+  <div class="laudo-cel-botoes">
+    <button type="button" class="btn btn-secondary laudo-painel-btn${__laudoPainelAberto ? " aberto" : ""}" aria-expanded="${__laudoPainelAberto}" onclick="App.laudoTogglePainel()">${ic('cog')} Filtros e ações${nEscolhas ? " (" + nEscolhas + ")" : ""} <span class="laudo-btn-seta">${ic('chev')}</span></button>
+    <button type="button" class="btn btn-secondary" onclick="App.laudoNovoRiscoEscolher()">${ic('plus')} Novo risco</button>
   </div>
-  ${temEscolha? `<button class="btn btn-ghost btn-sm" style="margin:-2px 0 10px;border:1px solid var(--line)" onclick="App.laudoLimparFiltros()">${ic('close')} Limpar filtros de área, equipamento e tarefa</button>`:""}
+  ${__laudoPainelAberto ? `<div class="laudo-painel-cel">${htmlSeletores}${htmlIA}</div>` : ""}
+  ${temEscolha? `<button class="btn btn-ghost btn-sm" style="margin:0 0 10px;border:1px solid var(--line);max-width:100%;text-align:left" onclick="App.laudoLimparFiltros()">${ic('close')} Limpar filtro: ${escapeHtml(nomesEscolha)}</button>`:""}` : `${htmlDash}
+  ${htmlIA}
+  <div style="display:flex;justify-content:flex-end;margin:8px 0 0"><button class="btn btn-secondary btn-sm" onclick="App.laudoNovoRiscoEscolher()">${ic('plus')} Novo risco</button></div>
+  <div class="laudo-barra">
+    ${htmlBusca}
+    ${htmlSeletores}
+  </div>
+  ${temEscolha? `<button class="btn btn-ghost btn-sm" style="margin:-2px 0 10px;border:1px solid var(--line)" onclick="App.laudoLimparFiltros()">${ic('close')} Limpar filtros de área, equipamento e tarefa</button>`:""}`;
+  return `
+  ${htmlCabeca}
   <div class="scope-toggle" style="margin-top:2px;flex-wrap:wrap">${chips}</div>
   ${laudoBuscaForaHtml(foraBusca, __buscaAtual)}
   ${lista.length===0? (foraBusca.length ? "" : `<div class="empty">${ic('check')}<h3>Nada neste filtro</h3><p>${laudoBuscaNumero(__buscaAtual) ? `Nenhum risco com o número ${escapeHtml(laudoBuscaNumero(__buscaAtual))} em nenhum projeto deste aparelho.` : "Troque a área, o equipamento ou limpe a busca."}</p></div>`) : `<div class="laudo-lista">${cards}</div>`}
@@ -33297,10 +33427,10 @@ function screenSimplesLaudo(){
   else if(aba==="exportar") corpo = laudoAbaExportar();
   else                      corpo = screenSimplesConfigIA();
   return `
-  <div class="card card-pad" style="margin-bottom:10px">
+  ${aba==="revisao" && laudoTelaCelular() ? "" : `<div class="card card-pad" style="margin-bottom:10px">
     <div style="font-weight:800;font-size:14.5px;margin-bottom:3px">Central do Laudo</div>
     <p style="font-size:12.5px;color:var(--ink-dim);margin-bottom:0">Revisão dos textos, áreas do escopo, configuração da IA e exportações — tudo em um lugar só.</p>
-  </div>
+  </div>`}
   <div class="scope-toggle laudo-subnav">${nav}</div>
   ${corpo}
   `;
@@ -33428,7 +33558,7 @@ function laudoBlocoPlaqueta(item){
      maquina inteira e se repetia aberta em toda linha. Sem nada, fica
      aberta — e ai que ela precisa ser preenchida. */
   const temAlgo = !!foto || preenchidos > 0;
-  const aberta = (m.id && __laudoPlaquetaAberta[m.id] !== undefined) ? __laudoPlaquetaAberta[m.id] : !temAlgo;
+  const aberta = (m.id && __laudoPlaquetaAberta[m.id] !== undefined) ? __laudoPlaquetaAberta[m.id] : (!temAlgo && !laudoTelaCelular());  // no celular ela nasce recolhida: os textos vêm primeiro
   const resumo = [valOuOutro(m.tipoEquip, m.tipoEquipOutro)].concat(LAUDO_PLAQUETA_CAMPOS.map(c=> String(m[c.k]||"").trim()))
     .filter(Boolean).slice(0, 4).join(" · ");
   if(!aberta){
@@ -33436,7 +33566,7 @@ function laudoBlocoPlaqueta(item){
       ${foto? `<span class="laudo-plaqueta-mini"><img data-mini data-imgref="${imgReg(foto)}"></span>` : ""}
       <div style="flex:1;min-width:0">
         <div style="font-weight:800;font-size:14.5px">Plaqueta do equipamento</div>
-        <div style="font-size:12.5px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(resumo || "Só a foto — dados ainda não preenchidos")}</div>
+        <div style="font-size:12.5px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(resumo || (foto ? "Só a foto — dados ainda não preenchidos" : "Ainda não preenchida"))}</div>
       </div>
       <span class="stat-pill">${preenchidos}/${totalCamposPlaqueta} campos</span>
       <span style="display:inline-flex;color:var(--ink-faint)">${ic('chev')}</span>
@@ -33447,7 +33577,7 @@ function laudoBlocoPlaqueta(item){
       <div style="font-weight:800;font-size:14.5px;display:flex;align-items:center;gap:6px">Plaqueta do equipamento${laudoAjudaBtn("plaqueta", rid, "Como funciona a plaqueta e a leitura com IA")}</div>
       <span style="display:flex;align-items:center;gap:6px">
         <span class="stat-pill">${preenchidos}/${totalCamposPlaqueta} campos</span>
-        ${temAlgo && m.id? `<button type="button" class="laudo-opcao-lapis" title="Recolher a plaqueta" aria-label="Recolher a plaqueta" onclick="App.laudoTogglePlaqueta('${m.id}', false)"><span style="display:inline-flex;transform:rotate(180deg)">${ic('chev')}</span></button>`:""}
+        ${(temAlgo || laudoTelaCelular()) && m.id? `<button type="button" class="laudo-opcao-lapis" title="Recolher a plaqueta" aria-label="Recolher a plaqueta" onclick="App.laudoTogglePlaqueta('${m.id}', false)"><span style="display:inline-flex;transform:rotate(180deg)">${ic('chev')}</span></button>`:""}
       </span>
     </div>
     ${laudoAjudaCaixa("plaqueta", rid)}
@@ -33692,6 +33822,11 @@ function laudoAjudaHtml(tipo){
       <p>Só há cálculo quando a Solução escolhida depende do comando: intertravamento, sensor, emergência, bimanual. Proteção fixa, guarda-corpo e medidas organizacionais não têm PLr.</p>
       <p>É o nível <b>exigido</b>. Dizer que o sistema instalado atinge esse nível depende de dados dos componentes, fora do alcance da inspeção.</p>
       ${ex("Ex.: Solução “Proteção móvel com intertravamento” numa limpeza diária — confira F e P e o resultado aparece logo abaixo.")}`,
+    celular: `<div class="rep-ajuda-tit">Revisar pelo celular</div>
+      <p><b>Aplicar e ir para o próximo</b> — aplica os cartões verdes que ainda aguardam decisão neste risco e abre o próximo pendente. Pede confirmação. O que já foi aplicado, editado ou recusado não muda.</p>
+      <p><b>Seta para baixo</b> — escolhe o que aplicar: cartões verdes, sugestão da IA, texto de campo ou editados.<br><b>Pular</b> — vai para o próximo pendente sem aplicar nada.<br><b>Setas dos lados</b> — risco anterior e seguinte da lista.</p>
+      <p><b>Letras</b> — E escopo, T tarefa, N nome do risco, R descrição do risco, M mitigação existente, S solução. Verde já está decidido; amarelo aguarda você.</p>
+      ${ex("Ex.: os seis cartões verdes estão bons — toque em Aplicar 6, confirme, e o próximo risco pendente já abre.")}`,
     plaqueta: `<div class="rep-ajuda-tit">Plaqueta do equipamento</div>
       <p>Dados de identificação da máquina. Valem para a máquina inteira: preencher aqui vale para todos os riscos dela.</p>
       <p><b>Ler a plaqueta com IA</b> — a IA lê a foto e preenche Modelo, Marca / Fabricante, Nº de série, Ano de fabricação, Capacidade e Tensão. Só preenche campo vazio; se todos já estiverem preenchidos, pergunta antes de substituir. Confira o que ela leu antes de emitir o laudo.</p>
@@ -33906,10 +34041,12 @@ function screenSimplesLaudoItem(){
   const pos = lista.findIndex(x=>x.risco.id===item.risco.id);
   const hrn = hrnDoItem({tarefa:item.tarefa, risco:item.risco});
   const metaHrn = NIVEL_HRN_META[hrn.nivel] || {cor:"#E8EAF0", texto:"#1E2148"};
-  const temOutraPendente = laudoPosProximaPendente(lista, pos) >= 0;
+  if(pos >= 0) __laudoOrdem = { rid:item.risco.id, ids:lista.map(x=> x.risco.id) };
+  const temOutraPendente = !!laudoRidProximoPendente(item.risco.id);
+  const cel = laudoTelaCelular();
   const trilha = [item.area.nome||"—", nomeMaquinaS(item.maquina)||"—", valOuOutro(item.tarefa.tarefa, item.tarefa.tarefaOutro)||"—"].join(" · ");
   return `
-  <div class="laudo-topo">
+  ${cel ? laudoTopoCelularHtml(item, { lista, pos, trilha, nomeRisco, hrn, metaHrn, nFotos:fotos.length }) : `<div class="laudo-topo">
     <div class="laudo-topo-row">
       <div class="laudo-topo-thumbs">
         ${laudoMiniatura(item, "equipamento")}
@@ -33934,7 +34071,7 @@ function screenSimplesLaudoItem(){
         <button ${pos>=lista.length-1?'disabled':''} onclick="App.laudoIrPara(${pos+1})" title="Próxima linha (seta →)" aria-label="Próxima linha">${ic('arrowR')}</button>
       </div>`:""}
     </div>
-  </div>
+  </div>`}
   ${riscoForaDoLaudo(item.risco) ? `<div class="card card-pad" style="background:#FDE7E5;border-color:#E8A39D">
       <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:13.5px;color:#B3261E">${ic('close')} Fora do laudo${laudoAjudaBtn("foraDoLaudo", item.risco.id, "O que é Fora do laudo", "margin-left:auto")}</div>
       <div style="font-size:12.5px;color:#5C1F1A;margin-top:3px">Este risco não sai no Excel, no Word nem na impressão do laudo.</div>
@@ -33962,9 +34099,61 @@ function screenSimplesLaudoItem(){
     <div style="font-size:12.5px;color:var(--ink-dim)">O <b>Escopo</b> vale para toda a máquina e a <b>Tarefa</b> para toda a tarefa: aprovar aqui já resolve as outras linhas que compartilham a mesma máquina ou a mesma tarefa.</div>
     <div class="laudo-atalhos">Atalhos no computador: <kbd>←</kbd> <kbd>→</kbd> linha anterior/próxima · <kbd>P</kbd> próximo pendente · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> aplica o texto em edição (ou, fora dela, os cartões verdes da linha, com confirmação).</div>
   </div>
-  ${fotos.length? `<button class="laudo-fab" onclick="App.laudoAbrirGaleria('${item.risco.id}')" title="Ver fotos desta linha" aria-label="Ver fotos">${ic('gallery')}<span>${fotos.length}</span></button>`:""}
+  ${fotos.length && !cel? `<button class="laudo-fab" onclick="App.laudoAbrirGaleria('${item.risco.id}')" title="Ver fotos desta linha" aria-label="Ver fotos">${ic('gallery')}<span>${fotos.length}</span></button>`:""}
   `;
 }
+/* Cabeçalho e barra de decisão da revisão no celular (27/12/2026). No
+   computador nenhum dos dois é desenhado. */
+function laudoTopoCelularHtml(item, d){
+  const rid = item.risco.id;
+  const siglas = [["escopo","E"],["tarefa","T"],["nome","N"],["risco","R"],["existente","M"],["solucao","S"]];
+  return `<div class="laudo-topo laudo-topo-cel">
+    <div class="ltc-linha">
+      <div class="laudo-topo-txt">
+        <span class="lt-area">${escapeHtml(d.trilha)}</span>
+        <span class="lt-risco">${numeroCardHtml(numeroDoRisco(item))}${escapeHtml(d.nomeRisco||"Risco sem nome")}</span>
+      </div>
+      <span class="laudo-topo-hrn" style="background:${d.metaHrn.cor};color:${d.metaHrn.texto}" aria-label="HRN ${escapeHtml(String(d.hrn.hrn))} — ${escapeHtml(d.hrn.nivel)}">${escapeHtml(String(d.hrn.hrn))}</span>
+      <button type="button" class="ltc-mais" onclick="App.menuLaudoCard('${rid}','${item.tarefa.id}')" aria-label="Mais opções">${ic('dots')}</button>
+    </div>
+    <div class="ltc-linha">
+      <div class="laudo-topo-thumbs">${laudoMiniatura(item, "equipamento")}${laudoMiniatura(item, "risco")}${laudoMiniatura(item, "risco2")}</div>
+      <div class="ltc-lado">
+        <div class="laudo-topo-siglas">${siglas.map(x=> laudoSiglaChip(item, x[0], x[1])).join("")}</div>
+        <div class="ltc-pe">
+          ${laudoAjudaBtn("celular", rid, "Como revisar pelo celular")}
+          ${d.pos>=0 && d.lista.length>1 ? `<span>${d.pos+1}/${d.lista.length}</span>` : ""}
+          ${d.nFotos ? `<button type="button" class="ltc-fotos" onclick="App.laudoAbrirGaleria('${rid}')" aria-label="Ver as ${d.nFotos} fotos deste risco">${ic('gallery')} ${d.nFotos}</button>` : ""}
+        </div>
+      </div>
+    </div>
+    ${laudoAjudaCaixa("celular", rid)}
+  </div>`;
+}
+function laudoRodapeCelularHtml(item){
+  const rid = item.risco.id;
+  const verdes = laudoCamposAguardandoDaLinha(item).length;
+  const outros = verdes || laudoCamposPendentesModo(item, "ia").length || laudoCamposPendentesModo(item, "campo").length;
+  const prox = !!laudoRidProximoPendente(rid);
+  const principal = verdes
+    ? `<button type="button" class="lr-principal" onclick="App.laudoAplicarEProximo('${rid}')"><b>Aplicar ${verdes}</b><span>${prox ? "e ir para o próximo" : verdes===1 ? "cartão verde" : "cartões verdes"}</span></button>`
+    : prox
+    ? `<button type="button" class="lr-principal" onclick="App.laudoPular()"><b>Próximo pendente</b></button>`
+    : `<button type="button" class="lr-principal" disabled><b>Nada a aplicar</b></button>`;
+  return `<div class="bottomnav laudo-rodape">
+    <button type="button" class="lr-seta" ${laudoRidVizinho(rid, -1) ? "" : "disabled"} onclick="App.laudoPasso(-1)" aria-label="Linha anterior">${ic('back')}</button>
+    <div class="lr-meio${outros ? " lr-com-menu" : ""}">${principal}${outros ? `<button type="button" class="lr-menu" onclick="App.laudoMenuAplicar('${rid}')" aria-label="Escolher o que aplicar">${ic('chev')}</button>` : ""}</div>
+    ${verdes && prox ? `<button type="button" class="lr-pular" onclick="App.laudoPular()">Pular</button>` : ""}
+    <button type="button" class="lr-seta" ${laudoRidVizinho(rid, 1) ? "" : "disabled"} onclick="App.laudoPasso(1)" aria-label="Próxima linha">${ic('arrowR')}</button>
+  </div>`;
+}
+/* Girar o aparelho ou mudar a largura da janela troca o cabeçalho na hora. */
+try{
+  const mqRevisao = window.matchMedia && window.matchMedia("(max-width:899px)");
+  const aoMudarLargura = ()=>{ try{ if(/^simples-laudo(-item)?$/.test(String((STATE.ui||{}).screen||""))) renderAdiavelSeDigitando(); }catch(e){} };
+  if(mqRevisao && mqRevisao.addEventListener) mqRevisao.addEventListener("change", aoMudarLargura);
+  else if(mqRevisao && mqRevisao.addListener) mqRevisao.addListener(aoMudarLargura);
+}catch(e){}
 /* ---------- Galeria de fotos da linha (miniaturas + tela cheia) ---------- */
 let __laudoGaleria = [];
 let __laudoGaleriaItemId = null;
@@ -34095,6 +34284,32 @@ function lvZoomDesenhar(){
     area.classList.toggle("lv-zoom-ativo", ativo);
     const b = area.querySelector(".lv-zoom-info b"); if(b) b.textContent = lvZoomTexto(s.z);
   }
+}
+/* Deslizar o dedo para o lado troca de foto (27/12/2026). Só toque, com um dedo
+   e a foto sem zoom — com zoom, o dedo continua arrastando a foto. */
+function lvDeslizeAlvo(dx, dy, idx, total){
+  if(Math.abs(dx) < 50 || Math.abs(dx) < 1.5 * Math.abs(dy)) return -1;
+  const alvo = idx + (dx < 0 ? 1 : -1);
+  return (alvo >= 0 && alvo < total) ? alvo : -1;
+}
+function lvDeslizarMontar(el){
+  const area = el && el.querySelector(".laudo-viewer-img"), img = area && area.querySelector("img");
+  if(!area || !img || area.classList.contains("lv-recorte-area")) return;
+  const dedos = new Set(); let ini = null;
+  area.addEventListener("pointerdown", e=>{
+    if(e.pointerType !== "touch" || (e.target && e.target.closest && e.target.closest("button"))) return;
+    dedos.add(e.pointerId);
+    const comZoom = __lvZoom && __lvZoom.img === img && __lvZoom.z > 1.001;
+    ini = (dedos.size === 1 && !comZoom) ? { id:e.pointerId, x:e.clientX, y:e.clientY } : null;
+  });
+  area.addEventListener("pointerup", e=>{
+    dedos.delete(e.pointerId);
+    const i = ini; ini = null;
+    if(!i || i.id !== e.pointerId) return;
+    const alvo = lvDeslizeAlvo(e.clientX - i.x, e.clientY - i.y, Number(el.dataset.idx), __laudoGaleria.length);
+    if(alvo >= 0) App.laudoVerFotoGaleria(alvo);
+  });
+  area.addEventListener("pointercancel", e=>{ dedos.delete(e.pointerId); ini = null; });
 }
 function lvZoomMontar(el){
   const area = el && el.querySelector(".laudo-viewer-img"), img = area && area.querySelector("img");
@@ -41111,7 +41326,65 @@ Devolver agora?`)) return;
     render();
     toast("Risco copiado para " + res.riscos + (res.riscos===1?" equipamento":" equipamentos") + (res.tarefasNovas ? " (" + res.tarefasNovas + (res.tarefasNovas===1?" tarefa copiada junto)":" tarefas copiadas junto)") : ""));
   },
-  laudoAbrirItem(id){ STATE.ui.laudoRiscoId = id; STATE.ui.laudoEditandoCampo = null; __laudoRascunho = null; __laudoInfoHrn = { po:false, fe:false, gpd:false, np:false }; __laudoGrupoExistenteAberto = {}; __laudoChecklistExistenteAberto = false; STATE.ui.screen = "simples-laudo-item"; render(); window.scrollTo(0,0); },
+  /* Volta para a lista no ponto em que a pessoa saiu, com a mesma busca. Se ela
+     andou para outro risco lá dentro, a lista abre nesse outro (27/12/2026). */
+  laudoVoltarLista(){
+    const v = __laudoListaVolta, rid = STATE.ui.laudoRiscoId;
+    __laudoListaVolta = null;
+    if(!v){ go("simples-laudo"); return; }
+    STATE.ui.screen = "simples-laudo";
+    __buscaAtual = v.busca;
+    const pos = laudoListaAtual().findIndex(x=> x.risco.id === rid);
+    if(pos >= (STATE.ui.laudoLimite || 60)) STATE.ui.laudoLimite = Math.ceil((pos + 1) / 60) * 60;
+    cancelarLongPressPendente();
+    render();
+    let y = v.y;
+    if(rid !== v.rid && pos >= 0){
+      const cartao = Array.prototype.find.call(document.querySelectorAll(".laudo-lista .laudo-card-in"), el=> String(el.getAttribute("onclick")||"").indexOf("'" + rid + "'") >= 0);
+      const barra = document.querySelector(".topbar");
+      if(cartao) y = cartao.getBoundingClientRect().top + (window.scrollY || 0) - (barra ? barra.getBoundingClientRect().height : 0) - 12;
+    }
+    window.scrollTo(0, Math.max(0, y));
+  },
+  laudoTogglePainel(){ __laudoPainelAberto = !__laudoPainelAberto; render(); },
+  /* Texto aberto para edição: a barra de baixo fica ao alcance do dedão, e sair
+     do risco jogaria fora o que foi digitado. */
+  laudoBarrarSeEditando(){
+    if(!STATE.ui.laudoEditandoCampo) return false;
+    toast("Há um texto em edição: toque em Aplicar meu texto ou em Cancelar", false);
+    return true;
+  },
+  laudoIrParaId(rid){
+    const p = laudoListaAtual().findIndex(x=> x.risco.id === rid);
+    if(p >= 0) App.laudoIrPara(p);
+  },
+  laudoPasso(passo){
+    if(App.laudoBarrarSeEditando()) return;
+    const alvo = laudoRidVizinho(STATE.ui.laudoRiscoId, passo);
+    if(alvo) App.laudoIrParaId(alvo);
+  },
+  laudoPular(){ if(!App.laudoBarrarSeEditando()) App.laudoProximoPendente(); },
+  /* Aplicar os cartões verdes e abrir a próxima linha pendente: a mesma gravação
+     de "Aplicar os cartões verdes", com a mesma confirmação (27/12/2026). */
+  laudoAplicarEProximo(rid){
+    if(App.laudoBarrarSeEditando()) return;
+    const item = laudoItemPorId(rid); if(!item) return;
+    const campos = laudoCamposAguardandoDaLinha(item);
+    const n = campos.length;
+    if(!n){ App.laudoProximoPendente(); return; }
+    const nomes = campos.map(c=> laudoCampoDef(c).rot).join(", ");
+    laudoAbrirConfirmacao(n===1 ? "Aplicar o cartão verde?" : "Aplicar os cartões verdes?",
+      `${n} campo${n>1?"s":""} deste risco: ${nomes}.\nO que já foi aplicado, editado ou recusado não muda. Depois abre o próximo pendente.`,
+      "Aplicar", ()=>{
+        App.laudoAprovarLinha(rid);
+        const prox = laudoRidProximoPendente(rid);
+        if(prox) App.laudoIrParaId(prox);
+        else toast(`${n} campo(s) aplicado(s) — não há outra linha pendente nesta lista`);
+      });
+  },
+  laudoAbrirItem(id){ STATE.ui.laudoRiscoId = id; STATE.ui.laudoEditandoCampo = null; __laudoRascunho = null; __laudoInfoHrn = { po:false, fe:false, gpd:false, np:false }; __laudoGrupoExistenteAberto = {}; __laudoChecklistExistenteAberto = false;
+    __laudoListaVolta = (STATE.ui.screen === "simples-laudo" && getLaudoAba() === "revisao") ? { rid:id, y:(window.scrollY || 0), busca:__buscaAtual } : null;
+    STATE.ui.screen = "simples-laudo-item"; render(); window.scrollTo(0,0); },
   laudoIrPara(pos){
     const lista = laudoListaAtual();
     const alvo = lista[pos];
@@ -41168,11 +41441,9 @@ Devolver agora?`)) return;
   /* Pula para a proxima linha da lista (na ordem da tela, dando a volta) que
      ainda tem campo aguardando decisao ou sem decisao nenhuma. */
   laudoProximoPendente(){
-    const lista = laudoListaAtual();
-    const pos = lista.findIndex(x=>x.risco.id===STATE.ui.laudoRiscoId);
-    const alvo = laudoPosProximaPendente(lista, pos);
-    if(alvo < 0){ toast("Nenhuma outra linha pendente nesta lista"); return; }
-    App.laudoIrPara(alvo);
+    const alvo = laudoRidProximoPendente(STATE.ui.laudoRiscoId);
+    if(!alvo){ toast("Nenhuma outra linha pendente nesta lista"); return; }
+    App.laudoIrParaId(alvo);
   },
   laudoToggleGrupoExistente(nomeGrupo){ __laudoGrupoExistenteAberto[nomeGrupo] = !__laudoGrupoExistenteAberto[nomeGrupo]; render(); },
   laudoEditar(campo){ STATE.ui.laudoEditandoCampo = campo; __laudoRascunho = null; render(); },
@@ -41609,7 +41880,7 @@ Devolver agora?`)) return;
     }catch(e){}
     hidratarImagens();
     if(__lvRecorte) lvRecorteMontar(el);
-    else lvZoomMontar(el);
+    else{ lvZoomMontar(el); lvDeslizarMontar(el); }
   },
   laudoFecharViewer(){ __lvRecorte = null; __lvZoom = null; const el = document.getElementById("laudoViewer"); if(el) el.remove(); },
   /* ---- Recorte com zoom (06/12/2026) ----

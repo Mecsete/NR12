@@ -68,6 +68,20 @@ def _desfaz239(s):
         s = s.replace(_n, _o)
     return s
 
+# 27/12/2026: revisao no celular (tira o bloco de estilo e o texto de ajuda da entrega; o resto tem de ser o anterior)
+def _desfaz262(s):
+    for _ini, _fim in [("/* ===== REVISÃO NO CELULAR (27/12/2026) =====", "/* ===== Computador: mais largura e duas colunas"),
+                       ('    celular: `<div class="rep-ajuda-tit">Revisar pelo celular', '    plaqueta: `<div class="rep-ajuda-tit">')]:
+        if s.count(_ini) == 1:
+            _i = s.index(_ini)
+            s = s[:_i] + s[s.index(_fim, _i):]
+    return s
+_desfaz259_so, _desfaz251_so = _desfaz259, _desfaz251
+def _desfaz259(s):
+    return _desfaz259_so(_desfaz262(s))
+def _desfaz251(s):
+    return _desfaz251_so(_desfaz262(s))
+
 def chk(nome, cond, detalhe=""):
     global falhas
     if not cond:
@@ -304,7 +318,7 @@ for marca, n in [('body = screenSimplesLaudo();', 1),
                  ('function laudoMiniatura(', 1),
                  ('function laudoBlocoPlaqueta(', 1),
                  ('function laudoFotoValida(', 1),
-                 ('laudo-th', 14 + (1 if "function laudoBuscaForaHtml(" in novo else 0)),  # 13/12/2026: +1 de proposito -- cartao do quadro da busca por numero
+                 ('laudo-th', 14 + (1 if "function laudoBuscaForaHtml(" in novo else 0) + (2 if "function laudoTopoCelularHtml(" in novo else 0)),  # 27/12/2026: +2 de proposito -- tamanho das fotos no celular, em pe e deitado  # 13/12/2026: +1 de proposito -- cartao do quadro da busca por numero
                  ('function ajustarTopoLaudo(', 1),
                  ('class="laudo-topo"', 1),
                  ('function laudoListaAtual(', 1),
@@ -353,7 +367,7 @@ for marca, n in [('body = screenSimplesLaudo();', 1),
                  # 18 a partir da revisao de textos em cartoes (22/09/2026):
                  # ".screen.screen-laudo .laudo-grid .laudo-bloco-texto" faz os
                  # campos de texto ocuparem a largura toda da grade.
-                 ('screen-laudo', 18),
+                 ('screen-laudo', 18 + (4 if "function laudoTopoCelularHtml(" in novo else 0)),  # 27/12/2026: +4 de proposito -- area de toque do lapis e do "i" no celular
                  ('<span>Laudo</span>', 1),
                  # 26/10/2026: 0 de proposito -- as Configuracoes da Apreciacao de Risco nao repetem mais "Trocar de modulo" (fica em "Modulos", na barra de baixo).
                  ('<b>Trocar de módulo</b>', 0)]:
@@ -5204,7 +5218,7 @@ chk("salvar a edicao grava tambem o texto editado a parte",
 chk("os modos de aplicar nunca tocam campo decidido",
     'if(st==="ok" || st==="edit" || st==="no") return false;' in _corpoDe(novo, "laudoCamposPendentesModo"))
 chk("aplicar em lote sempre passa por confirmacao",
-    novo.count("laudoAbrirConfirmacao(") == 3
+    novo.count("laudoAbrirConfirmacao(") == 3 + (1 if "laudoAplicarEProximo(rid){" in novo else 0)  # 27/12/2026: +1 de proposito -- "Aplicar e ir para o proximo" tambem confirma
     and 'App.laudoAplicarLinhaModo(rid, "sel"); }' in novo)
 chk("aplicar na area deixa de fora projeto arquivado",
     ".filter(it=> !projetoArquivado((it.proj||{}).id));" in novo)
@@ -6396,7 +6410,7 @@ chk("o recorte grava so no rascunho do risco; o unico STATE tocado e o ponteiro 
 chk("cadastro do risco so ganhou o botao; menu do cartao e Revisao so ganharam a entrada nova",
     _corpoDe(novo, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "") == _corpoDe(orig, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "")
     and novo.count('{label:"Novo risco nesta tarefa", icon:"plus", onclick:`App.laudoNovoRisco(\'${rid}\')`},') == 1
-    and novo.count("App.laudoNovoRiscoEscolher()") == 1
+    and novo.count("App.laudoNovoRiscoEscolher()") == 1 + (1 if "function laudoTopoCelularHtml(" in novo else 0)  # 27/12/2026: o mesmo botao na arrumacao do celular
     and all((_corpoDe(novo, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] == (_corpoDe(orig, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] for f in ["checklistFotoHtml", "renderModalEntidade", "abrirModalEntidade", "garantirFotosDe", "laudoFotosDoItem"]))
 
 print("\n=== 221. LAUDO: SELETOR DE TAREFAS AGRUPADO PELO NOME (03/12/2026) ===")
@@ -6431,7 +6445,7 @@ _abr = novo[novo.index("  laudoAbrirFotoNoIndice(rid, i){"):novo.index("  laudoV
 chk("abrir direto so le as fotos; nada e gravado no projeto",
     all(x not in _abr for x in ["marcarAlterado", "laudoGravarFoto", "atualizadoEm", "render()", "STATE"]))
 chk("cabecalho do item mostra a segunda foto do risco; botao da galeria ficou",
-    novo.count('${laudoMiniatura(item, "risco2")}') == 1
+    novo.count('${laudoMiniatura(item, "risco2")}') == 1 + (1 if "function laudoTopoCelularHtml(" in novo else 0)  # 27/12/2026: o cabecalho do celular tambem mostra
     and novo.count("App.laudoAbrirGaleria('${item.risco.id}')") == 2 and novo.count("App.laudoAbrirFotoNoIndice('${item.risco.id}',${i})") == 1)
 
 print("\n=== 224. LAUDO: NOVO RISCO SO COM AS AREAS EM QUESTAO (03/12/2026) ===")
@@ -7446,6 +7460,28 @@ chk("a anotacao e so para o aviso: fica no aparelho, fora do STATE, e nenhuma de
 chk("motor de sincronizacao intocado pela correcao do aviso do celular",
     all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveSincronizarAgora", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "sincronizarIncrementalOneDrive", "onedriveSincronizarModulo",
         "onedriveConferirNovidades", "onedriveDeltaProcessarFila", "onedriveMesclarItemNovo", "onedriveConferirVersoes", "novidadesEmDia", "novidadesHerdar", "novidadesLeuTudo", "novidadesSelar", "onedriveEstimarPendentesUpload", "celularLimitarEnvio"]))
+
+print("\n=== 262. REVISAO DO LAUDO NO CELULAR (27/12/2026) ===")
+_item_n, _item_o = _so_funcao(novo, "screenSimplesLaudoItem"), _so_funcao(orig, "screenSimplesLaudoItem")
+chk("computador: a tela do risco e montada pelo mesmo codigo de antes; o celular so entra no lugar do cabecalho e tira o botao redondo",
+    len(_item_o) > 2000 and _item_n
+      .replace("  if(pos >= 0) __laudoOrdem = { rid:item.risco.id, ids:lista.map(x=> x.risco.id) };\n  const temOutraPendente = !!laudoRidProximoPendente(item.risco.id);\n  const cel = laudoTelaCelular();\n", "  const temOutraPendente = laudoPosProximaPendente(lista, pos) >= 0;\n")
+      .replace("${cel ? laudoTopoCelularHtml(item, { lista, pos, trilha, nomeRisco, hrn, metaHrn, nFotos:fotos.length }) : `", "")
+      .replace("    </div>\n  </div>`}\n", "    </div>\n  </div>\n", 1)
+      .replace("${fotos.length && !cel? ", "${fotos.length? ") == _item_o)
+chk("as barras do celular so aparecem depois de laudoTelaCelular()",
+    novo.count("laudoRodapeCelularHtml(") == 2 and novo.count("laudoTopoCelularHtml(") == 2
+    and 'if(s==="simples-laudo-item" && laudoTelaCelular()){' in _corpoDe(novo, "bottomNavS") and 'const compacta = s==="simples-laudo-item" && laudoTelaCelular();' in _corpoDe(novo, "topBarS"))
+_apl = novo[novo.index("\n  laudoAplicarEProximo(rid){"):]
+_apl = _apl[:_apl.index("\n  },")]
+chk("aplicar e ir para o proximo confirma antes e grava pela mesma funcao de sempre",
+    _apl.index("laudoAbrirConfirmacao(") < _apl.index("App.laudoAprovarLinha(rid)") and _apl.count("App.laudoAprovarLinha(") == 1
+    and all(x not in _apl for x in ["laudoSet(", "laudoValidar(", "st:"]))
+chk("gravacao dos textos do laudo intocada",
+    all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["laudoSet", "laudoGet", "laudoTextoFinal", "laudoCamposAguardandoDaLinha", "laudoCamposPendentesModo", "laudoLinhaPendente", "laudoBlocoCampo", "laudoFiltrar", "laudoListaAtual"])
+    and all(novo[novo.index("\n  " + a):][:900].split("\n  },")[0] == orig[orig.index("\n  " + a):][:900].split("\n  },")[0] for a in ["async laudoAprovarLinha(", "laudoAplicarLinhaModo(", "laudoIrPara("]))
+chk("sincronizacao intocada pela revisao no celular",
+    all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveSincronizarAgora", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "onedriveConferirVersoes", "onedriveMesclarItemNovo", "onedriveEnviarBlob", "journalGravarItem"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

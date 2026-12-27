@@ -64,6 +64,21 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 27/12/2026 10:02
+
+**Revisão do laudo refeita para o celular.**
+
+1. Cabeçalho mais baixo, com as fotos maiores, as letras E T N R M S, o contador e o HRN. A tela não corre mais para o lado.
+2. Durante a revisão de um risco, a barra de baixo vira a barra de decisão: "Aplicar e ir para o próximo" (com confirmação), a seta para escolher o que aplicar, "Pular" e as setas de risco anterior e seguinte.
+3. A seta de voltar abre a lista no mesmo ponto e com a mesma busca, também no computador.
+4. "Próximo pendente" segue de onde a pessoa estava mesmo quando o risco sai do filtro "A decidir". Antes recomeçava do primeiro da lista.
+5. Na lista, os filtros e as ações ficam no botão "Filtros e ações"; os riscos aparecem já na primeira tela.
+6. A plaqueta nasce recolhida no celular.
+7. Na foto em tela cheia, deslizar o dedo para o lado troca de foto.
+8. Lápis e "i" com área de toque maior.
+
+Com texto aberto para edição, a barra de baixo não sai do risco. A tela do computador continua a mesma. Sincronização e Módulo Completo não foram alterados.
+
 ## 27/12/2026 08:26
 
 **O celular avisa quando falta a leitura completa da nuvem.**

@@ -11814,7 +11814,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     t("o aviso fica na barra do topo, visivel em qualquer tela", ()=>{
       ok(HTML.indexOf("${avisoVersaoNovaHtml()}") > 0);
       const i = HTML.indexOf("${avisoVersaoNovaHtml()}");
-      const topo = HTML.lastIndexOf('return `<div class="topbar">', i);
+      const topo = HTML.lastIndexOf('return `<div class="topbar', i);  // 27/12/2026: a barra ganhou uma classe so na revisao pelo celular
       ok(topo > 0 && topo < i, "o aviso precisa estar dentro da barra do topo");
     });
     /* Recarregar sozinho, em campo, no meio de um formulario aberto, e o tipo
@@ -15295,7 +15295,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(funcao("numerarHierarquiaSimples").indexOf("numeroDoRisco(item)") > 0, "Word");
       ok(funcao("montarDadosMaquinaDocx").indexOf("numero: numeroDoRisco({ proj:projDaArea, risco })") > 0, "Word com modelo");
       /* 13/12/2026: +1 de proposito -- cartao do quadro da busca por numero na Revisao */
-      eq((HTML.match(/numeroCardHtml\((numP\.(maq|tar|risco)\[|numeroDoRisco\()/g)||[]).length, 5 + (HTML.indexOf("function laudoBuscaForaHtml(") > 0 ? 1 : 0), "cards: equipamento, atividade, risco, Revisao (lista e topo)");
+      eq((HTML.match(/numeroCardHtml\((numP\.(maq|tar|risco)\[|numeroDoRisco\()/g)||[]).length, 5 + (HTML.indexOf("function laudoBuscaForaHtml(") > 0 ? 1 : 0) + (HTML.indexOf("function laudoTopoCelularHtml(") > 0 ? 1 : 0), "cards: equipamento, atividade, risco, Revisao (lista e topo)");
     });
     t(".xlsm da Corteva: Nº no FIM (AW na Base Completa, N no Resumo) — nada antes muda de lugar", ()=>{
       const b = funcao("xlsmLinhaBaseCompleta");
@@ -18302,6 +18302,93 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       r = recebe(pac("", 300), "OUTRO", 200); eq(r[0], "", "restaurar o padrao tambem viaja");
       const velho = pac("X", 100); delete velho.config.promptPlanilha; r = recebe(velho, "OUTRO", 50); eq(r[0], "OUTRO", "pacote de versao anterior nao apaga o texto daqui");
       vm.runInContext("getIAConfig().promptPlanilha = ''", ctx); iaLimpa();
+    });
+  }
+
+  /* 27/12/2026: revisão do laudo no celular — barras próprias, aplicar e seguir,
+     voltar ao mesmo ponto da lista e deslizar entre fotos. */
+  {
+    const metodo = (nome)=>{
+      const m = new RegExp("\\n  " + nome + "\\(([^)]*)\\)\\{").exec(HTML);
+      if(!m) throw new Error("metodo nao encontrado: " + nome);
+      const linha = HTML.slice(m.index + 1, HTML.indexOf("\n", m.index + 1));
+      const fim = /\},?$/.test(linha) ? m.index + 1 + linha.length : HTML.indexOf("\n  },", m.index) + 5;
+      return HTML.slice(m.index + 1, fim).replace(/,\s*$/, "");
+    };
+    const item = (id, verdes, pend)=>({ risco:{ id }, tarefa:{ id:"t" + id }, maquina:{ id:"m" + id }, verdes:verdes||0, pend: pend === undefined ? !!verdes : pend, ia:0, campo:0 });
+    const tela = (itens, cel)=>{
+      const reg = { confirma:null, avisos:[], foi:[], aprovou:[], proximo:0, render:0, rolou:null, go:[] };
+      const cx = vm.createContext({ Map, Set, Math, String, Array, Number, Object, JSON,
+        STATE:{ ui:{ screen:"simples-laudo-item", laudoRiscoId:"" } }, __buscaAtual:"", reg, itens,
+        window:{ matchMedia:()=>({ matches:!!cel }), scrollY:0, scrollTo:(x, y)=>{ reg.rolou = y; } },
+        document:{ querySelectorAll:()=>[], querySelector:()=>null },
+        laudoListaAtual:()=> itens.filter(x=> !x.fora), laudoLinhaPendente:x=> !!x.pend, laudoItemPorId:id=> itens.find(x=> x.risco.id === id) || null,
+        laudoCamposAguardandoDaLinha:x=> ["escopo","tarefa","nome","risco","existente","solucao"].slice(0, x.verdes), laudoCamposPendentesModo:(x, m)=> new Array(x[m] || 0).fill("risco"),
+        laudoCampoDef:c=>({ rot:c }), laudoAbrirConfirmacao:(tit, txt, rot, fn)=>{ reg.confirma = { tit, txt, rot, fn }; },
+        toast:(m)=>{ reg.avisos.push(m); }, go:s=>{ reg.go.push(s); }, render:()=>{ reg.render++; }, cancelarLongPressPendente:()=>{}, getLaudoAba:()=>"revisao", ic:n=>"[" + n + "]", escapeHtml:s=> String(s),
+        numeroDoRisco:()=>"1.1.1", numeroCardHtml:s=> s + " ", laudoMiniatura:(x, q)=>"<th " + q + ">", laudoSiglaChip:(x, c, s)=>"<i>" + s + "</i>", laudoAjudaBtn:()=>"(i)", laudoAjudaCaixa:()=>"" });
+      vm.runInContext("var __laudoOrdem = null, __laudoListaVolta = null;", cx);
+      ["laudoTelaCelular","laudoOrdemDaLista","laudoRidProximoPendente","laudoRidVizinho","laudoTopoCelularHtml","laudoRodapeCelularHtml"].forEach(n=> vm.runInContext(funcao(n), cx));
+      vm.runInContext("var App = {" + ["laudoVoltarLista","laudoBarrarSeEditando","laudoIrParaId","laudoPasso","laudoPular","laudoAplicarEProximo","laudoProximoPendente"].map(metodo).join(",\n") + "};"
+        + "App.laudoIrPara = p=>{ const x = laudoListaAtual()[p]; reg.foi.push(x.risco.id); STATE.ui.laudoRiscoId = x.risco.id; };"
+        + "App.laudoAprovarLinha = rid=>{ reg.aprovou.push(rid); const x = laudoItemPorId(rid); x.verdes = 0; x.pend = false; if(STATE.ui.laudoFiltro === 'pend') x.fora = true; };", cx);
+      return { cx, reg, R:c=> vm.runInContext(c, cx) };
+    };
+
+    t("revisao no celular: sem navegador, ou com tela larga, vale a tela do computador", ()=>{
+      eq(tela([], false).R("laudoTelaCelular()"), false); eq(tela([], true).R("laudoTelaCelular()"), true);
+      const nu = vm.createContext({}); vm.runInContext(funcao("laudoTelaCelular"), nu); eq(vm.runInContext("laudoTelaCelular()", nu), false);
+    });
+    t("proximo pendente: continua de onde estava quando o risco sai do filtro 'A decidir'", ()=>{
+      const l = [item("a", 2), item("b", 2), item("c", 2), item("d", 2)], a = tela(l);
+      a.cx.__laudoOrdem = null; a.R('__laudoOrdem = { rid:"b", ids:["a","b","c","d"] }');
+      l[1].fora = true; l[1].pend = false;
+      eq(a.R('laudoRidProximoPendente("b")'), "c", "antes voltava para o primeiro da lista"); eq(a.R('laudoRidVizinho("b", 1)'), "c"); eq(a.R('laudoRidVizinho("b", -1)'), "a");
+      l[2].pend = false; l[3].pend = false; eq(a.R('laudoRidProximoPendente("b")'), "a", "da a volta");
+      l[0].pend = false; eq(a.R('laudoRidProximoPendente("b")'), "", "sem pendente nao inventa");
+      eq(a.R('laudoRidVizinho("a", -1)'), ""); eq(a.R('laudoRidVizinho("d", 1)'), "");
+    });
+    t("aplicar e ir para o proximo: so grava depois da confirmacao, so nesta linha, e abre a seguinte", ()=>{
+      const l = [item("a", 3), item("b", 0, false), item("c", 2)], a = tela(l); a.cx.STATE.ui.laudoRiscoId = "a"; a.cx.STATE.ui.laudoFiltro = "pend"; a.R('__laudoOrdem = { rid:"a", ids:["a","b","c"] }');
+      a.R('App.laudoAplicarEProximo("a")');
+      eq(a.reg.aprovou.length, 0, "gravou sem confirmar"); eq(a.reg.foi.length, 0); ok(/3 campos deste risco: escopo, tarefa, nome\./.test(a.reg.confirma.txt)); eq(a.reg.confirma.rot, "Aplicar");
+      a.reg.confirma.fn(); eq(a.reg.aprovou.join(), "a"); eq(a.reg.foi.join(), "c", "pula a linha pronta"); eq(l[2].verdes, 2, "a seguinte nao e tocada");
+      a.reg.confirma = null; a.R('App.laudoAplicarEProximo("c")'); a.reg.confirma.fn(); eq(a.reg.foi.join(), "c", "sem proximo, fica onde esta"); ok(/não há outra linha pendente/.test(a.reg.avisos.join()));
+    });
+    t("com texto aberto para edicao, nenhum botao da barra de baixo sai da linha", ()=>{
+      const l = [item("a", 3), item("b", 3)], a = tela(l); a.cx.STATE.ui.laudoRiscoId = "a"; a.cx.STATE.ui.laudoEditandoCampo = "risco";
+      ['App.laudoAplicarEProximo("a")', "App.laudoPular()", "App.laudoPasso(1)", "App.laudoPasso(-1)"].forEach(c=> a.R(c));
+      eq(a.reg.confirma, null); eq(a.reg.foi.length, 0); eq(a.reg.avisos.length, 4); ok(/texto em edição/.test(a.reg.avisos[0]));
+      a.cx.STATE.ui.laudoEditandoCampo = ""; a.R("App.laudoPasso(1)"); eq(a.reg.foi.join(), "b");
+    });
+    t("barra de baixo: cada situacao mostra o botao certo", ()=>{
+      const h = (it, outros)=> { const a = tela([it].concat(outros || []), true); a.cx.__i = it; return a.R("laudoRodapeCelularHtml(__i)"); };
+      const seis = h(item("a", 6), [item("b", 1)]); ok(seis.indexOf("<b>Aplicar 6</b><span>e ir para o próximo</span>") > 0); ok(seis.indexOf("App.laudoPular()") > 0 && seis.indexOf("App.laudoMenuAplicar('a')") > 0);
+      const unico = h(item("a", 1)); ok(unico.indexOf("<b>Aplicar 1</b><span>cartão verde</span>") > 0); ok(unico.indexOf("laudoPular") < 0, "sem outra pendente, nao oferece pular");
+      const pronta = h(item("a", 0, false), [item("b", 1)]); ok(pronta.indexOf("Próximo pendente") > 0 && pronta.indexOf("laudoAplicarEProximo") < 0 && pronta.indexOf("laudoMenuAplicar") < 0);
+      ok(h(item("a", 0, false)).indexOf('disabled><b>Nada a aplicar') > 0);
+      const soIA = item("a", 0, true); soIA.ia = 2; ok(h(soIA).indexOf("laudoMenuAplicar") > 0, "texto da IA nao escolhido continua ao alcance pela seta");
+    });
+    t("cabecalho do celular: letras, contador, fotos, HRN e menu", ()=>{
+      const it = item("a", 1), a = tela([it, item("b", 1)], true); a.cx.__i = it;
+      const h = a.R('laudoTopoCelularHtml(__i, { lista:laudoListaAtual(), pos:0, trilha:"Area · Maquina", nomeRisco:"Risco X", hrn:{ hrn:12, nivel:"Alto" }, metaHrn:{ cor:"#fff", texto:"#000" }, nFotos:3 })');
+      ["E","T","N","R","M","S"].forEach(s=> ok(h.indexOf("<i>" + s + "</i>") > 0, s)); ok(h.indexOf("<span>1/2</span>") > 0); ok(h.indexOf("App.laudoAbrirGaleria('a')") > 0); ok(h.indexOf("App.menuLaudoCard('a','ta')") > 0); ok(h.indexOf(">12</span>") > 0);
+    });
+    t("voltar para a lista: mesmo ponto e mesma busca; lista abre o bastante para mostrar o risco", ()=>{
+      const l = []; for(let i = 0; i < 90; i++) l.push(item("r" + i, 1));
+      const a = tela(l); a.cx.STATE.ui.laudoRiscoId = "r5"; a.R('__laudoListaVolta = { rid:"r5", y:1500, busca:"esteira" }; App.laudoVoltarLista()');
+      eq(a.reg.rolou, 1500); eq(a.cx.__buscaAtual, "esteira"); eq(a.cx.STATE.ui.screen, "simples-laudo"); eq(a.R("__laudoListaVolta"), null); eq(a.cx.STATE.ui.laudoLimite, undefined);
+      a.cx.STATE.ui.laudoRiscoId = "r70"; a.R('__laudoListaVolta = { rid:"r5", y:1500, busca:"" }; App.laudoVoltarLista()'); eq(a.cx.STATE.ui.laudoLimite, 120);
+      a.R("App.laudoVoltarLista()"); eq(a.reg.go.join(), "simples-laudo", "quem nao veio da lista usa o caminho de sempre");
+      const abrir = metodo("laudoAbrirItem"); ok(abrir.indexOf('__laudoListaVolta = (STATE.ui.screen === "simples-laudo" && getLaudoAba() === "revisao")') > 0); ok(abrir.indexOf("__laudoListaVolta") < abrir.indexOf('STATE.ui.screen = "simples-laudo-item"'), "guarda o ponto antes de trocar de tela");
+    });
+    t("deslizar entre fotos: so gesto lateral claro, e nunca alem da primeira ou da ultima", ()=>{
+      const cx = vm.createContext({ Math }); vm.runInContext(funcao("lvDeslizeAlvo"), cx); const d = (...a)=> vm.runInContext("lvDeslizeAlvo(" + a.join() + ")", cx);
+      eq(d(-120, 10, 0, 3), 1); eq(d(120, 10, 1, 3), 0); eq(d(-120, 0, 2, 3), -1); eq(d(120, 0, 0, 3), -1); eq(d(-40, 0, 0, 3), -1); eq(d(-90, 80, 0, 3), -1);
+      const f = funcao("lvDeslizarMontar"); ok(f.indexOf('e.pointerType !== "touch"') > 0 && f.indexOf("lv-recorte-area") > 0 && f.indexOf("!comZoom") > 0);
+    });
+    t("plaqueta no celular: nasce recolhida mesmo vazia, e da para recolher de novo", ()=>{
+      const f = funcao("laudoBlocoPlaqueta"); ok(f.indexOf(": (!temAlgo && !laudoTelaCelular());") > 0); ok(f.indexOf("(temAlgo || laudoTelaCelular()) && m.id") > 0); ok(f.indexOf('"Ainda não preenchida"') > 0);
     });
   }
 
