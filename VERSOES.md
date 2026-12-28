@@ -64,6 +64,31 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 28/12/2026 09:00
+
+**Varredura do app inteiro, NR-12 e Linhas de Vida.**
+
+Risco de perder dados:
+
+1. **Dados que não abriram direito:** se o aparelho não consegue ler o que está guardado, o app tenta de novo e, se não der, para e avisa. Antes ele abria com uma cópia velha, ou vazio, e a segunda edição gravava por cima do registro bom.
+2. **Gravação que falhava calada:** quando a conexão com o banco do aparelho cai (comum ao voltar do segundo plano), o app abre outra e grava. Se só couber na cópia de emergência, a próxima abertura usa essa cópia, e a anterior vira ponto de restauração.
+3. **App aberto em duas abas:** só uma grava de cada vez. A outra mostra o botão **Usar aqui**. Antes, uma apagava o trabalho da outra. O mesmo vale para a página escondida que a Microsoft abre ao renovar o login.
+4. **Foto marcada como perdida sem estar:** uma falha ao listar as fotos marcava todos os itens com foto e parava o envio deles para a nuvem.
+5. **Importar backup:** as Linhas de Vida que estavam no arquivo agora entram também. Itens que já tinham sido excluídos são avisados, com a opção de trazer de volta.
+6. **Mover vários itens de uma vez:** a mudança agora vai para a nuvem. Se o item ou o destino saiu do lugar, nada é movido.
+7. **Descrição do risco:** o texto digitado não é mais trocado sozinho quando o nome coincide com um da lista.
+8. Edição feita no instante da gravação não fica mais para trás se o app for fechado logo depois.
+
+Avisos e telas:
+
+9. As Linhas de Vida avisam quando não foi possível salvar, quando a sessão do OneDrive expirou e quando o aparelho não está conectado.
+10. Ação que falha por dentro mostra um aviso, e o erro entra no Copiar diagnóstico. Avisos compridos ficam mais tempo na tela.
+11. Registro antigo ou incompleto não derruba mais a tela inteira.
+12. Memorial: o campo da força de ruptura mostrava "undefined" antes da escolha do cabo.
+13. O lembrete de backup atrasado também considera as Linhas de Vida.
+
+O motor de sincronização não foi alterado.
+
 ## 27/12/2026 22:50
 
 **Aviso de versão nova que não aparecia.**

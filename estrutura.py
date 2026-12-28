@@ -94,6 +94,14 @@ def _desfaz259(s):
 def _desfaz251(s):
     return _desfaz251_so(_desfaz262(s))
 
+def _sem267(s):
+    # 28/12/2026 (varredura): desfaz as guardas do mover, a edicao feita durante a gravacao e a linha de estilo da faixa de erro
+    for _n, _o in [("    const idx = origem && destino ? origem.riscos.findIndex(r=>r.id===riscoId) : -1;\n    if(idx < 0){ App.moverNaoAchou(); return; }\n", "    const idx = origem.riscos.findIndex(r=>r.id===riscoId);\n"),
+                   (".chk-faixa.erro{background:#FFE9E3;color:#8A2B0E}\n", ""),
+                   ("  const geracao = __edicaoGeracao;\n  try{\n    const ok = await dbSet(STATE);", "  try{\n    const ok = await dbSet(STATE);")]:
+        s = s.replace(_n, _o)
+    return re.sub(r'      /\* Edi..o feita DURANTE esta grava..o.*?\n      if\(__edicaoGeracao === geracao\)\{\n.*?\n      \}\n', '      __salvamentoPendente = false;\n      __ultimoErroSalvar = false;\n      setSaveChip("salvo");\n', s, flags=re.S)
+
 def chk(nome, cond, detalhe=""):
     global falhas
     if not cond:
@@ -2983,8 +2991,11 @@ chk("a leitura degradada fica marcada em vez de passar despercebida",
 chk("dbSet confere o banco antes de gravar por cima quando a leitura foi degradada",
     "if(__leituraDegradada){" in novo
     and 'throw new Error("LEITURA_DEGRADADA_NAO_GRAVAR");' in novo)
-chk("se o banco responde, a marca e limpa (nao fica travado para sempre)",
-    "__leituraDegradada = false; // o banco voltou" in novo)
+# 28/12/2026: antes a trava se desligava ao recusar a PRIMEIRA gravacao, e a segunda passava por cima do registro bom.
+chk("a trava vale a sessao inteira; so um banco que responde e esta vazio libera (nao fica travado para sempre)",
+    "__leituraDegradada = false; // o banco voltou" not in novo
+    and "__leituraDegradada = false; // o banco respondeu e est" in novo
+    and novo.index('if(bom) throw new Error("LEITURA_DEGRADADA_NAO_GRAVAR");') < novo.index("__leituraDegradada = false; // o banco respondeu e est"))
 chk("a recusa NAO cai nos planos B nem devolve sucesso -- o chip precisa mostrar erro",
     'if(e && e.message === "LEITURA_DEGRADADA_NAO_GRAVAR"){' in novo
     and novo.index('if(e && e.message === "LEITURA_DEGRADADA_NAO_GRAVAR"){')
@@ -6328,7 +6339,7 @@ print("\n=== 211. REVISAO: MOVER RISCO PARA OUTRA MAQUINA OU TAREFA (09/11/2026)
 chk("o mover do cadastro (executarMoverRiscoS) e o desenho da cascata ficam intocados",
     _corpoDe(novo, "renderCascataModal").replace('  const areas = c.areasIds ? proj.areas.filter(a=> c.areasIds.includes(a.id) || a.id===c.areaId) : proj.areas;', '  const areas = proj.areas;') == _corpoDe(orig, "renderCascataModal").replace('  const areas = c.areasIds ? proj.areas.filter(a=> c.areasIds.includes(a.id) || a.id===c.areaId) : proj.areas;', '  const areas = proj.areas;')
     and novo.count("  executarMoverRiscoS(riscoId, tarefaOrigemId, tarefaDestinoId){") == 1
-    and novo.split("  executarMoverRiscoS(riscoId, tarefaOrigemId, tarefaDestinoId){")[1].split("\n  },")[0] == orig.split("  executarMoverRiscoS(riscoId, tarefaOrigemId, tarefaDestinoId){")[1].split("\n  },")[0])
+    and _sem267(novo.split("  executarMoverRiscoS(riscoId, tarefaOrigemId, tarefaDestinoId){")[1].split("\n  },")[0]) == _sem267(orig.split("  executarMoverRiscoS(riscoId, tarefaOrigemId, tarefaDestinoId){")[1].split("\n  },")[0]))
 chk("o mover da Revisao carimba o risco e confere projeto arquivado",
     "r.atualizadoEm = agoraSync();" in novo.split("  laudoExecutarMoverRisco(rid, tarefaDestinoId){")[1].split("\n  },")[0]
     and "recusarSeArquivado(it.proj.id)" in novo.split("  laudoExecutarMoverRisco(rid, tarefaDestinoId){")[1].split("\n  },")[0])
@@ -6807,7 +6818,7 @@ chk("o campo de cadastro (fora da revisao) nao ganhou nada",
     _so_funcao(novo, "blocoMedidaPropostaHtml") == _so_funcao(orig, "blocoMedidaPropostaHtml")
     and _so_funcao(novo, "blocoPLrHtml") == _so_funcao(orig, "blocoPLrHtml"))
 chk("nenhum CSS mudou (usa as classes de ajuda que ja existiam)",
-    _desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(novo[:novo.index("</style>")]))))))) == _desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(orig[:orig.index("</style>")]))))))))
+    _sem267(_desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(novo[:novo.index("</style>")])))))))) == _sem267(_desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(orig[:orig.index("</style>")])))))))))
 
 print("\n=== 238. APLICAR EM VARIOS: SUGESTAO IGUAL SEM DECISAO NAO ESCONDE O ITEM (10/12/2026) ===")
 _PARES238 = [('      atual: String(laudoTextoFinal(o, campo) || "").trim(),\n      linha: o\n    });', '      atual: String(laudoTextoFinal(o, campo) || "").trim(),\n      /* 10/12/2026: sem decisão, "atual" é só a sugestão da IA aguardando —\n         não conta como "já tem este mesmo texto" (caso da Centrífuga TRT200). */\n      decidido: ["ok", "edit", "no"].indexOf(laudoGet(o, campo).st || "") >= 0,\n      linha: o\n    });'), ('    a.mesmoTexto = !!a.atual && replicaNorm(a.atual) === tNorm;\n', '    const igual = !!a.atual && replicaNorm(a.atual) === tNorm;\n    a.mesmoTexto = igual && a.decidido !== false;\n    a.sugIgual = igual && a.decidido === false;\n'), ('        ${a.mesmoTexto\n          ? `<span class="rep-aviso rep-igual">Já tem este mesmo texto</span>`\n          : a.atual', '        ${a.mesmoTexto\n          ? `<span class="rep-aviso rep-igual">Já tem este mesmo texto</span>`\n          : a.sugIgual\n          ? `<span class="rep-aviso rep-igual">A sugestão da IA dele já é este texto — falta aplicar</span>`\n          : a.atual'), ('Quem já tem exatamente este texto fica nos demais, com o aviso "Já tem este mesmo texto".', 'Quem já tem exatamente este texto <b>aplicado</b> fica nos demais, com o aviso "Já tem este mesmo texto"; quem só tem a sugestão da IA igual, ainda sem aplicar, continua na lista para você aplicar.')]
@@ -7541,11 +7552,31 @@ _v266 = _so_funcao(novo, "verificarVersaoPublicada")
 chk("sem resposta da rede nao gasta a vez, e pedido pendurado e cortado",
     "__versaoUltimaChecagem = Date.now() - VERSAO_INTERVALO_MS + espera;" in _v266 and "corte.abort()" in _v266 and "finally{ if(limite) clearTimeout(limite); }" in _v266)
 chk("nunca redesenha no meio da digitacao nem recarrega sozinho",
-    "renderAdiavelSeDigitando();" in _v266 and " render();" not in _v266 and novo.count("App.atualizarApp()") == 2 and novo.count("location.reload()") == orig.count("location.reload()"))
+    "renderAdiavelSeDigitando();" in _v266 and " render();" not in _v266 and novo.count("App.atualizarApp()") == 2 and novo.count("location.reload()") - sum(_so_funcao(novo, f).count("location.reload()") for f in ["abaParar", "abaTelaParada"]) == 1)
 chk("sincronizacao e gravacao intocadas",
     all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "onedriveSincronizarModulo", "onedriveSincronizarAgora", "sincronizarDownloadOneDrive",
-        "sincronizarDownloadOneDriveUmaPassada", "onedriveMesclarItemNovo", "celularSoEnvia", "receberSozinhoAqui", "envioContinuoTique", "syncFalhasNaoResolvidas", "persistir", "flushTudoAntesDeSair", "tentarSalvarSePendente",
-        "chkSyncRodar", "chkSyncEnviar", "chkSyncBaixar", "buscarFotosQueFaltam"]))
+        "sincronizarDownloadOneDriveUmaPassada", "onedriveMesclarItemNovo", "celularSoEnvia", "receberSozinhoAqui", "envioContinuoTique", "syncFalhasNaoResolvidas", "flushTudoAntesDeSair", "tentarSalvarSePendente",
+        "chkSyncRodar", "chkSyncEnviar", "chkSyncBaixar", "buscarFotosQueFaltam"])
+    and _sem267(_so_funcao(novo, "persistir")) == _sem267(_so_funcao(orig, "persistir")))
+
+print("\n=== 267. VARREDURA: GRAVACAO, DUAS ABAS, IMPORTACAO E AVISOS (28/12/2026) ===")
+_nomes267 = [n for n in dict.fromkeys(re.findall(r"^(?:async )?function (\w+)\(", orig, flags=re.M)) if re.match(r"(onedrive|sincroni|chkSync|envio|sync|lapide|registrarLapide|aplicarLapide|exclus|apagar|celular|receber|juntar|fotosLimpar|fotosColetar|liberar)", n)]
+_dif267 = [n for n in _nomes267 if _so_funcao(novo, n) != _so_funcao(orig, n)]
+chk("o motor de sincronizacao nao mudou (%d funcoes comparadas; so o texto do diagnostico ganhou linhas)" % len(_nomes267), len(_nomes267) > 150 and _dif267 == ["onedriveDiagnosticoTexto"], str(_dif267))
+_f267 = {f: _so_funcao(novo, f) for f in ["abaPerguntar", "abaAindaDona", "abaParar", "abaAssumir", "abaGarantirUnica", "abaTelaParada", "dbSoltarConexao", "dbPreparar", "dbLerRegistro", "dbLerEmergencia", "dbGuardarSubstituido",
+    "garantirListasDoEstado", "chkImportarPrevia", "importacaoExcluidos", "descricaoPodeSerTrocada", "registrarErroInterno", "chkAvisoOneDriveHtml", "chkFaixaErroSalvar"]}
+chk("as funcoes novas existem e nenhuma apaga registro do banco, arquivo da nuvem ou cria exclusao", all(_f267.values())
+    and all(x not in "".join(_f267.values()) for x in ["objectStore(DB_STORE).delete", "deleteDatabase", ".clear()", "onedriveApagarBlob", "apagarTambemNaNuvem", "registrarLapidesExclusao", "chkSyncRegistrarRemocao"]))
+_ds267 = _so_funcao(novo, "dbSet")
+chk("gravar: antes de qualquer coisa confere se os dados ja foram lidos e se esta aba ainda e a dona",
+    0 < _ds267.index("if(__lendoEstado) return false;") < _ds267.index("if(!abaAindaDona())") < _ds267.index("const db = await dbOpen();"))
+chk("a previa da importacao trabalha em copia: nao toca no STATE", "STATE" not in _f267["chkImportarPrevia"] and "clonarCompartilhandoFotos" in _f267["chkImportarPrevia"])
+chk("trazer de volta o que foi excluido so com a marca da pessoa, que nasce desligada",
+    novo.count("pv.manterExcluidos") == 2 and novo.count("__importPreview.manterExcluidos = !!v") == 1 and "if(pv.manterExcluidos) pv.excluidos.forEach" in novo)
+chk("lista de fotos que falhou nao e guardada como vazia nem marca foto perdida",
+    "rq.onerror = ()=>resolve([]);" not in _so_funcao(novo, "fotosCarregarIndice") and "if(!indice.incompleto) marcarItensComFotoPerdida(bruto, indice);" in _so_funcao(novo, "dbGet"))
+chk("o mover do Modulo Completo e o do Simplificado so ganharam a conferencia (o Completo ficou igual)",
+    novo.count("App.moverNaoAchou(); return;") == 6 and all(novo.split(m)[1].split("\n  },")[0] == orig.split(m)[1].split("\n  },")[0] for m in ["  executarMoverMaquina(", "  executarMoverTarefa("] if orig.count(m) == 1))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

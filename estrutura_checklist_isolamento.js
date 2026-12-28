@@ -124,7 +124,7 @@ const FUNCOES = [
   "getCurrentChkModelo", "getCurrentChkProjeto", "getCurrentChkSetor", "getCurrentChkLinha",
   "chkItemExec", "chkContarStatus", "chkProgresso", "chkStatusAbaSecao", "chkStatusLinha",
   "chkTextoLaudoItem", "chkAbrirConfirmacao",
-  "chkGarantirNamespace",
+  "chkGarantirNamespace", "garantirListasDoEstado", "chkAvisoOneDriveHtml",
   // Import/export de modelo via .xlsx: baseIATextosDe/baseIADesescapar são
   // dependência interna de baseIALerSst/baseIALerCelulas (leitura genérica de
   // célula/linha de planilha .xlsx já descompactada, construída pra

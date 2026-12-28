@@ -9520,7 +9520,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       var __storageMode = "indexeddb"; var __leituraDegradada = false;
       var __memoryFallback = null; var __db = null;
       var localStorage = { getItem(){ return null; }, setItem(){}, removeItem(){} };
-      const LS_KEY = "apr";
+      const LS_KEY = "apr", LS_EMERGENCIA = "apr_em", LS_BANCO_OK = "banco_ok", LS_ABA_DONA = "dona", ABA_ID = "eu";
+      var __lendoEstado = false, __abaDona = true, __abaCedida = false; function abaParar(){}
       async function dbOpen(){ return __db; }
       // A faxina de orfas tem ensaio proprio (t100+); aqui ela so nao pode
       // atrapalhar o ciclo.
@@ -9531,6 +9532,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
      "fotosColetarRefs","fotosReinserirDeMapa","fotosCarregarIndice","fotosLerLote",
      "__refsProprriasDoItem","__marcarSeTemRefPerdida","marcarItensComFotoPerdida",
      "__fotosTrocarNoLugar","garantirFotosDe","liberarFotosDe","contemRefDeFoto",
+     "abaAindaDona","dbMarca","dbMarcar","dbSoltarConexao","dbLerRegistro","dbLerEmergencia","dbGuardarSubstituido",
      "exigirSemReferenciaDeFoto","dbGet","dbSet"].forEach(n=> vm.runInContext(funcao(n), cc));
     vm.runInContext('const CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas";', cc);
 
@@ -18468,6 +18470,229 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     });
     t("plaqueta no celular: nasce recolhida mesmo vazia, e da para recolher de novo", ()=>{
       const f = funcao("laudoBlocoPlaqueta"); ok(f.indexOf(": (!temAlgo && !laudoTelaCelular());") > 0); ok(f.indexOf("(temAlgo || laudoTelaCelular()) && m.id") > 0); ok(f.indexOf('"Ainda não preenchida"') > 0);
+    });
+  }
+
+  /* ===================================================================
+     VARREDURA DE 28/12/2026 — gravacao, abertura, duas abas, importacao,
+     mover e avisos. Banco de mentira com defeitos ligados a mao: "falhas"
+     diz quantas transacoes seguidas quebram, e de que jeito.
+     =================================================================== */
+  console.log("\n[t272] varredura: leitura que falha, conexao que cai, copia de emergencia, lista de fotos");
+  await (async ()=>{
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    function aparelho(op){
+      op = op || {};
+      const dados = op.dados || new Map(), ls = op.ls || {}, reg = { parou:[], abriu:0, tx:0 };
+      const clonar = (v)=> (v && typeof v === "object") ? JSON.parse(JSON.stringify(v)) : v;
+      const cx = vm.createContext({ console:{ log(){}, warn(){}, error(){} }, setTimeout:(f)=> setTimeout(f, 0), clearTimeout, Date, Promise, Set, Map, Array, Object, String, Number, JSON, Error, isFinite, reg, op,
+        localStorage:{ getItem:(k)=> k in ls ? ls[k] : null, setItem:(k, v)=>{ if(op.lsCheio && k === "apr") throw new Error("cheio"); ls[k] = String(v); }, removeItem:(k)=>{ delete ls[k]; } } });
+      const erro = (n)=> Object.assign(new Error("simulado"), { name:n });
+      cx.__novaConexao = ()=>{ reg.abriu++; return { transaction(loja, modo){
+        reg.tx++;
+        if(op.falhas > 0 && (!op.soEscrita || modo === "readwrite")){ op.falhas--; throw erro(op.tipo || "InvalidStateError"); }
+        const pend = [];
+        const store = {
+          get(k){ const rq = { result: clonar(dados.get(k)) }; setTimeout(()=> rq.onsuccess && rq.onsuccess(), 0); return rq; },
+          put(v, k){ pend.push([k, clonar(v)]); }, delete(k){ dados.delete(k); },
+          getAllKeys(){ const rq = { result: Array.from(dados.keys()) }; if(op.falhasLista > 0){ op.falhasLista--; rq.error = erro("UnknownError"); setTimeout(()=> rq.onerror && rq.onerror(), 0); } else setTimeout(()=> rq.onsuccess && rq.onsuccess(), 0); return rq; } };
+        const tx = { objectStore(){ return store; } };
+        setTimeout(()=>{ pend.forEach(([k, v])=> dados.set(k, v)); tx.oncomplete && tx.oncomplete(); }, 0);
+        return tx;
+      } }; };
+      vm.runInContext(`
+        const DB_STORE = "kv", DB_KEY = "estado", DB_KEY_PONTOS_RESTAURACAO = "pontos", MAX_PONTOS_RESTAURACAO = 5;
+        const FOTO_KEY_PREFIXO = "foto:", FOTO_REF_PREFIXO = "idbfoto:", LS_KEY = "apr", LS_EMERGENCIA = "apr_em", LS_BANCO_OK = "banco_ok", LS_ABA_DONA = "dona", ABA_ID = "eu";
+        const CAMPO_MARCA_FOTO_PERDIDA = "__fotosPerdidas";
+        var __fotosNoBanco = null, __fotoIdCache = new Map(), __storageMode = "indexeddb", __leituraDegradada = false, __lendoEstado = false, __memoryFallback = null, __db = null, __abaDona = true, __abaCedida = false;
+        async function dbOpen(){ if(!__db) __db = __novaConexao(); return __db; }
+        function abaParar(m){ reg.parou.push(m); } function fotosLimparOrfasSeForHora(){} function temIndexedDB(){ return !op.semBanco; } function resumoContagemEstado(){ return {}; }
+      `, cx);
+      ["ehFotoDataUrlPersist","ehFotoRefPersist","fotoCalcularId","fotosExtrairParaRefs","fotosColetarRefs","fotosReinserirDeMapa","fotosCarregarIndice","fotosLerLote","__refsProprriasDoItem","__marcarSeTemRefPerdida",
+       "marcarItensComFotoPerdida","abaAindaDona","dbMarca","dbMarcar","dbSoltarConexao","dbLerRegistro","dbLerEmergencia","dbGuardarSubstituido","dbGet","dbSet"].forEach(n=> vm.runInContext(funcao(n), cx));
+      return { cx, dados, ls, reg, op, R:(c)=> vm.runInContext(c, cx), set:(v)=>{ cx.__v = v; return vm.runInContext("dbSet(__v)", cx); } };
+    }
+    const est = (nome, x)=> Object.assign({ projetos:[], projetosSimples:[{ id:"p", empresa:nome, areas:[] }] }, x || {});
+    const nome = (e)=> e && e.projetosSimples[0].empresa;
+    await ta("uma falha de leitura nao decide nada: o app le de novo e abre o registro bom", async ()=>{
+      const a = aparelho({ dados:new Map([["estado", est("BOM")]]), ls:{ apr:JSON.stringify(est("VELHA")) }, falhas:2 });
+      eq(nome(await a.R("dbGet()")), "BOM"); eq(a.R("__leituraDegradada"), false); eq(a.ls.banco_ok, "1");
+    });
+    await ta("aberto com copia velha: NENHUMA gravacao da sessao passa por cima do registro bom", async ()=>{
+      const a = aparelho({ dados:new Map([["estado", est("BOM")]]), ls:{ apr:JSON.stringify(est("VELHA")), banco_ok:"1" }, falhas:99 });
+      eq(nome(await a.R("dbGet()")), "VELHA"); eq(a.R("__leituraDegradada"), true);
+      a.op.falhas = 0;
+      for(let i = 0; i < 3; i++) eq(await a.set(est("VELHA editada")), false, "gravacao " + (i + 1));
+      eq(nome(a.dados.get("estado")), "BOM"); eq(nome(JSON.parse(a.ls.apr)), "VELHA"); ok(a.reg.parou.length > 0 && a.reg.parou.every(m=> m === "leitura"));
+      a.op.falhas = 99; eq(await a.set(est("VELHA editada")), false, "banco fora do ar"); eq(nome(JSON.parse(a.ls.apr)), "VELHA", "nem a copia de emergencia recebe"); eq(a.ls.apr_em, undefined);
+    });
+    await ta("banco que responde e esta vazio libera a gravacao: aparelho novo nao fica travado", async ()=>{
+      const a = aparelho({ falhas:99 }); eq(await a.R("dbGet()"), null); a.op.falhas = 0;
+      eq(await a.set(est("NOVO")), true); eq(nome(a.dados.get("estado")), "NOVO"); eq(a.R("__leituraDegradada"), false);
+    });
+    await ta("enquanto os dados guardados nao entraram na tela, nada e gravado", async ()=>{
+      const a = aparelho({ dados:new Map([["estado", est("BOM")]]) }); a.R("__lendoEstado = true");
+      eq(await a.set({ projetos:[], projetosSimples:[] }), false); eq(nome(a.dados.get("estado")), "BOM"); eq(a.reg.tx, 0);
+      const ler = funcao("carregarEstadoSalvo"); ok(ler.indexOf("__lendoEstado = true;") < ler.indexOf("await abaGarantirUnica();") && ler.indexOf("await abaGarantirUnica();") < ler.indexOf("dbGet()"));
+      const ini = HTML.indexOf("let __estadoLocalCarregadoPromise ="), ab = HTML.slice(ini, HTML.indexOf("\n});", ini) + 4);
+      eq(ab.split("__lendoEstado = false;").length, 3); ok(ab.indexOf("STATE = novoEstado;") < ab.indexOf("__lendoEstado = false;")); ok(ab.indexOf('if(__lendoEstado) abaParar("leitura"') > ab.indexOf(".catch("));
+    });
+    await ta("outra aba assumiu: esta nao grava mais e para", async ()=>{
+      const a = aparelho({ dados:new Map([["estado", est("DA OUTRA")]]), ls:{ dona:"outra" } });
+      eq(await a.set(est("DAQUI")), false); eq(nome(a.dados.get("estado")), "DA OUTRA"); eq(a.reg.parou.join(), "aba");
+    });
+    await ta("conexao que caiu: abre outra e grava no banco, sem copia de emergencia", async ()=>{
+      const a = aparelho({ dados:new Map([["estado", est("ANTES")]]), falhas:3 });
+      eq(await a.set(est("DEPOIS")), true); eq(nome(a.dados.get("estado")), "DEPOIS"); eq(a.R("__storageMode"), "indexeddb"); eq(a.reg.abriu, 2); eq(a.ls.apr_em, undefined);
+    });
+    await ta("so coube na copia de emergencia: a abertura seguinte usa ela, e o registro antigo vira ponto de restauracao", async ()=>{
+      const a = aparelho({ dados:new Map([["estado", est("ANTES")]]), falhas:9, soEscrita:true });
+      eq(await a.set(est("DEPOIS")), true); eq(a.R("__storageMode"), "localstorage"); ok(a.ls.apr_em); eq(nome(a.dados.get("estado")), "ANTES");
+      const b = aparelho({ dados:a.dados, ls:a.ls }); eq(nome(await b.R("dbGet()")), "DEPOIS"); eq(nome(b.dados.get("pontos")[0].dados), "ANTES");
+      eq(await b.set(est("DEPOIS")), true); eq(b.ls.apr_em, undefined, "a marca some quando o banco volta"); eq(nome(b.dados.get("estado")), "DEPOIS");
+      const c = aparelho({ dados:b.dados, ls:Object.assign({}, b.ls, { apr:JSON.stringify(est("VELHA")) }) }); eq(nome(await c.R("dbGet()")), "DEPOIS", "sem a marca, a copia velha nao vale");
+    });
+    await ta("banco que nao abre, mas a emergencia e a mais nova: abre com ela, sem travar", async ()=>{
+      const a = aparelho({ falhas:99, ls:{ apr:JSON.stringify(est("MAIS NOVA")), apr_em:"1", banco_ok:"1" } });
+      eq(nome(await a.R("dbGet()")), "MAIS NOVA"); eq(a.R("__leituraDegradada"), false);
+    });
+    await ta("sessao que abriu mal nunca vira 'a mais nova', nem com o banco fora do ar", async ()=>{
+      const d = new Map([["estado", est("BOM")]]), a = aparelho({ dados:d, falhas:99 }); eq(await a.R("dbGet()"), null); eq(a.R("__leituraDegradada"), true);
+      await a.set({ projetos:[], projetosSimples:[] }); eq(a.ls.apr_em, undefined, "marcou a copia vazia como a mais nova");
+      const b = aparelho({ dados:d, ls:a.ls }); eq(nome(await b.R("dbGet()")), "BOM");
+    });
+    await ta("armazenamento cheio: nao insiste, e diz que nao salvou", async ()=>{
+      const a = aparelho({ falhas:99, tipo:"QuotaExceededError", lsCheio:true }); await a.set(est("X")); eq(a.reg.tx, 3, "duas leituras da lista de fotos e UMA gravacao"); eq(a.R("__storageMode"), "memoria"); eq(a.ls.apr_em, undefined);
+    });
+    await ta("lista de fotos que falhou nao vira 'foto perdida' nem fica guardada", async ()=>{
+      const comFoto = ()=> new Map([["foto:f1", "data:image/jpeg;base64,AA"], ["estado", { projetos:[], projetosSimples:[{ id:"p", areas:[{ id:"a", maquinas:[{ id:"m", fotoGeral:"idbfoto:f1", tarefas:[] }] }] }] }]]);
+      const a = aparelho({ dados:comFoto(), falhasLista:2 }), e = await a.R("dbGet()"); eq(JSON.stringify(e).indexOf("__fotosPerdidas"), -1); eq(a.R("__fotosNoBanco"), null);
+      const b = aparelho({ dados:comFoto(), falhasLista:1 }); await b.R("dbGet()"); eq(b.R("__fotosNoBanco.has('f1')"), true, "na segunda tentativa a lista vem");
+      const c = aparelho({ dados:comFoto() }); c.dados.delete("foto:f1"); ok(JSON.stringify(await c.R("dbGet()")).indexOf("__fotosPerdidas") > 0, "foto que sumiu de verdade continua marcada");
+    });
+    await ta("conexao preparada: queda solta a conexao; cancelamento conta como falha, uma vez so", async ()=>{
+      const cx = vm.createContext({ console }); vm.runInContext("var __db = null;" + funcao("dbSoltarConexao") + funcao("dbPreparar"), cx);
+      let quebra = false; const ouv = {}; const base = { transaction(){ if(quebra) throw Object.assign(new Error("x"), { name:"InvalidStateError" }); return { addEventListener(n, f){ ouv[n] = f; } }; }, close(){} };
+      cx.__b = base; vm.runInContext("__db = dbPreparar(__b)", cx); const db = cx.__db; let n = 0;
+      const tx = db.transaction("a"); tx.onerror = ()=>{ n++; }; ouv.abort({}); eq(n, 1);
+      const tx2 = db.transaction("a"); tx2.onerror = ()=>{ n++; }; ouv.error({}); tx2.onerror(); ouv.abort({}); eq(n, 2);
+      quebra = true; try{ db.transaction("a"); }catch(e){} eq(cx.__db, null); cx.__db = db; db.onclose(); eq(cx.__db, null);
+    });
+    await ta("edicao feita durante a gravacao continua pendente; emergencia tambem", async ()=>{
+      const cx = vm.createContext({ Promise, console }); let selo = [];
+      cx.setSaveChip = (e)=> selo.push(e); vm.runInContext(`var STATE = {}, __saveTimer = null, __salvamentoPendente = true, __ultimoErroSalvar = false, __storageMode = "indexeddb", __edicaoGeracao = 1, durante = false, modo = "indexeddb";
+        function clearTimeout(){} async function dbSet(){ if(durante) __edicaoGeracao++; __storageMode = modo; return true; } function sincronizarIncrementalNaPasta(){} function sincronizarIncrementalOneDrive(){} function ehComputadorDeMesa(){ return true; } function temIndexedDB(){ return true; }` + funcao("persistir"), cx);
+      const roda = async (c)=>{ selo = []; await vm.runInContext(c + "; persistir()", cx); return vm.runInContext("__salvamentoPendente", cx); };
+      eq(await roda("__salvamentoPendente = true"), false); eq(selo.pop(), "salvo");
+      eq(await roda("__salvamentoPendente = true; durante = true"), true); eq(selo.indexOf("salvo"), -1);
+      eq(await roda('__salvamentoPendente = true; durante = false; modo = "localstorage"'), true);
+    });
+  })();
+
+  console.log("\n[t273] varredura: duas abas abertas");
+  await (async ()=>{
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    const canais = new Set(), ls = {}, dorme = (ms)=> new Promise(r=> setTimeout(r, ms));
+    class Canal { constructor(){ canais.add(this); } postMessage(m){ const d = JSON.parse(JSON.stringify(m)); canais.forEach(c=>{ if(c !== this) setTimeout(()=>{ if(canais.has(c) && c.onmessage) c.onmessage({ data:d }); }, 1); }); } close(){ canais.delete(this); } }
+    const bloco = trecho("const ABA_ID = ", "function abaTelaParada(");
+    function aba(op){
+      op = op || {}; const reg = { recarregou:0, gravou:0 }, ss = {}, ouv = {};
+      const cx = vm.createContext({ console, setTimeout, clearTimeout, Promise, Date, Math, String, JSON, reg, op, BroadcastChannel: op.semCanal ? undefined : Canal,
+        localStorage:{ getItem:(k)=> k in ls ? ls[k] : null, setItem:(k, v)=>{ ls[k] = String(v); }, removeItem:(k)=>{ delete ls[k]; } }, sessionStorage:{ setItem:(k, v)=>{ ss[k] = v; } },
+        location:{ reload(){ reg.recarregou++; } }, window:{ addEventListener:(n, f)=>{ ouv[n] = f; } }, document:{ addEventListener:(n, f)=>{ ouv[n] = f; } } });
+      vm.runInContext(`var STATE = {}, __lendoEstado = false, __leituraDegradada = false, __draftEntity = null, __saveTimer = null, __storageMode = "indexeddb"; async function gravarDraftPersistente(){} async function dbSet(){ reg.gravou++; return !op.naoGrava; }` + bloco, cx);
+      return { cx, reg, ss, ouv, R:(c)=> vm.runInContext(c, cx) };
+    }
+    await ta("a primeira aba assume; a segunda para e nao segue adiante", async ()=>{
+      const a = aba(); await a.R("abaGarantirUnica()"); eq(a.R("__abaDona"), true); eq(ls.apr_campo_aba_dona, a.R("ABA_ID"));
+      const b = aba(); let seguiu = false; b.R("abaGarantirUnica()").then(()=>{ seguiu = true; }); await dorme(420);
+      eq(seguiu, false); eq(b.reg.recarregou, 1); ok(b.ss.apr_campo_aba_parada.indexOf('"aba"') > 0); eq(b.R("__abaDona"), false); eq(b.R("abaAindaDona()"), false); eq(a.R("abaAindaDona()"), true);
+      const c = aba(); eq(await c.R('abaPerguntar("assumir", 900)'), "cedi"); eq(a.reg.gravou, 1, "salvou antes de ceder"); eq(a.reg.recarregou, 1); eq(a.R("abaAindaDona()"), false);
+    });
+    await ta("quem nao conseguiu salvar nao cede", async ()=>{
+      canais.clear(); const a = aba({ naoGrava:true }); await a.R("abaGarantirUnica()"); const b = aba(); eq(await b.R('abaPerguntar("assumir", 900)'), "nao"); eq(a.reg.recarregou, 0); eq(a.R("abaAindaDona()"), true);
+    });
+    await ta("aba parada no fundo percebe que perdeu a vez quando volta", async ()=>{
+      canais.clear(); const a = aba(); await a.R("abaGarantirUnica()"); ls.apr_campo_aba_dona = "outra"; a.ouv.visibilitychange(); eq(a.reg.recarregou, 1); eq(a.R("abaAindaDona()"), false);
+    });
+    await ta("navegador sem canal entre abas abre normalmente", async ()=>{ canais.clear(); const a = aba({ semCanal:true }); await a.R("abaGarantirUnica()"); eq(a.R("__abaDona"), true); });
+    t("o quadro escondido do login e a aba parada interrompem o programa antes de qualquer rotina", ()=>{
+      const i = HTML.indexOf("APR: programa parado de propósito nesta aba"); ok(i > 0 && i < HTML.indexOf("\nlet STATE =") && i < HTML.indexOf("\nfunction dbOpen(")); eq(HTML.split("APR: programa parado de propósito").length, 2);
+    });
+  })();
+
+  console.log("\n[t274] varredura: Linhas de Vida no backup, mover, listas que faltam e avisos");
+  {
+    const metodo = (nome)=>{
+      const m = new RegExp("\\n  (?:async )?" + nome + "\\(").exec(HTML); if(!m) throw new Error("metodo nao encontrado: " + nome);
+      const i = m.index + 3, linha = HTML.slice(i, HTML.indexOf("\n", i)); if(/\},$/.test(linha)) return linha.slice(0, -1); return HTML.slice(i, HTML.indexOf("\n  }", i) + 4);
+    };
+    const cx = vm.createContext({ console, Date, Math, JSON, Map, Set });
+    vm.runInContext(`var STATE = { projetosSimples:[], exclusoesConfirmadas:{}, checklists:{ sync:{ removidos:{} } } }; const CHK_ALT_CAMPO = "versoesAlternativas"; function chkSyncSementeIntocada(e){ return e.obj.semente === true; }`, cx);
+    const puxar = (n, vistos)=>{ if(vistos.has(n)) return; vistos.add(n); vm.runInContext(funcao(n), cx); };
+    const V = new Set(); ["clonarCompartilhandoFotos","chkSyncSemCampo","chkSyncSig","chkSyncInserir","chkAltConteudo","chkAltSig","chkAltEntrada","chkAltUnir","chkAltAdicionar","garantirListasDoEstado","chkImportarPrevia","importacaoExcluidos","lapideGuardada"].forEach(n=> puxar(n, V));
+    /* dependencias de baixo nivel das assinaturas: entram conforme o contexto reclama */
+    const comDeps = (fn)=>{ for(let i = 0; i < 40; i++){ try{ return fn(); }catch(e){ const m = /^(\w+) is not defined$/.exec(e.message || ""); if(!m) throw e; let ok2 = false; try{ puxar(m[1], V); ok2 = true; }catch(e2){} if(!ok2){ try{ vm.runInContext(constante(m[1]).replace(/^const /, "var "), cx); }catch(e3){ const k = new RegExp("\\n(?:const|let) " + m[1] + "\\s*=\\s*([^;\\n]+);").exec(HTML); if(!k) throw e; vm.runInContext("var " + m[1] + " = " + k[1] + ";", cx); } } } } throw new Error("dependencias demais"); };
+    const lin = (id, nome, ts, x)=> Object.assign({ id, nome, atualizadoEm:ts, modeloSnapshot:[], itens:[], secoesNA:[] }, x || {});
+    const arv = (linhas, x)=> ({ modelos:[], inspetores:[], projetos:[Object.assign({ id:"P", empresa:"Cliente", atualizadoEm:10, setores:[{ id:"S", nome:"Setor", atualizadoEm:10, linhas }] }, x || {})] });
+    const prev = (l, a)=>{ cx.__l = l; cx.__a = a; return comDeps(()=> vm.runInContext("chkImportarPrevia(__l, __a)", cx)); };
+    const linhasDe = (r)=> r.ns.projetos.flatMap(p=> p.setores).flatMap(s=> s.linhas);
+    t("importar backup traz de volta projeto, setor e linhas de vida que faltam, sem mexer na origem", ()=>{
+      const l = { modelos:[], projetos:[], inspetores:[] }, a = arv([lin("A", "a", 5), lin("B", "b", 5)]), jl = JSON.stringify(l), ja = JSON.stringify(a), r = prev(l, a);
+      eq(r.add, 4); eq(linhasDe(r).map(x=> x.id).sort().join(), "A,B"); eq(JSON.stringify(l), jl); eq(JSON.stringify(a), ja); eq(r.porTipo.linha, 2);
+    });
+    t("importar: vale o mais novo, a versao daqui fica guardada na linha, e igual nao conta como mudanca", ()=>{
+      const r = prev(arv([lin("A", "velha daqui", 5), lin("B", "nova daqui", 50), lin("C", "igual", 5), lin("D", "so aqui", 5)], { docProximoSeq:9 }), arv([lin("A", "nova do arquivo", 40), lin("B", "velha do arquivo", 6), lin("C", "igual", 5)], { docProximoSeq:4 }));
+      const p = (id)=> linhasDe(r).find(x=> x.id === id); eq(p("A").nome, "nova do arquivo"); eq(p("A").versoesAlternativas.length, 1); eq(p("A").versoesAlternativas[0].linha.nome, "velha daqui"); eq(p("B").nome, "nova daqui"); ok(p("D")); eq(linhasDe(r).length, 4);
+      eq(r.upd, 1); eq(r.guardadas, 1); eq(r.add, 0); eq(r.ns.projetos[0].docProximoSeq, 9, "numero de documento nao volta para tras");
+    });
+    t("importar: linha que aqui esta em outro setor nao e duplicada", ()=>{
+      const aqui = arv([]); aqui.projetos[0].setores.push({ id:"S2", nome:"Outro", atualizadoEm:10, linhas:[lin("A", "a", 5)] }); const r = prev(aqui, arv([lin("A", "a", 5)])); eq(linhasDe(r).length, 1); eq(r.add, 0);
+    });
+    t("importar: arquivo incompleto (sem listas) nao derruba a previa", ()=>{ const r = prev({}, { projetos:[{ id:"P" }, null], modelos:[{ id:"M" }] }); eq(r.ns.projetos.length, 1); eq(r.ns.modelos.length, 1); });
+    t("importar: itens excluidos neste trabalho sao avisados, nos dois modulos", ()=>{
+      const r = prev({ modelos:[], projetos:[] }, arv([lin("A", "a", 5), lin("B", "b", 500)])); vm.runInContext('STATE.checklists.sync.removidos = { A:100, B:100 }; STATE.exclusoesConfirmadas = { "maquina:M":100, "maquina:N":100, "maquina:K":100 }; STATE.projetosSimples = [{ id:"p", areas:[{ id:"a", maquinas:[{ id:"K", atualizadoEm:1, tarefas:[] }] }] }]', cx);
+      cx.__r = r; cx.__n = [{ id:"p", areas:[{ id:"a", maquinas:[{ id:"M", atualizadoEm:5, tarefas:[] }, { id:"N", atualizadoEm:500, tarefas:[] }, { id:"K", atualizadoEm:1, tarefas:[] }] }] }]; eq(comDeps(()=> vm.runInContext("importacaoExcluidos(__n, __r)", cx)).map(o=> o.id).join(), "M,A");
+      const c = metodo("confirmarImportacaoBackup"); ok(c.indexOf("if(pv.manterExcluidos) pv.excluidos.forEach") > 0); eq(c.indexOf("STATE.checklists ="), -1, "o registro da sincronizacao nao e trocado");
+    });
+    t("registro sem lista de filhos ganha a lista vazia; registro completo fica identico", ()=>{
+      const G = (o)=>{ cx.__g = o; return comDeps(()=> vm.runInContext("garantirListasDoEstado(__g)", cx)); };
+      const e = G({ projetosSimples:[{ id:"p", areas:[null, { id:"a" }, { id:"b", maquinas:[{ id:"m", tarefas:[{ id:"t" }] }] }] }], checklists:{ projetos:[{ id:"q", setores:[{ id:"s", linhas:[{ id:"l" }] }] }], modelos:[{ id:"x" }] } });
+      eq(e.projetosSimples[0].areas.length, 2); eq(e.projetosSimples[0].areas[1].maquinas[0].tarefas[0].riscos.length, 0); eq(e.checklists.projetos[0].setores[0].linhas[0].itens.length, 0); eq(e.checklists.modelos[0].secoes.length, 0);
+      const c = { projetosSimples:[mkProjeto()] }, j = JSON.stringify(c); G(c); eq(JSON.stringify(c), j); G({}); G({ projetosSimples:null });
+    });
+    const M = (st, sel)=>{
+      const m = vm.createContext({ console, Date, Set }); m.STATE = { projetosSimples:[st] }; m.reg = { avisos:[] };
+      vm.runInContext(`var __selMode = null, OUTRO = "x"; function toast(x){ reg.avisos.push(x); } function render(){} function go(){} function marcarAlterado(){ reg.alterou = (reg.alterou || 0) + 1; } function registrarMovimento(){} function agoraSync(){ return 999; } function nomeMaquinaS(x){ return x.nome; } function valOuOutro(v){ return v; } function getCurrentProjetoSimples(){ return STATE.projetosSimples[0]; } const App = {};`, m);
+      ["todasAreasSimples","todasMaquinasSimples","todasTarefasSimples","marcarSubarvoreMaquinaAlterada","marcarSubarvoreTarefaAlterada","buscarAreaSimplesPorId","buscarMaquinaSimplesPorId","buscarTarefaSimplesPorId"].forEach(n=> vm.runInContext(funcao(n), m));
+      ["moverNaoAchou","executarMoverMaquinaS","executarMoverTarefaS","executarMoverRiscoS","executarMoverSelecionados"].forEach(n=> vm.runInContext("App." + n + " = function " + metodo(n), m)); return m;
+    };
+    const mundo = ()=>({ id:"p", areas:[{ id:"a1", nome:"1", maquinas:[{ id:"m1", nome:"1", tarefas:[{ id:"t1", riscos:[{ id:"r1" }, { id:"r2" }] }, { id:"t2", riscos:[] }] }, { id:"m2", nome:"2", tarefas:[] }] }, { id:"a2", nome:"2", maquinas:[] }] });
+    t("mover com item ou destino que sumiu nao tira nada do lugar", ()=>{
+      const m = M(mundo()), j = JSON.stringify(m.STATE);
+      ['App.executarMoverMaquinaS("sumiu","a1","a2")','App.executarMoverMaquinaS("m1","a1","sumiu")','App.executarMoverTarefaS("sumiu","m1","m2")','App.executarMoverTarefaS("t1","m1","sumiu")','App.executarMoverRiscoS("sumiu","t1","t2")','App.executarMoverRiscoS("r1","t1","sumiu")',
+       '__selMode = { tipo:"maquinaS", ids:new Set(["m1"]), ctx:{ areaSId:"a1" } }; App.executarMoverSelecionados("sumiu")'].forEach(c=>{ vm.runInContext(c, m); eq(JSON.stringify(m.STATE), j, c); });
+      eq(m.reg.avisos.length, 7); eq(m.reg.alterou, undefined);
+    });
+    t("mover varios de uma vez carimba cada item e o que esta dentro, como mover um", ()=>{
+      const m = M(mundo()); vm.runInContext('__selMode = { tipo:"maquinaS", ids:new Set(["m1","m2"]), ctx:{ areaSId:"a1" } }; App.executarMoverSelecionados("a2")', m); const d = m.STATE.projetosSimples[0].areas[1].maquinas;
+      eq(d.map(x=> x.id).join(), "m1,m2"); eq(d[0].atualizadoEm, 999); eq(d[0].tarefas[0].atualizadoEm, 999); eq(d[0].tarefas[0].riscos[0].atualizadoEm, 999);
+      vm.runInContext('__selMode = { tipo:"riscoS", ids:new Set(["r2"]), ctx:{ tarefaSId:"t1" } }; App.executarMoverSelecionados("t2")', m); eq(d[0].tarefas[1].riscos[0].id, "r2");
+    });
+    t("nome do risco igual a um da lista nao apaga a descricao digitada", ()=>{
+      const d = vm.createContext({}); vm.runInContext('function sugestoesNomeRisco(){ return [{ nome:"A", desc:"texto da lista" }]; }' + funcao("descricaoPodeSerTrocada"), d); const p = (r)=>{ d.__r = r; return vm.runInContext("descricaoPodeSerTrocada(__r)", d); };
+      eq(p({ descricao:"o que escrevi" }), false); eq(p({ descricao:"" }), true); eq(p({ descricao:"texto da lista" }), true); eq(p({ descricao:"montada", descricaoAuto:"montada" }), true); ok(metodo("onDraftNomeRiscoInput").indexOf("if(sugestao && descricaoPodeSerTrocada(__draftEntity))") > 0);
+    });
+    t("acao que falha por dentro avisa, so depois de um toque, e fica no diagnostico", ()=>{
+      const a = []; const e = vm.createContext({ Date, String }); e.toast = (m)=> a.push(m); vm.runInContext("var __errosInternos = [], __ultimoToqueEm = 0, __abaCedida = false;" + funcao("registrarErroInterno"), e); const r = (x)=>{ e.__e = x; vm.runInContext("registrarErroInterno(__e)", e); };
+      r(new Error("de fundo")); eq(a.length, 0); vm.runInContext("__ultimoToqueEm = Date.now()", e); r(new Error("quebrou")); eq(a.length, 1); r(Object.assign(new Error("x"), { name:"AbortError" })); r(new Error("Failed to fetch")); eq(a.length, 1);
+      for(let i = 0; i < 40; i++) r(new Error("n" + i)); eq(vm.runInContext("__errosInternos.length", e), 20); ok(funcao("onedriveDiagnosticoTexto").indexOf("__errosInternos.slice(-10)") > 0);
+    });
+    t("Linhas de Vida avisam quando nao salvou e quando a sessao do OneDrive expirou", ()=>{
+      const f = vm.createContext({ navigator:{ onLine:true } }); vm.runInContext("var __ultimoErroSalvar = true, __onedriveSessaoExpirada = false, conta = { email:'x' }; function ic(){ return ''; } function getOneDriveConta(){ return conta; } function chkPendentesContagem(){ return 3; } function chkFotosPendentesContagem(){ return 0; }", f);
+      const h = ()=>{ for(let i = 0; i < 12; i++){ try{ return vm.runInContext("chkFaixaHtml()", f); }catch(e){ const m = /^(\w+) is not defined$/.exec(e.message || ""); if(!m) throw e; try{ vm.runInContext(funcao(m[1]), f); }catch(e2){ vm.runInContext("var " + m[1] + " = { em:0 };", f); } } } };
+      vm.runInContext(funcao("chkFaixaHtml"), f); const s = h(); ok(s.indexOf("Não foi possível salvar") > 0 && s.indexOf("App.tentarSalvarNovamente()") > 0);
+      ok(funcao("chkFaixaHtml").indexOf('A sessão do OneDrive expirou') > 0 && funcao("chkFaixaHtml").indexOf("App.onedriveConectar()") > 0); ok(funcao("setSaveChip").indexOf('if(estado !== "salvando") chkFaixaErroSalvar();') > 0);
     });
   }
 
