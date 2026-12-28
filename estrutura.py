@@ -96,6 +96,40 @@ def _desfaz259(s):
 def _desfaz251(s):
     return _desfaz251_so(_desfaz262(s))
 
+def _sem269(t):
+    """28/12/2026: caminho "Na nuvem" da fila da IA. Desfaz exatamente o que entrou; qualquer outra mudanca continua reprovando."""
+    for _n, _o in [
+        (""".ia-onde{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 10px;font-size:12.5px;color:var(--ink-dim);}
+.ia-onde span{margin-right:2px;}
+.ia-onde button:not(.info-btn){min-height:36px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:9px;background:none;color:var(--ink-dim);font-weight:700;font-size:12.5px;}
+.ia-onde button.active{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent;}
+@media(max-width:520px){.ia-onde span{flex:1 1 100%;}.ia-onde button:not(.info-btn){flex:1;min-height:42px;}}
+#iaNuvemChave{width:100%;background:var(--surface);border:1.5px solid var(--line-strong);border-radius:var(--radius-sm);padding:11px 12px;font-size:16px;}
+""", ""),
+        ("const nuvem = iaNuvemCfg().ligada, leve = !nuvem && celularSoEnvia();", "const leve = celularSoEnvia();"),
+        ("""  if(nuvem){
+    const faltam = iaNuvemFotosQueFaltam(grupos);
+    if(!iaNuvemConfirmar(fotos.files.reduce((t, f)=> t + f.data.length, 0) + 100000 * grupos.length, faltam)) return { n:0, bytes:0, cancelado:true };
+  }
+""", ""),
+        ("""  const arq = ped.id + "." + ext, nuvem = iaNuvemCfg().ligada;
+  const manda = async (b, nome)=>{
+    if(nuvem) await iaNuvemGravar("Pedidos", b, nome);
+    else if(!(await onedriveEnviarBlob(IA_FILA_PASTA + "/Pedidos", b, nome))) throw new Error(__ultimoMotivoFalhaEnvio || "o envio não terminou");
+  };
+  await manda(blob, arq);
+""", """  const arq = ped.id + "." + ext;
+  if(!(await onedriveEnviarBlob(IA_FILA_PASTA + "/Pedidos", blob, arq))) throw new Error(__ultimoMotivoFalhaEnvio || "o envio não terminou");
+"""),
+        ("""  if(nuvem) ped.via = "nuvem";
+  await manda(new Blob([JSON.stringify(ped)], { type:"application/json" }), ped.id + ".json");
+""", """  if(!(await onedriveEnviarBlob(IA_FILA_PASTA + "/Pedidos", new Blob([JSON.stringify(ped)], { type:"application/json" }), ped.id + ".json"))) throw new Error(__ultimoMotivoFalhaEnvio || "o envio não terminou");
+"""),
+    ]:
+        t = t.replace(_n, _o)
+    return t
+
+
 def _sem267(s):
     # 28/12/2026 (varredura): desfaz as guardas do mover, a edicao feita durante a gravacao e a linha de estilo da faixa de erro
     for _n, _o in [("    const idx = origem && destino ? origem.riscos.findIndex(r=>r.id===riscoId) : -1;\n    if(idx < 0){ App.moverNaoAchou(); return; }\n", "    const idx = origem.riscos.findIndex(r=>r.id===riscoId);\n"),
@@ -6822,7 +6856,7 @@ chk("o campo de cadastro (fora da revisao) nao ganhou nada",
     _so_funcao(novo, "blocoMedidaPropostaHtml") == _so_funcao(orig, "blocoMedidaPropostaHtml")
     and _so_funcao(novo, "blocoPLrHtml") == _so_funcao(orig, "blocoPLrHtml"))
 chk("nenhum CSS mudou (usa as classes de ajuda que ja existiam)",
-    _sem267(_desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(novo[:novo.index("</style>")])))))))) == _sem267(_desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(orig[:orig.index("</style>")])))))))))
+    _sem267(_desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(_sem269(novo[:novo.index("</style>")]))))))))) == _sem267(_desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(_sem269(orig[:orig.index("</style>")]))))))))))
 
 print("\n=== 238. APLICAR EM VARIOS: SUGESTAO IGUAL SEM DECISAO NAO ESCONDE O ITEM (10/12/2026) ===")
 _PARES238 = [('      atual: String(laudoTextoFinal(o, campo) || "").trim(),\n      linha: o\n    });', '      atual: String(laudoTextoFinal(o, campo) || "").trim(),\n      /* 10/12/2026: sem decisão, "atual" é só a sugestão da IA aguardando —\n         não conta como "já tem este mesmo texto" (caso da Centrífuga TRT200). */\n      decidido: ["ok", "edit", "no"].indexOf(laudoGet(o, campo).st || "") >= 0,\n      linha: o\n    });'), ('    a.mesmoTexto = !!a.atual && replicaNorm(a.atual) === tNorm;\n', '    const igual = !!a.atual && replicaNorm(a.atual) === tNorm;\n    a.mesmoTexto = igual && a.decidido !== false;\n    a.sugIgual = igual && a.decidido === false;\n'), ('        ${a.mesmoTexto\n          ? `<span class="rep-aviso rep-igual">Já tem este mesmo texto</span>`\n          : a.atual', '        ${a.mesmoTexto\n          ? `<span class="rep-aviso rep-igual">Já tem este mesmo texto</span>`\n          : a.sugIgual\n          ? `<span class="rep-aviso rep-igual">A sugestão da IA dele já é este texto — falta aplicar</span>`\n          : a.atual'), ('Quem já tem exatamente este texto fica nos demais, com o aviso "Já tem este mesmo texto".', 'Quem já tem exatamente este texto <b>aplicado</b> fica nos demais, com o aviso "Já tem este mesmo texto"; quem só tem a sugestão da IA igual, ainda sem aplicar, continua na lista para você aplicar.')]
@@ -7533,7 +7567,7 @@ print("\n=== 264. FOTOS DOS PEDIDOS ENVIADOS PELO CELULAR (27/12/2026) ===")
 chk("a pista da foto usa barra entre as pastas e o celular distingue 'ainda nao baixei' de 'sem foto'",
     'Array.isArray(a.pasta) ? a.pasta.join("/")' in _so_funcao(novo, "iaFilaPistasFotos") and _so_funcao(novo, "iaFilaFotosLeves").count("onedriveItemIncompletoDeFotos(") == 2)
 chk("o envio do pedido, a volta da resposta e a regra das fotos do app nao mudaram",
-    all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["iaFilaEnviarNR12", "iaFilaEnviarLinhas", "iaFilaGravarPedido", "iaFilaLerFoto", "onedriveItemIncompletoDeFotos", "baseIAFotosDosGrupos"]))
+    all(_so_funcao(novo, f) and _sem269(_so_funcao(novo, f)) == _sem269(_so_funcao(orig, f)) for f in ["iaFilaEnviarNR12", "iaFilaEnviarLinhas", "iaFilaGravarPedido", "iaFilaLerFoto", "onedriveItemIncompletoDeFotos", "baseIAFotosDosGrupos"]))
 
 print("\n=== 265. FOTOS POR AREA, A PEDIDO (27/12/2026) ===")
 _f265 = {f: _so_funcao(novo, f) for f in ["fotoPorBaixar", "fotosFaltamNaLista", "fotosAlvosPorArea", "fotosAreaMedirAgora", "fotosAreaBaixarAgora", "fotosAreaResultadoTexto", "fotosAreaBotaoHtml", "fotosAreaHtml", "fotosAreaRedesenhar"]}
@@ -7596,6 +7630,25 @@ chk("a foto da placa vai inteira: nada de reduzir antes de enviar",
 chk("as instrucoes explicam cada campo que o app importa",
     all("- " + c + ":" in _p268 for c in ["modelo", "marca", "numeroSerie", "anoFabricacao", "capacidade", "tensao", "tipoEquip"]))
 chk("o caminho por arquivo continua na tela", all(x in _corpoDe(novo, "screenSimplesConfigIA") for x in ["Dados de plaqueta por arquivo", "iaPlacaCartaoHtml()"]))
+
+print("\n=== 269. FILA DA IA PELA NUVEM, SEM O COMPUTADOR (28/12/2026) ===")
+_b269 = novo[novo.index('/* ---- Caminho "Na nuvem" (28/12/2026)'):novo.index("async function iaFilaProntoParaNuvem(){")]
+_f269 = novo[novo.index("INÍCIO DA FILA DA IA"):novo.index("/* FIM DA FILA DA IA */")]
+chk("a chave de acesso fica so no localStorage deste aparelho: nada de STATE, nuvem, backup ou registro na tela",
+    "STATE" not in _b269 and "console." not in _b269 and novo.count("IA_NUVEM_LOCAL") == 4 and novo.count("apr_ia_nuvem_v1") == 1 and "iaNuvem" not in _so_funcao(novo, "montarPacoteIA"))
+chk("nenhuma chave escrita no codigo publicado", not re.search(r"github_pat_\w|gh[pousr]_\w{20}", novo))
+chk("so fala com o repositorio da fila, nunca com o do app, e grava so no ramo da fila",
+    novo.count("https://api.github.com/") == 1 and 'const IA_NUVEM_REPO = "Mecsete/nr12-claude";' in _b269 and "branch:IA_NUVEM_RAMO" in _so_funcao(novo, "iaNuvemGravar") and _b269.count('"PUT"') == 1 and '"DELETE"' not in _b269 and '"PATCH"' not in _b269)
+_e269 = novo[novo.index("\n  async iaFilaEnviar(modulo){"):]; _e269 = _e269[:_e269.index("\n  },")]
+chk("confere que o repositorio esta fechado ANTES de enviar, e chama o Claude so depois",
+    0 < _e269.index("await iaNuvemConferir()") < _e269.index("await iaFilaEnviarNR12(andar)") < _e269.index("await iaNuvemChamar(novos)") and "private !== true" in _so_funcao(novo, "iaNuvemConferir"))
+chk("a leitura e o envio nao gravam nada nos dados de campo",
+    all(x not in _b269 for x in ["marcarAlterado(", "dbSet(", "persistir(", "objectStore(", "atualizadoEm", "onedriveApagar"]))
+chk("cada lista so esquece o que e do proprio caminho", 'if((o.via || "") !== via) return;' in _so_funcao(novo, "iaFilaLerDe"))
+chk("o motor de sincronizacao nao mudou uma virgula",
+    all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveEnviarBlob", "onedriveListarFilhos", "onedriveBaixarTexto", "onedriveObterToken", "listarItensSincronizaveisSimples", "celularSoEnvia", "receberSozinhoAqui"]))
+chk("importar continua pela mesma porta, com ponto de restauracao antes", _so_funcao(novo, "iaFilaImportarItens") == _so_funcao(orig, "iaFilaImportarItens"))
+chk("a escolha tem explicacao e exemplo na tela", all(x in _so_funcao(novo, "iaFilaCardHtml") for x in ["Onde o Claude trabalha", "App.iaNuvemAbrir()", "<b>Exemplo:</b> em viagem", "Only select repositories"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

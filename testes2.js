@@ -18195,12 +18195,16 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   }
 
   /* ================= t271 · FILA DA IA (26/12/2026) ================= */
+  let __bancadaFila = null;
+  /* corpo de uma ação do objeto App, tirado do arquivo entregue */
+  const metodoApp = (cab)=>{ const i = HTML.indexOf("\n  " + cab); if(i < 0) throw new Error("nao achei " + cab); const f = HTML.indexOf("\n  },", i); return HTML.slice(i, f) + "\n  }"; };
   console.log("\n=== t271 · fila da IA: enviar ao Claude e receber sem copiar arquivo ===");
   {
     const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
     const FNS = ["iaFilaDados","iaFilaGuardarLocal","iaFilaSituacao","iaFilaAbertos","iaFilaNovoId","iaFilaProntoParaNuvem","iaFilaLer","iaFilaSubirMarca","iaFilaMarcar","iaFilaGravarPedido",
       "iaFilaColuna","iaFilaLotes","onedriveItemIncompletoDeFotos","iaFilaPistasFotos","iaFilaLerFoto","iaFilaFotosLeves","iaFilaEnviarNR12","iaFilaEnviarLinhas","iaFilaBaixarArquivo","iaFilaGuardarLinhas","iaFilaMontarPrevia",
-      "iaFilaPreviaHtml","iaFilaImportarItens","iaFilaHa","iaFilaCardHtml","iaFilaHoraDeConferir"];
+      "iaFilaPreviaHtml","iaFilaImportarItens","iaFilaHa","iaFilaCardHtml","iaFilaHoraDeConferir",
+      "iaNuvemCfg","iaNuvemGuardarCfg","iaNuvemPedir","iaNuvemConferir","iaNuvemListar","iaNuvemGravar","iaNuvemBaixar","iaNuvemChamar","iaNuvemFotosQueFaltam","iaNuvemConfirmar","iaFilaOneDrivePronto","iaFilaLerDe"];   // 28/12/2026: caminho "Na nuvem"
     /* Uma nuvem (Map caminho -> bytes) para vários aparelhos. */
     const nuvemNova = ()=>({ arq:new Map(), n:0, cai:null, ordem:[] });
     const aparelho = (nuvem, o)=>{
@@ -18247,6 +18251,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       `, cx);
       vm.runInContext(constante("BASE_IA_COLUNAS"), cx);
       vm.runInContext('const IA_FILA_PASTA = "IA", IA_FILA_LOCAL = "f", IA_FILA_MAX_LINHAS = 40, IA_FILA_PARADA_MS = 3*3600000, IA_FILA_RECENTE_MS = 600000, IA_FILA_RELOGIO_MS = 60000; let __iaFila = { dados:null, ocupado:"", erro:"", previa:null, ajuda:false, leu:false };', cx);
+      vm.runInContext('const IA_NUVEM_LOCAL = "nv", IA_NUVEM_REPO = "dono/fila", IA_NUVEM_RAMO = "claude/fila", IA_NUVEM_MAX_PLACAS = 12, IA_NUVEM_LINK_CHAVE = "https://github.com/x"; localStorage.removeItem = (k)=> __ls.delete(k); function fmtBytes(b){ return Math.round(b) + " B"; }', cx);
       FNS.forEach(f=> vm.runInContext(funcao(f), cx));
       return { cx, o, ls, r:(js)=> vm.runInContext(js, cx) };
     };
@@ -18387,6 +18392,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     const pacoteP = (maquinas)=> JSON.stringify({ formato:"apr-plaqueta-v1", maquinas });
     const pedidosDe = (N)=> [...N.arq.keys()].filter(k=> /Pedidos\/.*\.json$/.test(k)).map(k=> JSON.parse(Buffer.from(N.arq.get(k).b).toString()));
     const zipsDe = (N)=> [...N.arq.keys()].filter(k=> /Pedidos\/.*\.zip$/.test(k)).map(k=> JSON.parse(Buffer.from(N.arq.get(k).b).toString()));
+    __bancadaFila = { aparelho, nuvemNova, areaDe, responder, COL, placas, maqP, projP };
     /* envia, responde e abre a conferência; devolve { A, id } com a prévia em __p */
     const voltaP = async (maquinas, resposta, o, antesDeAbrir)=>{
       const N = nuvemNova(), banco = {}; maquinas.forEach(m=>{ if(m.fotoPlaqueta) banco[m.fotoPlaqueta.slice(8)] = "data:" + m.id; });
@@ -18798,6 +18804,120 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const h = ()=>{ for(let i = 0; i < 12; i++){ try{ return vm.runInContext("chkFaixaHtml()", f); }catch(e){ const m = /^(\w+) is not defined$/.exec(e.message || ""); if(!m) throw e; try{ vm.runInContext(funcao(m[1]), f); }catch(e2){ vm.runInContext("var " + m[1] + " = { em:0 };", f); } } } };
       vm.runInContext(funcao("chkFaixaHtml"), f); const s = h(); ok(s.indexOf("Não foi possível salvar") > 0 && s.indexOf("App.tentarSalvarNovamente()") > 0);
       ok(funcao("chkFaixaHtml").indexOf('A sessão do OneDrive expirou') > 0 && funcao("chkFaixaHtml").indexOf("App.onedriveConectar()") > 0); ok(funcao("setSaveChip").indexOf('if(estado !== "salvando") chkFaixaErroSalvar();') > 0);
+    });
+  }
+
+  /* ================= t290 · FILA DA IA PELA NUVEM, SEM O COMPUTADOR (28/12/2026) ================= */
+  console.log("\n=== t290 · fila da IA na nuvem: repositorio privado, sem o computador ===");
+  {
+    const { aparelho, nuvemNova, areaDe, responder, COL, placas, maqP, projP } = __bancadaFila;
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    const CHAVE = "chave-de-ensaio-123";
+    /* GitHub de mentira: arvore, arquivos e issues, com as respostas que o de verdade da. */
+    const gitNovo = ()=>({ arq:new Map(), issues:[], privado:true, chave:CHAVE, chamadas:[], n:0, antes:null, semIssue:false });
+    const comNuvem = (A, G, ligada)=>{
+      const resp = (status, corpo, cab)=>({ status, ok:status >= 200 && status < 300, headers:{ get:(k)=> (cab || {})[k] || null }, json:async ()=> JSON.parse(Buffer.from(corpo).toString()), arrayBuffer:async ()=>{ const b = Buffer.from(corpo); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } });
+      const js = (status, o)=> resp(status, JSON.stringify(o)), velho = A.cx.fetch || vm.runInContext("fetch", A.cx);
+      A.cx.__git = async (u, op)=>{
+        const c = decodeURIComponent(u.replace("https://api.github.com/repos/dono/fila", "")); op = op || {}; G.chamadas.push((op.method || "GET") + " " + c);
+        if(A.o.semRede) throw new Error("Failed to fetch");
+        const f = G.antes && G.antes(op.method, c); if(f === "cai") throw new Error("Failed to fetch"); if(f && f.status) return resp(f.status, "{}", f.cab);
+        if((op.headers || {}).Authorization !== "Bearer " + G.chave) return js(401, {});
+        if(c === "") return js(200, { private:G.privado });
+        if(c.startsWith("/git/trees/claude/fila")) return js(200, { tree:[...G.arq].map(([k, v])=>({ path:k, type:"blob", sha:v.sha, size:v.b.length })) });
+        if(c === "/issues"){ if(G.semIssue) return js(404, {}); G.issues.push(JSON.parse(op.body)); return js(201, {}); }
+        const m = /^\/contents\/(IA\/[^?]+)/.exec(c);
+        if(op.method === "PUT"){ const o = JSON.parse(op.body); if(o.branch !== "claude/fila") throw new Error("ramo errado"); if(G.arq.has(m[1])) return js(422, {}); G.arq.set(m[1], { b:Buffer.from(o.content, "base64"), sha:"s" + (++G.n) }); return f === "perde" ? Promise.reject(new Error("Failed to fetch")) : js(201, {}); }
+        return G.arq.has(m[1]) ? resp(200, G.arq.get(m[1]).b) : js(404, {});
+      };
+      A.cx.__od = velho; A.cx.__conf = []; A.cx.__sim = true;
+      A.cx.setTimeout = (f)=> setTimeout(f, 0);
+      vm.runInContext('fetch = (u, op)=> String(u).startsWith("https://api.github.com/") ? __git(u, op) : __od(u, op); var confirm = (t)=>{ __conf.push(t); return __sim; }; var FileReader = class{ readAsDataURL(b){ b.arrayBuffer().then(x=>{ this.result = "data:x;base64," + __b64(x); this.onload(); }); } };', A.cx);
+      A.cx.__b64 = (x)=> Buffer.from(x).toString("base64");
+      A.r("iaNuvemGuardarCfg('" + CHAVE + "', " + (ligada !== false) + ")");
+      return A;
+    };
+    const respG = (G, id, estado, corpo, extra)=>{ const f = Object.assign({ v:1, id, estado, em:Date.now(), quem:"nuvem" }, extra || {}); if(corpo !== undefined){ f.arquivo = f.arquivo || id + ".xlsx"; f.tamanho = Buffer.byteLength(corpo); G.arq.set("IA/Respostas/" + f.arquivo, { b:Buffer.from(corpo), sha:"s" + (++G.n) }); } G.arq.set("IA/Respostas/" + id + ".json", { b:Buffer.from(JSON.stringify(f)), sha:"s" + (++G.n) }); };
+    /* o mesmo que App.iaFilaEnviar faz, extraido do arquivo entregue */
+    const enviar = async (A, modulo)=>{ A.cx.__toasts = []; vm.runInContext("var __App = { " + metodoApp("async iaFilaEnviar(modulo){") + ", async iaFilaTrabalhar(r, f){ await f(()=>{}); } }; var App = __App; function toast(t){ __toasts.push(t); } var getCurrentChkProjeto = ()=> null, chkRevSelecionadas = ()=> []; if(typeof getAreasSelecionadasExport === 'undefined') var getAreasSelecionadasExport = ()=> [];", A.cx); return vm.runInContext("App.iaFilaEnviar('" + modulo + "')", A.cx); };
+    const erroDe = async (p)=>{ try{ await p; return ""; }catch(e){ return e.message; } };
+
+    await ta("celular sem OneDrive e sem PC: envia com as fotos, chama uma vez, recebe e importa; encerra na nuvem", async ()=>{
+      const N = nuvemNova(), G = gitNovo(), A = comNuvem(aparelho(N, { nome:"a", celular:true, semConta:true, semToken:true, banco:{} }), G);
+      A.o.grupos = ()=> [areaDe(A, [3, 2], true), areaDe(A, [1], true)];
+      await enviar(A, "nr12"); eq(A.r("iaFilaAbertos('nr12').length"), 2); eq(N.arq.size, 0, "nada foi para o OneDrive");
+      const ks = [...G.arq.keys()]; ok(/Pedidos\/.*\.zip$/.test(ks[0]) && /Pedidos\/.*\.json$/.test(ks[1]), "pacote antes da ficha: " + ks.join());
+      eq(G.issues.length, 1, "um chamado por envio"); eq(G.issues[0].title, "Fila da IA"); ok(!/Empresa|Cidade|Area/.test(JSON.stringify(G.issues)), "issue sem nome de cliente");
+      eq(A.cx.__conf.length, 1, "celular pergunta antes de gastar dados"); ok(/Enviar cerca de/.test(A.cx.__conf[0]));
+      const id = A.r("iaFilaAbertos()[0].id"); respG(G, id, "em_analise"); ok((await A.r("iaFilaLer('respostas')")).ok); eq(A.r("iaFilaAbertos()[0].sit"), "em_analise");
+      respG(G, id, "pronta", JSON.stringify({ aplicados:7 })); await A.r("iaFilaLer('respostas')"); eq(A.r("iaFilaAbertos()[0].sit"), "pronta");
+      A.cx.__p = await A.r("iaFilaMontarPrevia(['" + id + "'])"); eq(A.r("__p[0].n"), 7); eq(A.r("__log.importados.length"), 0, "a previa nao grava");
+      eq((await A.r("iaFilaImportarItens(__p)")).ok, 1); ok(G.arq.has("IA/Marcas/" + id + ".json")); eq(A.r("iaFilaAbertos().length"), 1);
+      const B = comNuvem(aparelho(N, { nome:"b" }), G); await B.r("iaFilaLer()"); eq(B.r("iaFilaAbertos().length"), 1, "outro aparelho com a chave ve o que falta"); eq(B.r("iaFilaAbertos()[0].ped.via"), "nuvem");
+    });
+    await ta("a chave nunca sai do aparelho: nem pedido, nem chamado, nem STATE; e so vai no cabecalho", async ()=>{
+      const G = gitNovo(), A = comNuvem(aparelho(nuvemNova(), {}), G); A.o.grupos = ()=> [areaDe(A, [1], false)]; await enviar(A, "nr12");
+      const tudo = JSON.stringify([...G.arq.values()].map(v=> v.b.toString())) + JSON.stringify(G.issues) + G.chamadas.join() + A.r("JSON.stringify(STATE)") + A.r("JSON.stringify(iaFilaDados())"); ok(tudo.indexOf(CHAVE) < 0);
+    });
+    await ta("repositorio publico: para antes de mandar qualquer coisa", async ()=>{
+      const G = gitNovo(), A = comNuvem(aparelho(nuvemNova(), {}), G); G.privado = false; A.o.grupos = ()=> [areaDe(A, [1], false)];
+      ok(/está público: nada foi enviado/.test(await erroDe(enviar(A, "nr12")))); eq(G.arq.size, 0); eq(G.issues.length, 0); eq(A.r("iaFilaAbertos().length"), 0);
+    });
+    await ta("rede que falha: repete sozinho; confirmacao perdida nao duplica nem da erro", async ()=>{
+      const G = gitNovo(), A = comNuvem(aparelho(nuvemNova(), {}), G); A.o.grupos = ()=> [areaDe(A, [1], false)]; let k = 0;
+      G.antes = (m)=> m === "PUT" ? (++k === 1 ? "perde" : k === 3 ? { status:409 } : k === 4 ? { status:502 } : "") : ""; await enviar(A, "nr12");
+      eq([...G.arq.keys()].length, 2, "um pacote e uma ficha"); eq(G.issues.length, 1); eq(A.r("iaFilaAbertos().length"), 1);
+    });
+    await ta("internet cai no segundo de tres pedidos: o primeiro fica na fila e e chamado; nao sobra ficha sem pacote", async ()=>{
+      const G = gitNovo(), A = comNuvem(aparelho(nuvemNova(), {}), G); A.o.grupos = ()=> [1, 2, 3].map(()=> areaDe(A, [1], false)); let puts = 0;
+      G.antes = (m)=> m === "PUT" && ++puts > 2 ? "cai" : ""; const e = await erroDe(enviar(A, "nr12")); ok(/1 pedido já está na fila/.test(e), e);
+      eq(A.r("iaFilaAbertos().length"), 1); eq(G.issues.length, 1); eq(G.arq.size, 2);
+    });
+    await ta("chamado que falha avisa e pode ser repetido; o pedido nao se perde", async ()=>{
+      const G = gitNovo(), A = comNuvem(aparelho(nuvemNova(), {}), G); G.semIssue = true; A.o.grupos = ()=> [areaDe(A, [1], false)];
+      ok(/o Claude não foi chamado/.test(await erroDe(enviar(A, "nr12")))); const id = A.r("iaFilaAbertos()[0].id");
+      A.r("iaFilaDados().pedidos['" + id + "'].criadoEm = Date.now() - 11 * 60000"); const h = A.r("iaFilaCardHtml('nr12', 1)"); ok(/iaNuvemChamarDeNovo/.test(h)); ok(!/vigie a fila/.test(h), "na nuvem nao manda abrir o computador");
+      G.semIssue = false; await A.r("iaNuvemChamar(['" + id + "'])"); eq(G.issues.length, 1);
+    });
+    await ta("foto que este aparelho nao baixou: avisa quantas, nao vira 'sem foto', e cancelar nao envia nada", async ()=>{
+      const G = gitNovo(), A = comNuvem(aparelho(nuvemNova(), {}), G); let g;
+      A.o.grupos = ()=>{ g = areaDe(A, [3], true); const m = g.area.maquinas[0], r = m.tarefas[0].riscos; m.fotoGeral = null; m.__fotosOmitidas = true; r[0].foto = null; r[0].fotosOutras = []; r[0].__fotosOmitidas = true; r[1].foto = null; return [g]; };
+      A.cx.__sim = false; await enviar(A, "nr12"); eq(G.arq.size, 0); eq(G.issues.length, 0); eq(A.cx.__toasts.join(), "Nada foi enviado"); ok(/^Enviar[^]*2 itens têm foto que não está/.test(A.cx.__conf[0]), A.cx.__conf[0]);
+      A.cx.__sim = true; await enviar(A, "nr12"); const iF = COL(A.cx, "Fotos do risco"), iE = COL(A.cx, "Foto do equipamento"); eq(g.linhas[0][iF], "não disponível neste aparelho"); ok(g.linhas[1][iF] !== "não disponível neste aparelho", "a que nunca teve foto fica como estava"); eq(g.linhas[0][iE], "não disponível neste aparelho");
+    });
+    await ta("computador com todas as fotos envia sem perguntar", async ()=>{
+      const G = gitNovo(), A = comNuvem(aparelho(nuvemNova(), {}), G); A.o.grupos = ()=> [areaDe(A, [2], true)]; await enviar(A, "nr12"); eq(A.cx.__conf.length, 0); eq(G.issues.length, 1);
+    });
+    await ta("os dois caminhos convivem: trocar de lado nao esquece pedido nem marca no lugar errado", async ()=>{
+      const N = nuvemNova(), G = gitNovo(), A = comNuvem(aparelho(N, {}), G, false); A.o.grupos = ()=> [areaDe(A, [1], false)];
+      await enviar(A, "nr12"); eq(N.arq.size, 2, "desligada: segue pelo OneDrive"); eq(G.arq.size, 0); eq(G.issues.length, 0); const idP = A.r("iaFilaAbertos()[0].id");
+      A.r("iaNuvemGuardarCfg('" + CHAVE + "', true)"); await enviar(A, "nr12"); const idN = A.r("iaFilaAbertos().find(x=> x.ped.via === 'nuvem').id");
+      A.r("Object.values(iaFilaDados().pedidos).forEach(p=> p.gravadoAqui = 1)"); await A.r("iaFilaLer()"); eq(A.r("iaFilaAbertos().length"), 2, "a lista de um caminho nao apaga o do outro");
+      responder(N, idP, "pronta", JSON.stringify({ aplicados:1 })); respG(G, idN, "pronta", JSON.stringify({ aplicados:2 })); await A.r("iaFilaLer('respostas')"); eq(A.r("iaFilaAbertos().filter(x=> x.sit === 'pronta').length"), 2, "recebe dos dois");
+      A.r("iaNuvemGuardarCfg('" + CHAVE + "', false)"); A.cx.__p = await A.r("iaFilaMontarPrevia(['" + idP + "','" + idN + "'])"); eq(A.r("__p.map(x=> x.n + x.erro).join()"), "1,2"); eq((await A.r("iaFilaImportarItens(__p)")).ok, 2);
+      ok(N.arq.has("Apps/X/IA/Marcas/" + idP + ".json") && !N.arq.has("Apps/X/IA/Marcas/" + idN + ".json")); ok(G.arq.has("IA/Marcas/" + idN + ".json") && !G.arq.has("IA/Marcas/" + idP + ".json"));
+    });
+    await ta("sem rede: cancelar vale na hora e a marca sobe depois; leitura que falha nao apaga nada", async ()=>{
+      const G = gitNovo(), A = comNuvem(aparelho(nuvemNova(), {}), G); A.o.grupos = ()=> [areaDe(A, [1], false), areaDe(A, [1], false)]; await enviar(A, "nr12"); const id = A.r("iaFilaAbertos()[0].id");
+      A.o.semRede = true; await A.r("iaFilaMarcar('" + id + "', 'cancelado')"); eq(A.r("iaFilaAbertos().length"), 1); eq((await A.r("iaFilaLer()")).ok, false); eq(A.r("iaFilaAbertos().length"), 1);
+      A.o.semRede = false; ok((await A.r("iaFilaLer()")).ok); ok(G.arq.has("IA/Marcas/" + id + ".json"));
+      G.arq.get("IA/Marcas/" + id + ".json").b = Buffer.from("{}"); A.r("iaFilaDados().marcas['" + id + "'].porEnviar = true"); ok(await A.r("iaFilaSubirMarca('" + id + "')"), "encerrado antes por outro aparelho: nao fica tentando para sempre");
+    });
+    await ta("chave recusada, sem permissao e limite do GitHub dao recado claro; chave ruim nao toma o lugar da boa", async ()=>{
+      const G = gitNovo(), A = comNuvem(aparelho(nuvemNova(), {}), G); G.chave = "outra"; ok(/não vale mais/.test(await erroDe(A.r("iaNuvemConferir()")))); G.chave = CHAVE;
+      G.antes = ()=>({ status:403 }); ok(/não tem permissão/.test(await erroDe(A.r("iaNuvemListar()")))); G.antes = ()=>({ status:403, cab:{ "X-RateLimit-Remaining":"0" } }); ok(/pausa/.test(await erroDe(A.r("iaNuvemListar()")))); G.antes = null;
+      vm.runInContext("var __App2 = { " + metodoApp("async iaNuvemSalvar(){") + ", async iaFilaTrabalhar(r, f){ await f(()=>{}); } }; var App = __App2; function toast(){} var __val = ''; var document = { getElementById:()=>({ value:__val }) };", A.cx);
+      A.cx.__val = "ruim"; ok(await erroDe(A.r("App.iaNuvemSalvar()"))); eq(A.r("iaNuvemCfg().chave"), CHAVE); eq(A.r("iaNuvemCfg().ligada"), true);
+      A.r("iaNuvemGuardarCfg('', false)"); await erroDe(A.r("App.iaNuvemSalvar()")); eq(A.r("iaNuvemCfg().chave"), "", "sem chave boa, nada fica guardado"); A.cx.__val = " " + CHAVE + "\n"; await A.r("App.iaNuvemSalvar()"); eq(A.r("iaNuvemCfg().ligada"), true, "aceita colada com espaco");
+    });
+    await ta("plaquetas na nuvem: 12 por pedido, so as que tem a foto aqui, e o cartao diz onde trabalha", async ()=>{
+      const G = gitNovo(), banco = {}, ms = Array.from({ length:27 }, (_, i)=> maqP("m" + i, "Maq " + (100 + i))); ms.forEach((m, i)=>{ if(i !== 5) banco["fm" + i] = "data:x" + i; });
+      const A = comNuvem(placas(nuvemNova(), { areas:["a"], simples:[projP("p", ms)], banco, celular:true }), G); const r = await A.r("iaFilaEnviarPlacas()"); eq(r.n, 3); eq(A.r("iaFilaAbertos('plaqueta').map(x=> x.ped.itens).join()"), "9,9,8"); ok(/1 item tem foto que não está/.test(A.cx.__conf[0]));
+      ok(/Claude na nuvem lê/.test(A.r("iaFilaCardHtml('plaqueta', 3)"))); A.r("iaNuvemGuardarCfg('" + CHAVE + "', false)"); ok(/do seu computador lê/.test(A.r("iaFilaCardHtml('plaqueta', 3)")));
+      A.o.banco = {}; A.r("iaNuvemGuardarCfg('" + CHAVE + "', true)"); ok(/baixe as fotos da área/.test(await erroDe(A.r("iaFilaEnviarPlacas()"))));
+    });
+    await ta("quem nao usa a nuvem nao muda nada: nenhuma chamada ao GitHub", async ()=>{
+      const N = nuvemNova(), G = gitNovo(), A = comNuvem(aparelho(N, {}), G); A.r("iaNuvemGuardarCfg('', false)"); A.o.grupos = ()=> [areaDe(A, [1], true)]; await enviar(A, "nr12"); await A.r("iaFilaLer()"); await A.r("iaFilaLer('respostas')"); eq(G.chamadas.length, 0); eq(N.arq.size, 2);
     });
   }
 

@@ -64,6 +64,24 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 28/12/2026 20:44
+
+**"Enviar para o Claude" sem precisar do computador.** O cartão ganhou a escolha
+"Onde o Claude trabalha": no computador (como era) ou na nuvem.
+
+- Na nuvem, o pedido vai com as fotos para um repositório privado do GitHub e
+  chama o Claude de lá. O computador pode ficar desligado. Vale para os textos
+  da NR-12, as plaquetas e as Linhas de Vida.
+- Cada aparelho precisa de uma chave de acesso, colada uma vez. Ela fica só no
+  aparelho: não vai para o OneDrive nem para o backup.
+- No celular, o app mostra o tamanho antes de enviar e avisa quando falta foto
+  no aparelho. Sem a foto, o Claude responderia sem ver.
+- Antes de cada envio o app confere se o repositório continua privado. Se não
+  estiver, nada é enviado.
+- Internet que cai no meio não perde nem repete pedido. O que já subiu é
+  atendido, e há um botão para chamar o Claude de novo.
+- A sincronização, a importação e o caminho pelo computador não mudaram.
+
 ## 28/12/2026 11:56
 
 **O Claude lê as plaquetas, pelo mesmo caminho dos textos.** Em Laudo › IA ›

@@ -481,6 +481,12 @@ html[data-contraste="alto"] .checklist-item,html[data-contraste="alto"] .field i
 ins.rev-entra{background:#FFF59D;text-decoration:none;}
 del.rev-sai{color:#c62828;text-decoration:line-through;}
 .ia-fila-item{display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px 11px;border:1px solid var(--line-strong);border-radius:10px;font-size:13.5px;}
+.ia-onde{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 10px;font-size:12.5px;color:var(--ink-dim);}
+.ia-onde span{margin-right:2px;}
+.ia-onde button:not(.info-btn){min-height:36px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:9px;background:none;color:var(--ink-dim);font-weight:700;font-size:12.5px;}
+.ia-onde button.active{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent;}
+@media(max-width:520px){.ia-onde span{flex:1 1 100%;}.ia-onde button:not(.info-btn){flex:1;min-height:42px;}}
+#iaNuvemChave{width:100%;background:var(--surface);border:1.5px solid var(--line-strong);border-radius:var(--radius-sm);padding:11px 12px;font-size:16px;}
 .ia-fila-item.pronta{border-left:4px solid var(--ok, #2e7d32);}
 .ia-fila-item.erro,.ia-fila-item.parado{border-left:4px solid var(--danger, #c0392b);}
 .ia-fila-ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-dim);}
@@ -4063,7 +4069,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "28/12/2026 11:56";
+const APP_BUILD = "28/12/2026 20:44";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -38450,6 +38456,12 @@ function ativarZoomLightbox(lb){
    O contrato não cita o computador: uma tarefa na nuvem pode atender a mesma
    fila sem mudar o app.
 
+   DOIS CAMINHOS (28/12/2026). "No computador" é o de cima. "Na nuvem" grava as
+   mesmas três pastas num repositório PRIVADO do GitHub e abre uma issue, que
+   chama o Claude na nuvem: o computador pode ficar desligado. Cada pedido guarda
+   por onde foi (via), e um caminho nunca mexe no que é do outro. A chave de
+   acesso fica só neste aparelho: não vai para o STATE, o OneDrive nem o backup.
+
    O QUE SE SABE DA FILA fica no localStorage deste aparelho, e não no STATE:
    é só cópia do que está na nuvem e pode ser refeito a qualquer hora.
    ========================================================================= */
@@ -38494,7 +38506,116 @@ function iaFilaNovoId(quando, n){
   const x = quando || new Date(), p = (v)=> String(v).padStart(2, "0");
   return "" + x.getFullYear() + p(x.getMonth() + 1) + p(x.getDate()) + "-" + p(x.getHours()) + p(x.getMinutes()) + p(x.getSeconds()) + "-" + p(n || 1) + "-" + uid().slice(-5);
 }
+/* ---- Caminho "Na nuvem" (28/12/2026): as mesmas pastas, num repositório privado do GitHub ---- */
+const IA_NUVEM_LOCAL = "apr_ia_nuvem_v1";
+const IA_NUVEM_REPO = "Mecsete/nr12-claude";
+const IA_NUVEM_RAMO = "claude/fila";
+const IA_NUVEM_MAX_PLACAS = 12;            // a foto da plaqueta vai inteira: pedido menor passa melhor em rede de celular
+const IA_NUVEM_LINK_CHAVE = "https://github.com/settings/personal-access-tokens/new?name=App+NR12+fila&description=Fila+do+Claude+no+app+NR-12&expires_in=366&contents=write&issues=write";
+function iaNuvemCfg(){
+  let c = null;
+  try{ c = JSON.parse(localStorage.getItem(IA_NUVEM_LOCAL) || "null"); }catch(e){ c = null; }
+  const chave = String((c && c.chave) || "");
+  return { chave:chave, ligada:!!(chave && c.ligada) };
+}
+function iaNuvemGuardarCfg(chave, ligada){
+  try{
+    if(chave) localStorage.setItem(IA_NUVEM_LOCAL, JSON.stringify({ chave:chave, ligada:!!ligada })); else localStorage.removeItem(IA_NUVEM_LOCAL);
+    return true;
+  }catch(e){ return false; }
+}
+/* Uma chamada ao GitHub, com nova tentativa só para o que passa sozinho (rede, 409, 5xx, limite curto). */
+async function iaNuvemPedir(metodo, caminho, corpo, bruto){
+  const chave = iaNuvemCfg().chave;
+  if(!chave) throw new Error("Falta a chave de acesso da nuvem neste aparelho");
+  let motivo = "";
+  for(let i = 0; i < 4; i++){
+    if(!navigator.onLine) throw new Error("Sem internet agora");
+    let r = null, espera = 1500 * (i + 1);
+    try{
+      r = await fetch("https://api.github.com/repos/" + IA_NUVEM_REPO + caminho, { method:metodo, cache:"no-cache", body:corpo ? JSON.stringify(corpo) : undefined,
+        headers:Object.assign({ "Authorization":"Bearer " + chave, "Accept":"application/vnd.github" + (bruto ? ".raw" : "") + "+json" }, corpo ? { "Content-Type":"application/json" } : {}) });
+    }catch(e){ motivo = "A internet falhou no meio do caminho"; }
+    if(r){
+      if(r.ok || r.status === 404 || r.status === 422) return r;
+      if(r.status === 401) throw new Error("A chave de acesso da nuvem não vale mais: crie outra e cole de novo");
+      if(r.status === 403 || r.status === 429){
+        const s = Number(r.headers.get("Retry-After")) || 0;
+        if(r.status === 403 && !s && r.headers.get("X-RateLimit-Remaining") !== "0") throw new Error("A chave de acesso não tem permissão para gravar na fila: confira as permissões Contents e Issues");
+        if(s > 30 || !s) throw new Error("O GitHub pediu uma pausa: tente de novo em alguns minutos");
+        espera = s * 1000;
+      }
+      motivo = "O GitHub não respondeu (" + r.status + ")";
+    }
+    if(i < 3) await new Promise(ok=> setTimeout(ok, espera));
+  }
+  throw new Error(motivo + ": tente de novo");
+}
+/* Antes de mandar dado de cliente: a chave abre o repositório e ele continua FECHADO? */
+async function iaNuvemConferir(){
+  const r = await iaNuvemPedir("GET", "");
+  if(!r.ok) throw new Error("Esta chave não abre o repositório da fila: ao criar, escolha o repositório nr12-claude");
+  if((await r.json()).private !== true) throw new Error("O repositório da fila está público: nada foi enviado. Volte a deixá-lo privado antes de usar.");
+}
+/* As três pastas numa consulta só; sem novidade, o GitHub responde com quase nada. */
+async function iaNuvemListar(){
+  const r = await iaNuvemPedir("GET", "/git/trees/" + encodeURIComponent(IA_NUVEM_RAMO) + "?recursive=1");
+  if(!r.ok) throw new Error("A fila da nuvem não foi encontrada com esta chave");
+  const j = await r.json(), out = { pedidos:[], respostas:[], marcas:[] };
+  if(j.truncated) throw new Error("A fila da nuvem ficou grande demais: peça para esvaziá-la");
+  (j.tree || []).forEach(t=>{
+    const m = /^IA\/(Pedidos|Respostas|Marcas)\/([^/]+)$/.exec(t.path || "");
+    if(m && t.type === "blob") out[m[1].toLowerCase()].push({ nome:m[2], tamanho:Number(t.size) || 0, mod:t.sha, pasta:false });
+  });
+  return out;
+}
+async function iaNuvemGravar(sub, blob, nome){
+  const b64 = await new Promise((ok, no)=>{ const l = new FileReader(); l.onload = ()=> ok(String(l.result).split(",")[1] || ""); l.onerror = ()=> no(new Error("Não consegui ler o pacote neste aparelho")); l.readAsDataURL(blob); });
+  const r = await iaNuvemPedir("PUT", "/contents/IA/" + sub + "/" + encodeURIComponent(nome), { message:sub + "/" + nome, content:b64, branch:IA_NUVEM_RAMO });
+  if(r.ok){ contarDados("env", b64.length); return; }
+  if(r.status === 404) throw new Error("A chave de acesso não grava na fila: confira o repositório nr12-claude e a permissão Contents");
+  /* 422 = já existe: a tentativa anterior chegou e só a confirmação se perdeu. */
+  const la = (await iaNuvemListar())[sub.toLowerCase()].find(x=> x.nome === nome);
+  if(!la || (sub !== "Marcas" && la.tamanho !== blob.size)) throw new Error("O GitHub não aceitou o arquivo");
+}
+async function iaNuvemBaixar(sub, nome){
+  const r = await iaNuvemPedir("GET", "/contents/IA/" + sub + "/" + encodeURIComponent(nome) + "?ref=" + encodeURIComponent(IA_NUVEM_RAMO), null, true);
+  if(!r.ok) return null;
+  const buf = await r.arrayBuffer();
+  contarDados("rec", buf.byteLength);
+  return buf;
+}
+/* A issue é o chamado: é ela que põe o Claude da nuvem para trabalhar. Só os números dos pedidos, sem nome de cliente. */
+async function iaNuvemChamar(ids){
+  const r = await iaNuvemPedir("POST", "/issues", { title:"Fila da IA", body:"Processe a fila da IA.\n\nPedidos:\n" + ids.map(x=> "- " + x).join("\n") });
+  if(!r.ok) throw new Error("Os pedidos foram gravados, mas o Claude não foi chamado: confira a permissão Issues da chave e toque em Chamar de novo");
+}
+/* Na nuvem não existe a cópia do OneDrive: foto que este aparelho não baixou não é "sem foto". Devolve quantos itens vão sem a foto. */
+function iaNuvemFotosQueFaltam(grupos){
+  const iR = iaFilaColuna("ID_Risco"), iM = iaFilaColuna("ID_Maquina"), iF = iaFilaColuna("Fotos do risco"), iE = iaFilaColuna("Foto do equipamento"), FALTA = "não disponível neste aparelho";
+  const inc = new Set(), faltam = new Set();
+  grupos.forEach(g=> ((g.area && g.area.maquinas) || []).forEach(m=>{
+    if(!m.fotoGeral && onedriveItemIncompletoDeFotos("maquina", m)) inc.add("m" + m.id);
+    (m.tarefas || []).forEach(t=> (t.riscos || []).forEach(r=>{ if(!baseIAFotosDoRisco(r).length && onedriveItemIncompletoDeFotos("risco", r)) inc.add("r" + r.id); }));
+  }));
+  grupos.forEach(g=> g.linhas.forEach(row=>{
+    if(inc.has("r" + row[iR])) row[iF] = FALTA;
+    if(inc.has("m" + row[iM])) row[iE] = FALTA;
+    if(String(row[iF]).indexOf(FALTA) >= 0) faltam.add("r" + row[iR]);
+    if(String(row[iE]).indexOf(FALTA) >= 0) faltam.add("m" + row[iM]);
+  }));
+  return faltam.size;
+}
+/* Fotos gastam dados e tempo: no celular, e sempre que faltar foto, pergunta antes de enviar. */
+function iaNuvemConfirmar(bytes, faltam){
+  if(!faltam && ehComputadorDeMesa()) return true;
+  return confirm("Enviar cerca de " + fmtBytes(Math.round(bytes * 4 / 3)) + " para o Claude na nuvem?" + (faltam ? "\n\n" + faltam + (faltam === 1 ? " item tem foto que não está" : " itens têm foto que não está") + " neste aparelho: o Claude vai responder sem ver. Para ele ver, baixe as fotos da área antes." : ""));
+}
 async function iaFilaProntoParaNuvem(){
+  if(iaNuvemCfg().ligada) return navigator.onLine ? "" : "Sem internet agora";
+  return iaFilaOneDrivePronto();
+}
+async function iaFilaOneDrivePronto(){
   if(!getOneDriveConta()) return "Conecte o OneDrive em Configurações › Backup e sincronização";
   if(!navigator.onLine) return "Sem internet agora";
   if(!(await onedriveObterToken())) return "A sessão do OneDrive expirou: reconecte em Configurações";
@@ -38502,13 +38623,25 @@ async function iaFilaProntoParaNuvem(){
 }
 /* Lê a fila na nuvem. Três listagens (ou só a de `so`) e só os .json que mudaram. */
 async function iaFilaLer(so){
-  const falta = await iaFilaProntoParaNuvem();
+  const nv = iaNuvemCfg(), abertos = iaFilaAbertos();
+  /* O caminho em uso diz se deu certo. O outro só é olhado se ainda tiver o que receber. */
+  if(nv.ligada){
+    if(getOneDriveConta() && (so ? abertos.some(x=> x.ped.via !== "nuvem") : true)) await iaFilaLerDe("", so);
+    return iaFilaLerDe("nuvem", so);
+  }
+  if(nv.chave && (so ? abertos.some(x=> x.ped.via === "nuvem") : true)) await iaFilaLerDe("nuvem", so);
+  return iaFilaLerDe("", so);
+}
+async function iaFilaLerDe(via, so){
+  const falta = via ? (navigator.onLine ? "" : "Sem internet agora") : await iaFilaOneDrivePronto();
   if(falta) return { ok:false, motivo:falta };
   const d = iaFilaDados(), raiz = ONEDRIVE_PASTA_APP + "/" + IA_FILA_PASTA, agora = Date.now();
   const partes = [["marcas", "Marcas"], ["respostas", "Respostas"], ["pedidos", "Pedidos"]].filter(p=> !so || p[0] === so);
   let listas;
-  try{ listas = await Promise.all(partes.map(p=> onedriveListarFilhos(raiz + "/" + p[1]))); }
-  catch(e){ return { ok:false, motivo:"A nuvem não respondeu, tente de novo" }; }
+  try{
+    if(via){ const t = await iaNuvemListar(); listas = partes.map(p=> t[p[0]]); }
+    else listas = await Promise.all(partes.map(p=> onedriveListarFilhos(raiz + "/" + p[1])));
+  }catch(e){ return { ok:false, motivo:via ? (e && e.message) || "O GitHub não respondeu" : "A nuvem não respondeu, tente de novo" }; }
   for(let i = 0; i < partes.length; i++){
     const nome = partes[i][0], vistos = new Set(), ler = [];
     listas[i].forEach(a=>{
@@ -38522,21 +38655,24 @@ async function iaFilaLer(so){
     });
     for(let j = 0; j < ler.length; j += 4){
       await Promise.all(ler.slice(j, j + 4).map(async x=>{
-        const t = await onedriveBaixarTexto(raiz + "/" + partes[i][1] + "/" + x.arq);
+        let t = null;
+        if(via){ try{ const b = await iaNuvemBaixar(partes[i][1], x.arq); t = b && new TextDecoder("utf-8").decode(b); }catch(e){ return; } }
+        else t = await onedriveBaixarTexto(raiz + "/" + partes[i][1] + "/" + x.arq);
         if(!t) return;
         let o = null; try{ o = JSON.parse(t); }catch(e){ return; }   // gravação pela metade: fica para a próxima
-        if(o && typeof o === "object"){ d[nome][x.id] = o; d.mods[x.k] = x.ver; }
+        if(o && typeof o === "object"){ if(via) o.via = via; else delete o.via; d[nome][x.id] = o; d.mods[x.k] = x.ver; }
       }));
     }
     Object.keys(d[nome]).forEach(id=>{
       if(vistos.has(id)) return;
       const o = d[nome][id] || {};
+      if((o.via || "") !== via) return;                  // é do outro caminho: esta lista não sabe dele
       if(o.porEnviar || (agora - (Number(o.gravadoAqui) || 0)) < IA_FILA_RECENTE_MS) return;
       delete d[nome][id]; delete d.mods[nome + "/" + id];
     });
   }
   /* Marca que não subiu (sem rede na hora): tenta de novo. */
-  for(const id of Object.keys(d.marcas)) if(d.marcas[id].porEnviar) await iaFilaSubirMarca(id);
+  for(const id of Object.keys(d.marcas)) if(d.marcas[id].porEnviar && (d.marcas[id].via || "") === via) await iaFilaSubirMarca(id);
   d.em = agora;
   if(!so) __iaFila.leu = true;
   iaFilaGuardarLocal();
@@ -38547,13 +38683,17 @@ async function iaFilaSubirMarca(id){
   if(!m) return false;
   const limpo = { id:id, estado:m.estado, em:m.em, build:m.build };
   if(m.lidas) limpo.lidas = m.lidas;
-  const ok = await onedriveEnviarBlob(IA_FILA_PASTA + "/Marcas", new Blob([JSON.stringify(limpo)], { type:"application/json" }), id + ".json");
+  const b = new Blob([JSON.stringify(limpo)], { type:"application/json" });
+  let ok = false;
+  if(m.via === "nuvem"){ try{ await iaNuvemGravar("Marcas", b, id + ".json"); ok = true; }catch(e){ ok = false; } }
+  else ok = await onedriveEnviarBlob(IA_FILA_PASTA + "/Marcas", b, id + ".json");
   if(ok){ delete m.porEnviar; m.gravadoAqui = Date.now(); }
   return ok;
 }
 async function iaFilaMarcar(id, estado){
   const d = iaFilaDados();
   d.marcas[id] = { id:id, estado:estado, em:Date.now(), build:APP_BUILD, porEnviar:true };
+  if(d.pedidos[id] && d.pedidos[id].via) d.marcas[id].via = d.pedidos[id].via;
   if(estado === "importado" && d.pedidos[id] && d.pedidos[id].lidas) d.marcas[id].lidas = d.pedidos[id].lidas;
   iaFilaGuardarLocal();                        // vale aqui mesmo se a rede cair agora
   await iaFilaSubirMarca(id);
@@ -38562,10 +38702,15 @@ async function iaFilaMarcar(id, estado){
 /* O pacote vai primeiro e a ficha por último: quem analisa só enxerga o pedido
    quando ele já está inteiro na nuvem. */
 async function iaFilaGravarPedido(ped, blob, ext){
-  const arq = ped.id + "." + ext;
-  if(!(await onedriveEnviarBlob(IA_FILA_PASTA + "/Pedidos", blob, arq))) throw new Error(__ultimoMotivoFalhaEnvio || "o envio não terminou");
+  const arq = ped.id + "." + ext, nuvem = iaNuvemCfg().ligada;
+  const manda = async (b, nome)=>{
+    if(nuvem) await iaNuvemGravar("Pedidos", b, nome);
+    else if(!(await onedriveEnviarBlob(IA_FILA_PASTA + "/Pedidos", b, nome))) throw new Error(__ultimoMotivoFalhaEnvio || "o envio não terminou");
+  };
+  await manda(blob, arq);
   ped.arquivo = arq; ped.tamanho = blob.size;
-  if(!(await onedriveEnviarBlob(IA_FILA_PASTA + "/Pedidos", new Blob([JSON.stringify(ped)], { type:"application/json" }), ped.id + ".json"))) throw new Error(__ultimoMotivoFalhaEnvio || "o envio não terminou");
+  if(nuvem) ped.via = "nuvem";
+  await manda(new Blob([JSON.stringify(ped)], { type:"application/json" }), ped.id + ".json");
   const guardado = Object.assign({}, ped, { gravadoAqui:Date.now() });
   delete guardado.pistasFotos;                 // só interessa a quem analisa
   iaFilaDados().pedidos[ped.id] = guardado;
@@ -38638,9 +38783,13 @@ async function iaFilaFotosLeves(grupos){
 async function iaFilaEnviarNR12(aoAndar){
   const grupos = baseIAGruposParaExportar();
   if(!grupos.length) throw new Error("Nenhuma área marcada na aba Áreas");
-  const leve = celularSoEnvia();
+  const nuvem = iaNuvemCfg().ligada, leve = !nuvem && celularSoEnvia();
   if(aoAndar) aoAndar("Preparando a planilha" + (leve ? "" : " e as fotos") + "…");
   const fotos = leve ? await iaFilaFotosLeves(grupos) : await baseIAFotosDosGrupos(grupos);
+  if(nuvem){
+    const faltam = iaNuvemFotosQueFaltam(grupos);
+    if(!iaNuvemConfirmar(fotos.files.reduce((t, f)=> t + f.data.length, 0) + 100000 * grupos.length, faltam)) return { n:0, bytes:0, cancelado:true };
+  }
   const lotes = iaFilaLotes(grupos, IA_FILA_MAX_LINHAS), quando = new Date(), iR = iaFilaColuna("ID_Risco"), iM = iaFilaColuna("ID_Maquina");
   let bytes = 0;
   for(let i = 0; i < lotes.length; i++){
@@ -38748,10 +38897,23 @@ function iaPlacaLevantar(){
   return r;
 }
 async function iaFilaEnviarPlacas(aoAndar){
-  const lev = iaPlacaLevantar(), leve = celularSoEnvia(), quando = new Date(), lotes = [], ass = STATE.oneDriveAssinaturasSimples || {};
+  const nuvem = iaNuvemCfg().ligada, maxPlacas = nuvem ? IA_NUVEM_MAX_PLACAS : IA_FILA_MAX_PLACAS;
+  const lev = iaPlacaLevantar(), leve = !nuvem && celularSoEnvia(), quando = new Date(), lotes = [], ass = STATE.oneDriveAssinaturasSimples || {};
   if(!lev.ler) throw new Error("Nenhuma plaqueta para ler nas áreas marcadas na aba Áreas");
+  if(nuvem){
+    /* Lá não há a cópia do OneDrive: só vai a placa cuja foto está neste aparelho. */
+    let bytesF = 0, faltam = 0;
+    for(const g of lev.grupos){
+      const tem = [];
+      for(const m of g.itens){ const f = await iaFilaLerFoto(m.fotoPlaqueta); if(f){ tem.push(m); bytesF += f.length * 0.75; } else faltam++; }
+      g.itens = tem;
+    }
+    lev.grupos = lev.grupos.filter(g=> g.itens.length);
+    if(!lev.grupos.length) throw new Error("As fotos destas plaquetas não estão neste aparelho: baixe as fotos da área antes de enviar para a nuvem");
+    if(!iaNuvemConfirmar(bytesF, faltam)) return { n:0, bytes:0, cancelado:true };
+  }
   lev.grupos.forEach(g=>{
-    const partes = Math.ceil(g.itens.length / IA_FILA_MAX_PLACAS), por = Math.ceil(g.itens.length / partes);
+    const partes = Math.ceil(g.itens.length / maxPlacas), por = Math.ceil(g.itens.length / partes);
     for(let p = 0; p < partes; p++) lotes.push({ proj:g.proj, area:g.area, itens:g.itens.slice(p * por, (p + 1) * por), parte:p + 1, partes:partes });
   });
   let bytes = 0;
@@ -38894,7 +39056,12 @@ function iaPlacaCartaoHtml(){
     : v.arquivados ? "As áreas marcadas são de projeto arquivado, que é só leitura." : "Nenhuma área marcada. Escolha na aba Áreas as que você quer ler.") + reler);
 }
 /* ---- Resposta: baixar, conferir e importar ---- */
-async function iaFilaBaixarArquivo(nome, tamanho){
+async function iaFilaBaixarArquivo(nome, tamanho, via){
+  if(via === "nuvem"){
+    const b = await iaNuvemBaixar("Respostas", nome);
+    if(!b || (Number(tamanho) > 0 && b.byteLength !== Number(tamanho))) throw new Error("a resposta ainda está chegando à nuvem");
+    return b;
+  }
   const token = await onedriveObterToken();
   if(!token) throw new Error("a sessão do OneDrive expirou");
   const url = "https://graph.microsoft.com/v1.0/me/drive/root:/" + (ONEDRIVE_PASTA_APP + "/" + IA_FILA_PASTA + "/Respostas/" + nome).split("/").map(encodeURIComponent).join("/") + ":/content";
@@ -38935,7 +39102,7 @@ async function iaFilaMontarPrevia(ids){
     if(!ped || !resp || resp.estado !== "pronta" || d.marcas[id]) continue;
     const x = { id:id, ped:ped, resp:resp, erro:"", msg:"", n:0, reavaliados:0 };
     try{
-      const buf = await iaFilaBaixarArquivo(String(resp.arquivo || "").split("/").pop(), resp.tamanho);
+      const buf = await iaFilaBaixarArquivo(String(resp.arquivo || "").split("/").pop(), resp.tamanho, ped.via);
       if(ped.modulo === "linhas"){
         x.texto = new TextDecoder("utf-8").decode(buf);
         const r = iaFilaGuardarLinhas(x.texto, ped, true);
@@ -39019,11 +39186,25 @@ function iaFilaHa(ts){ const t = tempoRelativoCurto(ts); return !t || t === "ago
 function iaFilaCardHtml(modulo, nSel, info){
   const ab = iaFilaAbertos(modulo), prontas = ab.filter(x=> x.sit === "pronta"), d = iaFilaDados(), ocup = __iaFila.ocupado, linhas = modulo === "linhas", placa = modulo === "plaqueta";
   const ROT = { aguardando:"Na fila", em_analise:"Em análise", parado:"Parou, será retomado", pronta:"Resposta pronta", erro:"Não deu certo" };
+  const nv = iaNuvemCfg(), nuvem = nv.ligada, onde = nuvem ? "na nuvem" : "do seu computador", config = __iaFila.nuvemAberta;
+  const velho = (x)=> x.sit === "aguardando" && Date.now() - (Number(x.ped.criadoEm) || 0) > IA_FILA_RECENTE_MS;
   const oque = placa ? (nSel === 1 ? "1 plaqueta" : nSel + " plaquetas") : linhas ? (nSel === 1 ? "1 laudo" : nSel + " laudos") : (nSel === 1 ? "1 área" : nSel + " áreas");
   return `<div class="card card-pad" id="iaFilaCard">
     <div class="ia-tit">${placa ? "Ler as plaquetas com o Claude" : "Enviar para o Claude"} <button type="button" class="info-btn" onclick="App.iaFilaAjuda()" title="Como funciona">${ic('info')}</button></div>
-    <p class="ia-sub" style="margin-bottom:8px">${placa ? "O Claude do seu computador lê a foto de cada plaqueta e devolve modelo, marca, nº de série, ano, capacidade e tensão. Você confere com a foto ao lado antes de gravar." : "Sem baixar nem anexar arquivo: o Claude do seu computador analisa, e a resposta aparece aqui."}</p>
-    <div class="info-box" style="margin:0 0 8px;${__iaFila.ajuda ? "" : "display:none"}"><b>Como funciona:</b> ${placa ? "as plaquetas das áreas marcadas na aba Áreas" : linhas ? "os laudos marcados" : "as áreas marcadas na aba Áreas"} vão para uma pasta própria no seu OneDrive. ${linhas ? "Vai só o texto." : "Cada área é um pedido, e área grande vai em partes. No celular as fotos não gastam seus dados: o computador usa as que já estão no OneDrive."} O Claude começa assim que o pedido chega ao computador, que precisa estar ligado e com uma conversa do Claude aberta em que você escreveu <b>vigie a fila da IA</b> (uma vez só). ${placa ? `Só entra equipamento com foto da plaqueta e algum campo vazio, e só campo vazio é preenchido. Equipamento copiado com a foto da plaqueta do original vem desmarcado, com aviso. <b>Exemplo:</b> a placa diz Modelo TR-20 e 20 t/h; você confere com a foto, toca em Importar, e os dois campos aparecem na Plaqueta do equipamento.` : `<b>Exemplo:</b> você envia ${linhas ? "3 laudos" : "o Secador 200"} pelo celular; o Claude começa sozinho, e aqui aparece "Resposta pronta" para você conferir e importar.`}</div>
+    <p class="ia-sub" style="margin-bottom:8px">${placa ? "O Claude " + onde + " lê a foto de cada plaqueta e devolve modelo, marca, nº de série, ano, capacidade e tensão. Você confere com a foto ao lado antes de gravar." : "Sem baixar nem anexar arquivo: o Claude " + onde + " analisa, e a resposta aparece aqui."}</p>
+    <div class="ia-onde" role="group" aria-label="Onde o Claude trabalha"><span>Onde o Claude trabalha</span>
+      <button type="button" class="${nuvem ? "" : "active"}" aria-pressed="${!nuvem}" ${ocup ? "disabled" : ""} onclick="App.iaNuvemEscolher(false)">No computador</button>
+      <button type="button" class="${nuvem ? "active" : ""}" aria-pressed="${nuvem}" ${ocup ? "disabled" : ""} onclick="App.iaNuvemEscolher(true)">Na nuvem</button>
+      <button type="button" class="info-btn" onclick="App.iaNuvemAbrir()" title="Chave de acesso e explicação da nuvem">${ic('info')}</button></div>
+    ${config ? `<div class="info-box" style="margin:0 0 10px"><b>Na nuvem</b> o computador pode ficar desligado: o pedido vai com as fotos para um repositório privado seu no GitHub, e o Claude trabalha de lá, usando o seu plano. <b>Exemplo:</b> em viagem, você envia o Secador 200 pelo celular e importa a resposta ali mesmo.
+      <div style="margin-top:8px"><b>Uma vez em cada aparelho:</b><br>1. Toque em Criar a chave e entre no GitHub.<br>2. Em Repository access, escolha <b>Only select repositories</b> e marque só <b>nr12-claude</b>.<br>3. Toque em Generate token, copie e cole abaixo.</div>
+      <a class="btn btn-secondary btn-sm" style="margin-top:8px;text-decoration:none" href="${IA_NUVEM_LINK_CHAVE}" target="_blank" rel="noopener noreferrer">${ic('share')} Criar a chave</a>
+      <div class="field" style="margin:10px 0 0"><label>Chave de acesso${nv.chave ? " (já guardada neste aparelho)" : ""}</label>
+        <input type="password" id="iaNuvemChave" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${nv.chave ? "Cole outra para trocar" : "Cole aqui a chave"}">
+        <div class="field-hint">Fica só neste aparelho: não vai para o OneDrive nem para o backup. Ela vale um ano e só abre a fila, nunca o app.</div></div>
+      <div class="ia-acoes" style="margin-top:8px"><button class="btn btn-primary btn-sm" ${ocup ? "disabled" : ""} onclick="App.iaNuvemSalvar()">${nv.chave ? "Testar" : "Guardar e testar"}</button>
+        ${nv.chave ? `<button class="btn btn-ghost btn-sm" ${ocup ? "disabled" : ""} onclick="App.iaNuvemRemover()">Tirar a chave deste aparelho</button>` : ""}<button class="btn btn-ghost btn-sm" onclick="App.iaNuvemAbrir()">Fechar</button></div></div>` : ""}
+    <div class="info-box" style="margin:0 0 8px;${__iaFila.ajuda ? "" : "display:none"}"><b>Como funciona:</b> ${placa ? "as plaquetas das áreas marcadas na aba Áreas" : linhas ? "os laudos marcados" : "as áreas marcadas na aba Áreas"} vão para ${nuvem ? "o seu repositório privado no GitHub" : "uma pasta própria no seu OneDrive"}. ${linhas ? "Vai só o texto." : "Cada área é um pedido, e área grande vai em partes. " + (nuvem ? "As fotos vão junto, e no celular o app mostra o tamanho antes de enviar." : "No celular as fotos não gastam seus dados: o computador usa as que já estão no OneDrive.")} ${nuvem ? "O Claude começa sozinho na nuvem, com o computador desligado." : "O Claude começa assim que o pedido chega ao computador, que precisa estar ligado e com uma conversa do Claude aberta em que você escreveu <b>vigie a fila da IA</b> (uma vez só)."} ${placa ? `Só entra equipamento com foto da plaqueta e algum campo vazio, e só campo vazio é preenchido. Equipamento copiado com a foto da plaqueta do original vem desmarcado, com aviso. <b>Exemplo:</b> a placa diz Modelo TR-20 e 20 t/h; você confere com a foto, toca em Importar, e os dois campos aparecem na Plaqueta do equipamento.` : `<b>Exemplo:</b> você envia ${linhas ? "3 laudos" : "o Secador 200"} pelo celular; o Claude começa sozinho, e aqui aparece "Resposta pronta" para você conferir e importar.`}</div>
     ${info ? `<div class="field-hint" style="margin:0 0 8px">${info}</div>` : ""}
     <div class="ia-acoes">
       <button class="btn btn-primary" ${ocup || !nSel ? "disabled" : ""} onclick="App.iaFilaEnviar('${modulo}')">${ic('upload')} ${ocup ? escapeHtml(ocup) : placa && !nSel ? "Nenhuma plaqueta para enviar" : "Enviar " + oque + " para o Claude"}</button>
@@ -39032,10 +39213,11 @@ function iaFilaCardHtml(modulo, nSel, info){
     ${__iaFila.erro ? `<div class="field-hint" style="margin-top:8px;color:var(--danger, #c0392b)">${escapeHtml(__iaFila.erro)}</div>` : ""}
     ${prontas.length > 1 ? `<button class="btn btn-primary btn-block" style="margin-top:8px" ${ocup ? "disabled" : ""} onclick="App.iaFilaVer('todas:${modulo}')">Ver e importar as ${prontas.length} prontas</button>` : ""}
     ${ab.map(x=> `<div class="ia-fila-item ${x.sit}"><div style="flex:1;min-width:0"><b>${escapeHtml(x.ped.titulo || x.id)}</b>
-        <div class="field-hint">${ROT[x.sit] || ""} · enviado ${escapeHtml(iaFilaHa(x.ped.criadoEm))}${x.sit === "erro" && x.resp && x.resp.motivo ? " · " + escapeHtml(String(x.resp.motivo)) : ""}</div></div>
+        <div class="field-hint">${ROT[x.sit] || ""}${x.ped.via === "nuvem" ? " · nuvem" : ""} · enviado ${escapeHtml(iaFilaHa(x.ped.criadoEm))}${x.sit === "erro" && x.resp && x.resp.motivo ? " · " + escapeHtml(String(x.resp.motivo)) : ""}</div></div>
       ${x.sit === "pronta" ? `<button class="btn btn-primary btn-sm" ${ocup ? "disabled" : ""} onclick="App.iaFilaVer('${x.id}')">Ver e importar</button>`
         : x.sit === "em_analise" ? "" : `<button class="btn btn-ghost btn-sm" ${ocup ? "disabled" : ""} onclick="App.iaFilaCancelar('${x.id}')">Cancelar</button>`}</div>`).join("")}
-    ${ab.some(x=> x.sit === "aguardando" && Date.now() - (Number(x.ped.criadoEm) || 0) > IA_FILA_RECENTE_MS) ? `<div class="field-hint" style="margin-top:8px">Ainda não começou? No computador, abra o Claude e escreva: vigie a fila da IA.</div>` : ""}
+    ${ab.some(x=> velho(x) && x.ped.via === "nuvem") ? `<div class="field-hint" style="margin-top:8px">Ainda não começou na nuvem? <button class="btn btn-ghost btn-sm" ${ocup ? "disabled" : ""} onclick="App.iaNuvemChamarDeNovo()">Chamar o Claude de novo</button></div>` : ""}
+    ${ab.some(x=> velho(x) && x.ped.via !== "nuvem") ? `<div class="field-hint" style="margin-top:8px">Ainda não começou? No computador, abra o Claude e escreva: vigie a fila da IA.</div>` : ""}
     ${d.em ? `<div class="field-hint" style="margin-top:8px">${ab.length ? "" : "Nenhum pedido em aberto · "}conferido ${escapeHtml(iaFilaHa(d.em))}</div>` : ""}
   </div>`;
 }
@@ -39073,7 +39255,7 @@ function iaFilaHoraDeConferir(agora, voltou){
   return passou >= (agora - novo < 3600000 ? IA_FILA_RELOGIO_MS - 5000 : 5 * 60000);
 }
 async function iaFilaConferirSozinha(voltou){
-  if(document.visibilityState !== "visible" || !getOneDriveConta() || !navigator.onLine || __iaFila.ocupado || __sincronizandoAgora) return false;
+  if(document.visibilityState !== "visible" || (!getOneDriveConta() && !iaNuvemCfg().chave) || !navigator.onLine || __iaFila.ocupado || __sincronizandoAgora) return false;
   if(iaFilaHoraDeConferir(Date.now(), voltou)){
     __iaFila.tentou = Date.now();              // antes de esperar a rede: duas consultas não correm juntas
     const antes = JSON.stringify(iaFilaAbertos().map(x=> x.id + x.sit));
@@ -39635,11 +39817,48 @@ Devolver agora?`)) return;
     const abertos = iaFilaAbertos(modulo), ids = linhas ? sel.map(x=> x.linha.id) : getAreasSelecionadasExport();
     const rep = abertos.filter(x=> linhas ? (x.ped.linhas || []).some(i=> ids.indexOf(i) >= 0) : ids.indexOf(x.ped.areaId) >= 0);
     if(rep.length && !confirm("Já existe pedido em aberto para: " + rep.slice(0, 5).map(x=> x.ped.titulo).join(", ") + ".\n\nEnviar de novo mesmo assim?")) return;
-    await App.iaFilaTrabalhar("Conferindo o OneDrive…", async (andar)=>{
+    const nuvem = iaNuvemCfg().ligada;
+    await App.iaFilaTrabalhar(nuvem ? "Conferindo a nuvem…" : "Conferindo o OneDrive…", async (andar)=>{
       const falta = await iaFilaProntoParaNuvem(); if(falta) throw new Error(falta);
-      const r = linhas ? await iaFilaEnviarLinhas(proj, sel, andar) : modulo === "plaqueta" ? await iaFilaEnviarPlacas(andar) : await iaFilaEnviarNR12(andar);
+      if(nuvem) await iaNuvemConferir();
+      const antes = new Set(Object.keys(iaFilaDados().pedidos)); let r = null, erro = null;
+      try{ r = linhas ? await iaFilaEnviarLinhas(proj, sel, andar) : modulo === "plaqueta" ? await iaFilaEnviarPlacas(andar) : await iaFilaEnviarNR12(andar); }
+      catch(e){ erro = e; }
+      /* Um chamado por envio, no fim. Se a internet cair no meio, o que já subiu é chamado do mesmo jeito. */
+      const novos = nuvem ? Object.keys(iaFilaDados().pedidos).filter(id=> !antes.has(id)) : [];
+      if(novos.length){ andar("Chamando o Claude…"); try{ await iaNuvemChamar(novos); }catch(e){ if(!erro) erro = e; } }
+      if(erro) throw novos.length && erro.message ? new Error(erro.message + " (" + novos.length + (novos.length === 1 ? " pedido já está na fila)" : " pedidos já estão na fila)")) : erro;
+      if(r.cancelado){ toast("Nada foi enviado"); return; }
       toast((r.n === 1 ? "Pedido enviado" : r.n + " pedidos enviados") + " (" + fmtBytes(r.bytes) + "). A resposta aparece aqui.");
     });
+  },
+  iaNuvemAbrir(){ __iaFila.nuvemAberta = !__iaFila.nuvemAberta; render(); },
+  iaNuvemEscolher(sim){
+    const c = iaNuvemCfg();
+    if(sim && !c.chave){ __iaFila.nuvemAberta = true; render(); return; }
+    if(c.chave) iaNuvemGuardarCfg(c.chave, sim);
+    __iaFila.erro = ""; render();
+  },
+  async iaNuvemSalvar(){
+    const el = document.getElementById("iaNuvemChave"), nova = String((el && el.value) || "").replace(/\s+/g, ""), c = iaNuvemCfg(), chave = nova || c.chave;
+    if(!chave){ toast("Cole a chave de acesso primeiro", false); return; }
+    await App.iaFilaTrabalhar("Testando a chave…", async ()=>{
+      if(!iaNuvemGuardarCfg(chave, c.ligada)) throw new Error("Este aparelho não deixou guardar a chave");
+      try{ await iaNuvemConferir(); await iaNuvemListar(); }
+      catch(e){ if(nova) iaNuvemGuardarCfg(c.chave, c.ligada); throw e; }      // chave ruim não toma o lugar da que funciona
+      iaNuvemGuardarCfg(chave, true); __iaFila.nuvemAberta = false;
+      toast("Chave aceita: o Claude vai trabalhar na nuvem");
+    });
+  },
+  iaNuvemRemover(){
+    const n = iaFilaAbertos().filter(x=> x.ped.via === "nuvem").length;
+    if(!confirm("Tirar a chave deste aparelho?" + (n ? "\n\n" + n + (n === 1 ? " pedido da nuvem ainda está aberto" : " pedidos da nuvem ainda estão abertos") + ": a resposta só chega aqui se você colar a chave de novo." : "") + "\n\nNada muda nos seus dados.")) return;
+    iaNuvemGuardarCfg("", false); render();
+  },
+  async iaNuvemChamarDeNovo(){
+    const ids = iaFilaAbertos().filter(x=> x.ped.via === "nuvem" && x.sit === "aguardando").map(x=> x.id);
+    if(!ids.length) return;
+    await App.iaFilaTrabalhar("Chamando o Claude…", async ()=>{ await iaNuvemChamar(ids); toast("Claude chamado de novo"); });
   },
   async iaFilaAtualizar(){
     await App.iaFilaTrabalhar("Conferindo…", async ()=>{
