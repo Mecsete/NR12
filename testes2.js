@@ -18683,6 +18683,13 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const d = vm.createContext({}); vm.runInContext('function sugestoesNomeRisco(){ return [{ nome:"A", desc:"texto da lista" }]; }' + funcao("descricaoPodeSerTrocada"), d); const p = (r)=>{ d.__r = r; return vm.runInContext("descricaoPodeSerTrocada(__r)", d); };
       eq(p({ descricao:"o que escrevi" }), false); eq(p({ descricao:"" }), true); eq(p({ descricao:"texto da lista" }), true); eq(p({ descricao:"montada", descricaoAuto:"montada" }), true); ok(metodo("onDraftNomeRiscoInput").indexOf("if(sugestao && descricaoPodeSerTrocada(__draftEntity))") > 0);
     });
+    const ta = async (nome, fn)=>{ total++; try{ await fn(); console.log("  ok  " + nome); }catch(e){ falhas++; console.log("  ERRO " + nome + " -> " + (e && e.message ? e.message : e)); } };
+    await ta("o X da foto ampliada fecha a foto; tocar na propria foto nao fecha", async ()=>{
+      let lb = null, fora = 0; const c = vm.createContext({ ehFotoRefPersist:()=> false, ativarZoomLightbox(){}, ic:()=> "", document:{ createElement:()=> (lb = { remove(){ fora++; } }), body:{ appendChild(){} } } });
+      vm.runInContext("var App = {}; App.verFoto = async function " + metodo("verFoto").replace(/^async\s+/, ""), c); await vm.runInContext("App.verFoto('data:x')", c);
+      const alvo = (sel)=>({ target:{ closest:(q)=> q === sel ? {} : null } });
+      lb.onclick(alvo("img")); eq(fora, 0); lb.onclick(alvo(".lb-close")); eq(fora, 1); lb.onclick({ target:lb }); eq(fora, 2);
+    });
     t("acao que falha por dentro avisa, so depois de um toque, e fica no diagnostico", ()=>{
       const a = []; const e = vm.createContext({ Date, String }); e.toast = (m)=> a.push(m); vm.runInContext("var __errosInternos = [], __ultimoToqueEm = 0, __abaCedida = false;" + funcao("registrarErroInterno"), e); const r = (x)=>{ e.__e = x; vm.runInContext("registrarErroInterno(__e)", e); };
       r(new Error("de fundo")); eq(a.length, 0); vm.runInContext("__ultimoToqueEm = Date.now()", e); r(new Error("quebrou")); eq(a.length, 1); r(Object.assign(new Error("x"), { name:"AbortError" })); r(new Error("Failed to fetch")); eq(a.length, 1);

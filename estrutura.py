@@ -2810,8 +2810,8 @@ chk("fechar com toque simples so acontece no tamanho normal -- nao fecha sem que
     and "toqueFecharPendente = setTimeout(()=>{ if(document.body.contains(lb)) lb.remove(); }, 320);" in novo)
 chk("o fechamento do primeiro toque e cancelado se um segundo toque vira par (toque duplo nao fecha no meio do gesto)",
     "clearTimeout(toqueFecharPendente); toqueFecharPendente = null;" in novo)
-chk("fechar tocando fora so conta o toque na propria caixa, nunca um toque na foto que borbulhou",
-    'lb.onclick = (ev)=>{ if(ev.target===lb) lb.remove(); };' in novo)
+chk("fechar so conta o toque na propria caixa ou no X, nunca um toque na foto que borbulhou",
+    'lb.onclick = (ev)=>{ if(ev.target===lb || (ev.target.closest && ev.target.closest(".lb-close"))) lb.remove(); };' in novo)
 chk("a foto nunca foge da tela quando ampliada e arrastada (translacao com limite)",
     "const limitarTranslacao = () => {" in novo
     and novo.count("limitarTranslacao();") == 2)  # depois da pinca e depois do arrasto

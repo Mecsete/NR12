@@ -4046,7 +4046,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "28/12/2026 09:00";
+const APP_BUILD = "28/12/2026 09:12";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -41658,13 +41658,13 @@ Devolver agora?`)) return;
     if(!src) return;
     const lb = document.createElement("div");
     lb.className = "lightbox";
-    lb.innerHTML = `<button class="lb-close">${ic('close')}</button><img src="${src}">`;
+    lb.innerHTML = `<button class="lb-close" aria-label="Fechar">${ic('close')}</button><img src="${src}">`;
     /* Fecha ao tocar no FUNDO (a própria caixa, fora da foto e do botão) —
        nunca na foto, que agora tem seus próprios gestos (ver
        ativarZoomLightbox). Checar o alvo exato evita que um toque na foto,
        que passa por cima ("bubbling"), feche a tela sem querer no meio de
        um toque duplo. */
-    lb.onclick = (ev)=>{ if(ev.target===lb) lb.remove(); };
+    lb.onclick = (ev)=>{ if(ev.target===lb || (ev.target.closest && ev.target.closest(".lb-close"))) lb.remove(); };
     document.body.appendChild(lb);
     ativarZoomLightbox(lb);
   },

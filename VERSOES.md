@@ -64,7 +64,7 @@ antigo, feche e abra o app novamente.
 
 ---
 
-## 28/12/2026 09:00
+## 28/12/2026 09:12
 
 **Varredura do app inteiro, NR-12 e Linhas de Vida.**
 
@@ -86,6 +86,7 @@ Avisos e telas:
 11. Registro antigo ou incompleto não derruba mais a tela inteira.
 12. Memorial: o campo da força de ruptura mostrava "undefined" antes da escolha do cabo.
 13. O lembrete de backup atrasado também considera as Linhas de Vida.
+14. O **X** da foto ampliada não fechava a foto. Agora fecha.
 
 O motor de sincronização não foi alterado.
 
