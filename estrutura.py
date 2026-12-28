@@ -6185,8 +6185,11 @@ chk("as janelas de criar e editar sao as mesmas de antes (nenhuma acao nova inve
 def _semValidar(txt):
     txt = (txt or "").replace('"checklist-config-calculo", "checklist-validar"', '"checklist-config-calculo"')
     return "\n".join(x for x in txt.split("\n") if "checklist-validar" not in x)
-chk("Linhas de vida intocado: topBarChk e bottomNavChk byte a byte",
-    _semValidar(_corpoDe(novo, "topBarChk")) == _semValidar(_corpoDe(orig, "topBarChk")) and _corpoDe(novo, "bottomNavChk") == _corpoDe(orig, "bottomNavChk"))
+# 27/12/2026: a barra e as Configuracoes ganharam, cada uma, UMA linha de proposito (aviso e botao de versao nova). O resto segue byte a byte.
+def _semVersao266(txt):
+    return "\n".join(x for x in txt.split("\n") if x.strip() != "${avisoVersaoNovaHtml()}").replace("\n  ${versaoProcurarHtml()}", "")
+chk("Linhas de vida intocado: topBarChk e bottomNavChk byte a byte, fora a linha do aviso de versao",
+    _corpoDe(novo, "topBarChk").count("${avisoVersaoNovaHtml()}") == 1 and _semVersao266(_semValidar(_corpoDe(novo, "topBarChk"))) == _semVersao266(_semValidar(_corpoDe(orig, "topBarChk"))) and _corpoDe(novo, "bottomNavChk") == _corpoDe(orig, "bottomNavChk"))
 
 print("\n=== 193. LAYOUT DA APRECIACAO DE RISCO -- CONFIGURACOES (26/10/2026) ===")
 _cf = _corpoDe(novo, "screenSimplesConfig")
@@ -6194,7 +6197,8 @@ chk("Configuracoes em secoes com as linhas do padrao (.chk-cfg-item)",
     all(x in _cf for x in ["Conta e aparelho", "Acompanhamento", "${configAparenciaHtml()}", "Versão ${APP_BUILD}"]) and _cf.count("chk-cfg-item") == 4)
 chk("os quatro destinos de antes continuam",
     all(x in _cf for x in ["App.go('simples-config-backup')", "App.go('simples-config-empresa')", "App.go('simples-laudo')", "App.go('simples-config-relatorio')"]))
-chk("Linhas de vida intocado: screenChkConfig byte a byte", _corpoDe(novo, "screenChkConfig") == _corpoDe(orig, "screenChkConfig"))
+chk("Linhas de vida intocado: screenChkConfig byte a byte, fora a linha do botao de versao",
+    _corpoDe(novo, "screenChkConfig").count("${versaoProcurarHtml()}") == 1 and _semVersao266(_corpoDe(novo, "screenChkConfig")) == _semVersao266(_corpoDe(orig, "screenChkConfig")))
 
 print("\n=== 194. LAYOUT DA APRECIACAO DE RISCO -- LISTAS E LARGURA (26/10/2026) ===")
 chk("telas da Apreciacao de Risco usam as classes de largura do Linhas de vida (sem CSS novo de largura)",
@@ -7531,6 +7535,17 @@ chk("a busca de fotos so ganhou o desvio de quem ja viu o lugar",
         "sincronizarDownloadOneDriveUmaPassada", "onedriveSincronizarModulo", "onedriveBaixarNovidades", "onedriveContarNovidades", "celularSoEnvia", "receberSozinhoAqui"]))
 chk("computador: a lista da Revisao nao ganhou botao", "${fotosAreaBotaoHtml(lista)}\n  ${temEscolha?" in _corpoDe(novo, "laudoAbaRevisao"))
 chk("a janela tem ajuda com exemplo", 'id="ajudaFotosArea"' in _f265["fotosAreaHtml"] and "<b>Exemplo:</b>" in _f265["fotosAreaHtml"])
+
+print("\n=== 266. AVISO DE VERSAO NOVA QUE NAO APARECIA (27/12/2026) ===")
+_v266 = _so_funcao(novo, "verificarVersaoPublicada")
+chk("sem resposta da rede nao gasta a vez, e pedido pendurado e cortado",
+    "__versaoUltimaChecagem = Date.now() - VERSAO_INTERVALO_MS + espera;" in _v266 and "corte.abort()" in _v266 and "finally{ if(limite) clearTimeout(limite); }" in _v266)
+chk("nunca redesenha no meio da digitacao nem recarrega sozinho",
+    "renderAdiavelSeDigitando();" in _v266 and " render();" not in _v266 and novo.count("App.atualizarApp()") == 2 and novo.count("location.reload()") == orig.count("location.reload()"))
+chk("sincronizacao e gravacao intocadas",
+    all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["sincronizarIncrementalOneDrive", "onedriveSincronizarModulo", "onedriveSincronizarAgora", "sincronizarDownloadOneDrive",
+        "sincronizarDownloadOneDriveUmaPassada", "onedriveMesclarItemNovo", "celularSoEnvia", "receberSozinhoAqui", "envioContinuoTique", "syncFalhasNaoResolvidas", "persistir", "flushTudoAntesDeSair", "tentarSalvarSePendente",
+        "chkSyncRodar", "chkSyncEnviar", "chkSyncBaixar", "buscarFotosQueFaltam"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

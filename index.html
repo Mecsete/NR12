@@ -3836,7 +3836,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "27/12/2026 19:35";
+const APP_BUILD = "27/12/2026 22:50";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -14913,29 +14913,67 @@ const VERSAO_ARQUIVO = "versao.txt";
 const VERSAO_INTERVALO_MS = 10 * 60 * 1000;   // no máximo uma checagem a cada 10 min
 let __versaoNova = null;            // carimbo publicado, quando diferente do que está rodando
 let __versaoUltimaChecagem = 0;
+/* SEM RESPOSTA NÃO CONTA COMO CHECAGEM (27/12/2026). No iPhone, no instante em
+   que a pessoa volta para o app a rede às vezes ainda não acordou: o pedido
+   falhava, mas gastava a vez, e a próxima só vinha depois de 10 minutos E de
+   sair e voltar de novo. O celular ficava na versão antiga sem aviso nenhum.
+   Agora a falha marca nova tentativa para 30 s depois (e vai espaçando até os
+   10 min), pedido que não responde é cortado, e quem deixa o app aberto também
+   é avisado: antes só a volta para o app conferia. */
+const VERSAO_TENTAR_DE_NOVO_MS = 30 * 1000;
+const VERSAO_LIMITE_RESPOSTA_MS = 20 * 1000;
+let __versaoSemResposta = 0;        // checagens seguidas em que a rede não respondeu
+let __versaoConferidaEm = 0;        // última vez que o site respondeu com um carimbo
+let __versaoProcurando = false, __versaoMsg = "";   // botão "Procurar versão nova"
 async function verificarVersaoPublicada(forcar){
   if(!forcar && Date.now() - __versaoUltimaChecagem < VERSAO_INTERVALO_MS) return __versaoNova;
   try{ if(navigator.onLine === false) return __versaoNova; }catch(e){}
   __versaoUltimaChecagem = Date.now();
+  let corte = null, limite = null;
   try{
+    if(typeof AbortController === "function"){ corte = new AbortController(); limite = setTimeout(()=> corte.abort(), VERSAO_LIMITE_RESPOSTA_MS); }
     /* O carimbo de tempo na URL fura qualquer cache no meio do caminho — o do
        navegador, o da CDN — sem depender de o servidor mandar os cabeçalhos
        certos. */
     const url = new URL(VERSAO_ARQUIVO, location.href);
     url.searchParams.set("t", String(Date.now()));
-    const resp = await fetch(url.toString(), { cache:"no-store" });
+    const resp = await fetch(url.toString(), corte ? { cache:"no-store", signal:corte.signal } : { cache:"no-store" });
     if(!resp.ok) return __versaoNova;             // sem o arquivo (versão antiga publicada): não inventa nada
     const txt = String(await resp.text()).trim();
+    __versaoSemResposta = 0;
     /* Só aceita o formato do carimbo. Uma página de erro do servidor devolve
        HTML com status 200 em alguns casos, e anunciar "versão nova: <!DOCTYPE"
        seria pior que não avisar. */
     if(!/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(txt)) return __versaoNova;
     const antes = __versaoNova;
+    __versaoConferidaEm = Date.now();
     __versaoNova = (txt !== APP_BUILD) ? txt : null;
-    if(__versaoNova !== antes) render();
+    if(__versaoNova !== antes) renderAdiavelSeDigitando();   // confere com o app em uso: nunca no meio da digitação
     return __versaoNova;
-  }catch(e){ return __versaoNova; }
+  }catch(e){
+    __versaoSemResposta++;
+    const espera = Math.min(VERSAO_INTERVALO_MS, VERSAO_TENTAR_DE_NOVO_MS * Math.pow(2, __versaoSemResposta - 1));
+    __versaoUltimaChecagem = Date.now() - VERSAO_INTERVALO_MS + espera;
+    return __versaoNova;
+  }finally{ if(limite) clearTimeout(limite); }
 }
+function versaoConferirSeVisivel(){ if(document.visibilityState === "visible") verificarVersaoPublicada().catch(()=>{}); }
+/* O relógio passa a cada 30 s, mas só pede algo ao site quando venceu o prazo. */
+setInterval(versaoConferirSeVisivel, VERSAO_TENTAR_DE_NOVO_MS);
+window.addEventListener("online", versaoConferirSeVisivel);
+/* Em Configurações, embaixo do número da versão: conferir na hora, sem depender do aviso. */
+function versaoProcurarHtml(){
+  const aberta = ajudaBackupAberta("ajudaVersao");
+  return `<div id="versaoProcurar" style="text-align:center;margin-top:8px">
+    ${__versaoNova
+      ? `<button type="button" class="btn btn-primary" onclick="App.atualizarApp()">${ic('download')} Atualizar para ${escapeHtml(__versaoNova)}</button>`
+      : `<button type="button" class="btn btn-secondary" ${__versaoProcurando ? 'disabled' : ''} onclick="App.versaoProcurar()">${ic('download')} ${__versaoProcurando ? 'Procurando…' : 'Procurar versão nova'}</button>`}
+    <button type="button" class="info-btn" onclick="App.alternarAjudaBackup('ajudaVersao')" title="Como o app se atualiza" aria-label="Como o app se atualiza">${ic('info')}</button>
+    ${__versaoMsg && !__versaoNova ? `<p style="font-size:12.5px;color:var(--ink-dim);margin:8px 0 0">${escapeHtml(__versaoMsg)}</p>` : ""}
+    <div id="ajudaVersao" class="info-box" style="margin:8px 0 0;text-align:left;${aberta ? '' : 'display:none'}">O app confere sozinho se há versão nova e avisa na barra do topo. Este botão confere na hora. Atualizar só troca o programa: projetos, fotos e textos continuam no aparelho. <b>Exemplo:</b> você soube que saiu uma versão nova e o aviso ainda não apareceu. Toque em Procurar versão nova e depois em Atualizar.</div>
+  </div>`;
+}
+function versaoProcurarRedesenhar(){ const el = document.getElementById("versaoProcurar"); if(el) el.outerHTML = versaoProcurarHtml(); }
 function avisoVersaoNovaHtml(){
   if(!__versaoNova) return "";
   return `<div class="topbar-atualizar" onclick="App.atualizarApp()">
@@ -18596,6 +18634,7 @@ function topBarChk(){
       </div>
       ${action}
     </div>
+    ${avisoVersaoNovaHtml()}
   </div>`;
 }
 function crumbBarChk(){
@@ -18652,7 +18691,8 @@ function screenChkConfig(){
   ${escritorio ? linha('edit', 'Revisão com IA', 'Prompt do Claude e tamanho dos pacotes', "App.go('checklist-config-ia')") : ""}
   ${escritorio ? `<div class="section-title">Cálculo</div>${linha('layers', 'Planilha de cálculo', 'Variáveis, constantes e fórmulas do memorial (zona livre de queda)', "App.go('checklist-config-calculo')")}` : ""}
   ${configAparenciaHtml()}
-  <p style="text-align:center;font-size:11px;color:var(--ink-faint);margin-top:22px">Versão ${APP_BUILD}</p>`;
+  <p style="text-align:center;font-size:11px;color:var(--ink-faint);margin-top:22px">Versão ${APP_BUILD}</p>
+  ${versaoProcurarHtml()}`;
 }
 /* Revisão com IA: o prompt que vai para o Claude e o tamanho dos pacotes (antes ficava no fim de Configurações). */
 function screenChkConfigIA(){
@@ -35126,6 +35166,7 @@ function screenSimplesConfig(){
   </button>
   ${configAparenciaHtml()}
   <p style="text-align:center;font-size:11px;color:var(--ink-faint);margin-top:22px">Versão ${APP_BUILD}</p>
+  ${versaoProcurarHtml()}
   `;
 }
 /* Estado da tela (não persiste — some ao trocar de tela, igual ao padrão já
@@ -42373,6 +42414,16 @@ Devolver agora?`)) return;
       console.log(PROMPT_FOTOS_PLAQUETA);
       toast("Não foi possível copiar automaticamente — o texto saiu no console do navegador", false);
     }
+  },
+  async versaoProcurar(){
+    if(__versaoProcurando) return;
+    __versaoProcurando = true; __versaoMsg = ""; __versaoConferidaEm = 0; versaoProcurarRedesenhar();
+    try{ await verificarVersaoPublicada(true); }catch(e){}
+    __versaoProcurando = false;
+    __versaoMsg = __versaoConferidaEm > 0
+      ? "Este aparelho já está na versão mais nova (conferido às " + new Date().toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" }) + ")."
+      : "O site não respondeu. Confira a internet e toque de novo.";
+    versaoProcurarRedesenhar();
   },
   async atualizarApp(){
     try{ if(__salvamentoPendente) await persistir(); }catch(e){}

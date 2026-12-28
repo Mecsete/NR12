@@ -11723,8 +11723,10 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       function ic(){ return "<svg></svg>"; }
       var __resposta = { ok:true, texto:"04/09/2026 16:13" };
       var __urlsPedidas = [];
-      async function fetch(u){
+      function renderAdiavelSeDigitando(){ render(); }   // 27/12/2026: confere com o app em uso, entao nunca no meio da digitacao
+      async function fetch(u, op){
         __urlsPedidas.push(String(u));
+        if(__resposta.pendurada) return new Promise((r, falha)=> op.signal.addEventListener("abort", ()=> falha(new Error("cortado"))));
         if(__resposta.erro) throw new Error("sem rede");
         return { ok: __resposta.ok, text: async ()=> __resposta.texto };
       }
@@ -11817,7 +11819,65 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       eq(await rodar(), "04/09/2026 16:13", "a falha nao pode limpar o aviso ja mostrado");
     });
 
+    /* 27/12/2026: versao publicada as 19:35, iPhone aberto as 22:41 ainda na 18:59 e
+       sem aviso. A rede nao respondeu na volta para o app e a vez ficou gasta. */
+    const falta = ()=> vm.runInContext("VERSAO_INTERVALO_MS - (Date.now() - __versaoUltimaChecagem)", cv);   // ms ate poder checar de novo
+    const perto = (a, b, m)=> ok(Math.abs(a - b) < 2000, m + ": " + a);
+    await ta("O PONTO: sem resposta da rede, tenta de novo em 30 s e nao em 10 min", async ()=>{
+      zerar(); vm.runInContext("__versaoSemResposta = 0; __resposta = { erro:true };", cv);
+      await vm.runInContext("verificarVersaoPublicada()", cv);
+      perto(falta(), 30000, "a falha gastou a vez");
+      vm.runInContext('__versaoUltimaChecagem -= 30000; __resposta = { ok:true, texto:"04/09/2026 16:13" };', cv);
+      eq(await vm.runInContext("verificarVersaoPublicada()", cv), "04/09/2026 16:13");
+      eq(vm.runInContext("__versaoSemResposta", cv), 0);
+      perto(falta(), 600000, "respondeu: volta ao ritmo de 10 min");
+    });
+    await ta("sem rede por muito tempo, vai espacando ate os 10 min", async ()=>{
+      zerar(); vm.runInContext("__versaoSemResposta = 0; __resposta = { erro:true };", cv);
+      for(const s of [30, 60, 120, 240, 480, 600, 600]){ await rodar(); perto(falta(), s * 1000, "espera"); }
+      vm.runInContext("__versaoSemResposta = 0;", cv);
+    });
+    await ta("pedido que nunca responde e cortado e conta como sem resposta", async ()=>{
+      zerar(); cv.AbortController = AbortController; cv.clearTimeout = clearTimeout;
+      cv.setTimeout = (f, ms)=>{ eq(ms, 20000); return setTimeout(f, 5); };
+      vm.runInContext("__versaoSemResposta = 0; __resposta = { pendurada:true };", cv);
+      eq(await rodar(), null);
+      eq(vm.runInContext("__versaoSemResposta", cv), 1);
+      perto(falta(), 30000, "tenta de novo logo");
+      vm.runInContext("__versaoSemResposta = 0;", cv);
+    });
+    await ta("com o app aberto e parado tambem confere; escondido, nao pede nada", async ()=>{
+      zerar(); vm.runInContext('var document = { visibilityState:"hidden" }; __resposta = { ok:true, texto:"04/09/2026 16:13" };', cv);
+      vm.runInContext(funcao("versaoConferirSeVisivel"), cv);
+      vm.runInContext("versaoConferirSeVisivel()", cv); eq(vm.runInContext("__urlsPedidas.length", cv), 0);
+      vm.runInContext('document.visibilityState = "visible"; versaoConferirSeVisivel(); versaoConferirSeVisivel();', cv);
+      eq(vm.runInContext("__urlsPedidas.length", cv), 1, "uma vez a cada 10 min, mesmo com o relogio de 30 s");
+      await new Promise(r=> setTimeout(r, 5)); eq(vm.runInContext("__versaoNova", cv), "04/09/2026 16:13");
+      ok(HTML.indexOf("setInterval(versaoConferirSeVisivel, VERSAO_TENTAR_DE_NOVO_MS);") > 0 && HTML.indexOf('window.addEventListener("online", versaoConferirSeVisivel);') > 0);
+    });
+    await ta("Procurar versao nova: achou, ja esta na mais nova, ou o site nao respondeu", async ()=>{
+      vm.runInContext('function ajudaBackupAberta(){ return false; } function versaoProcurarRedesenhar(){}', cv);
+      vm.runInContext(funcao("versaoProcurarHtml"), cv);
+      const i = HTML.indexOf("  async versaoProcurar(){"), corpo = HTML.slice(i, HTML.indexOf("\n  },", i) + 4);
+      vm.runInContext("var __acao = {" + corpo + "};", cv);
+      const tocar = async r=>{ zerar(); cv.__r = r; vm.runInContext("__resposta = __r;", cv); await vm.runInContext("__acao.versaoProcurar()", cv); return vm.runInContext("versaoProcurarHtml()", cv); };
+      const achou = await tocar({ ok:true, texto:"04/09/2026 16:13" });
+      ok(achou.indexOf("Atualizar para 04/09/2026 16:13") > 0 && achou.indexOf("App.atualizarApp()") > 0);
+      const igual = await tocar({ ok:true, texto:"04/09/2026 10:00" });
+      ok(igual.indexOf("já está na versão mais nova") > 0 && igual.indexOf("App.versaoProcurar()") > 0 && igual.indexOf("App.atualizarApp()") < 0);
+      const mudo = await tocar({ erro:true });
+      ok(mudo.indexOf("O site não respondeu") > 0 && mudo.indexOf("mais nova (") < 0, "sem resposta nao pode dizer que esta em dia");
+      ok(mudo.indexOf("Procurando") < 0, "o botao volta a funcionar");
+      ok(igual.indexOf("<b>Exemplo:</b>") > 0 && igual.indexOf('class="info-btn"') > 0);
+    });
+
     /* ---- a tela e a acao ---- */
+    t("o aviso existe tambem nas Linhas de Vida (27/12/2026)", ()=>{
+      eq(HTML.split("${avisoVersaoNovaHtml()}").length - 1, 2);
+      const i = HTML.lastIndexOf("${avisoVersaoNovaHtml()}"), f = HTML.indexOf("function crumbBarChk(){");
+      ok(i < f && f - i < 60, "na barra do topo do modulo");
+      eq(HTML.split("${versaoProcurarHtml()}").length - 1, 2, "o botao fica nas Configuracoes dos dois modulos");
+    });
     t("o aviso fica na barra do topo, visivel em qualquer tela", ()=>{
       ok(HTML.indexOf("${avisoVersaoNovaHtml()}") > 0);
       const i = HTML.indexOf("${avisoVersaoNovaHtml()}");

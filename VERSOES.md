@@ -64,6 +64,15 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 27/12/2026 22:50
+
+**Aviso de versão nova que não aparecia.**
+
+1. Se a internet não respondia no instante em que a pessoa voltava para o app, o aviso desistia e só tentava de novo depois de 10 minutos e de sair e voltar. Agora tenta de novo em 30 segundos, e também confere com o app aberto e parado.
+2. O aviso passou a existir nas Linhas de Vida.
+3. Em Configurações, embaixo do número da versão, o botão **Procurar versão nova** confere na hora.
+4. O app continua sem se atualizar sozinho: a troca é sempre com um toque. Sincronização e dados não foram alterados.
+
 ## 27/12/2026 19:35
 
 **Revisão do laudo no celular: baixar as fotos só das áreas escolhidas.**
