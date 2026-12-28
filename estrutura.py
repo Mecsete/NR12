@@ -30,6 +30,7 @@ def _desfaz242(s):
 def _desfaz259(s):
     # 26/12/2026: fila da IA (desfaz o cartao na tela, o estilo e a limpeza da tabela repetida)
     for _n, _o in [("  ${iaFilaCardHtml(\"nr12\", getAreasSelecionadasExport().length)}\n", ""),
+                   ("  ${iaPlacaCartaoHtml()}\n", ""), ('<div class="ia-tit">Dados de plaqueta por arquivo</div>', '<div class="ia-tit">Dados de plaqueta</div>'),   # 28/12/2026
                    ('.ia-fila-item{display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px 11px;border:1px solid var(--line-strong);border-radius:10px;font-size:13.5px;}\n.ia-fila-item.pronta{border-left:4px solid var(--ok, #2e7d32);}\n.ia-fila-item.erro,.ia-fila-item.parado{border-left:4px solid var(--danger, #c0392b);}\n.ia-fila-ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-dim);}\n', ""),
                    ("iaPromptSemAutomatico(getIAConfig().promptPlanilha).trim()", 'String(getIAConfig().promptPlanilha || "").trim()')]:
         s = s.replace(_n, _o)
@@ -70,7 +71,8 @@ def _desfaz239(s):
 
 # 27/12/2026: revisao no celular (tira o bloco de estilo e o texto de ajuda da entrega; o resto tem de ser o anterior)
 def _desfaz262(s):
-    for _ini, _fim in [("/* ===== REVISÃO NO CELULAR (27/12/2026) =====", "/* ===== Computador: mais largura e duas colunas"),
+    for _ini, _fim in [(".placa-lista{", ".ia-explica{"),   # 28/12/2026: estilo da conferencia das plaquetas
+                       ("/* ===== REVISÃO NO CELULAR (27/12/2026) =====", "/* ===== Computador: mais largura e duas colunas"),
                        ('    celular: `<div class="rep-ajuda-tit">Revisar pelo celular', '    plaqueta: `<div class="rep-ajuda-tit">')]:
         if s.count(_ini) == 1:
             _i = s.index(_ini)
@@ -243,6 +245,8 @@ print("=== 3. ARQUITETURA DE FOTOS (CAMADA_FOTOS) ===")
 _extra_fotos = {"foto:": 0, "idbfoto:": 0}
 # CELULAR SO ENVIA (24/12/2026): medido nesta entrega; vale so ate a referencia conte-la.
 if _ENTREGA_CEL: _extra_fotos = {"foto:": 2, "idbfoto:": 0}
+# PLAQUETAS PELA FILA (28/12/2026): +1, o nome do arquivo da foto dentro do pedido (nao e chave do banco); vale so ate a referencia conte-lo.
+if "const IA_PLACA_INSTRUCOES" in novo and "const IA_PLACA_INSTRUCOES" not in orig: _extra_fotos["foto:"] = 1
 for marca in ["idbfoto:", "foto:", "CAMADA_FOTOS"]:
     a, b = orig.count(marca) + _extra_fotos.get(marca, 0), novo.count(marca)
     chk("ocorrencias de '%s' inalteradas (%d)" % (marca, a), a == b, "orig+extra=%d novo=%d" % (a, b))
@@ -5288,7 +5292,7 @@ chk("pontos de restauracao: o ciclo de 2 min so le a lista quando precisa",
 chk("pontos de restauracao: o que eles guardam nao mudou",
     "const novo = { ts: Date.now(), motivo, resumo: resumoContagemEstado(STATE), dados: dadosEnxutos };" in novo)
 chk("miniaturas: so em quadros marcados, nunca no modulo de impressao",
-    novo.count("<img data-mini ") == 14  # 24/12/2026: +1, lista do que voltou depois de excluido; 23/12/2026: +2, foto da linha e tira de fotos da validação da revisão (Linhas de vida); 11/12/2026: +1, miniaturas do Aplicar em varios; 03/12/2026 (2): +1, faixa de miniaturas do visualizador do laudo; 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
+    novo.count("<img data-mini ") == 15  # 28/12/2026: +1, foto da plaqueta na conferencia da leitura; 24/12/2026: +1, lista do que voltou depois de excluido; 23/12/2026: +2, foto da linha e tira de fotos da validação da revisão (Linhas de vida); 11/12/2026: +1, miniaturas do Aplicar em varios; 03/12/2026 (2): +1, faixa de miniaturas do visualizador do laudo; 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
     and "data-mini" not in novo[novo.find("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO"):novo.find("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO")])
 chk("miniaturas: vivem so na memoria da aba (nada no banco nem na nuvem)",
     "const __miniCache = new Map();" in novo
@@ -7562,7 +7566,7 @@ chk("sincronizacao e gravacao intocadas",
 print("\n=== 267. VARREDURA: GRAVACAO, DUAS ABAS, IMPORTACAO E AVISOS (28/12/2026) ===")
 _nomes267 = [n for n in dict.fromkeys(re.findall(r"^(?:async )?function (\w+)\(", orig, flags=re.M)) if re.match(r"(onedrive|sincroni|chkSync|envio|sync|lapide|registrarLapide|aplicarLapide|exclus|apagar|celular|receber|juntar|fotosLimpar|fotosColetar|liberar)", n)]
 _dif267 = [n for n in _nomes267 if _so_funcao(novo, n) != _so_funcao(orig, n)]
-chk("o motor de sincronizacao nao mudou (%d funcoes comparadas; so o texto do diagnostico ganhou linhas)" % len(_nomes267), len(_nomes267) > 150 and _dif267 == ["onedriveDiagnosticoTexto"], str(_dif267))
+chk("o motor de sincronizacao nao mudou (%d funcoes comparadas; so o texto do diagnostico ganhou linhas)" % len(_nomes267), len(_nomes267) > 150 and _dif267 in ([], ["onedriveDiagnosticoTexto"]), str(_dif267))
 _f267 = {f: _so_funcao(novo, f) for f in ["abaPerguntar", "abaAindaDona", "abaParar", "abaAssumir", "abaGarantirUnica", "abaTelaParada", "dbSoltarConexao", "dbPreparar", "dbLerRegistro", "dbLerEmergencia", "dbGuardarSubstituido",
     "garantirListasDoEstado", "chkImportarPrevia", "importacaoExcluidos", "descricaoPodeSerTrocada", "registrarErroInterno", "chkAvisoOneDriveHtml", "chkFaixaErroSalvar"]}
 chk("as funcoes novas existem e nenhuma apaga registro do banco, arquivo da nuvem ou cria exclusao", all(_f267.values())
@@ -7577,6 +7581,21 @@ chk("lista de fotos que falhou nao e guardada como vazia nem marca foto perdida"
     "rq.onerror = ()=>resolve([]);" not in _so_funcao(novo, "fotosCarregarIndice") and "if(!indice.incompleto) marcarItensComFotoPerdida(bruto, indice);" in _so_funcao(novo, "dbGet"))
 chk("o mover do Modulo Completo e o do Simplificado so ganharam a conferencia (o Completo ficou igual)",
     novo.count("App.moverNaoAchou(); return;") == 6 and all(novo.split(m)[1].split("\n  },")[0] == orig.split(m)[1].split("\n  },")[0] for m in ["  executarMoverMaquina(", "  executarMoverTarefa("] if orig.count(m) == 1))
+
+print("\n=== 268. PLAQUETAS PELA FILA DO CLAUDE (28/12/2026) ===")
+_p268 = novo[novo.index("/* ---- Plaquetas (28/12/2026)"):novo.index("/* ---- Resposta: baixar, conferir e importar ---- */")]
+_i268 = _so_funcao(novo, "iaFilaImportarItens")
+chk("levantar, enviar, comparar e mostrar nao gravam nada no aparelho",
+    all(x not in _p268 for x in ["marcarAlterado(", "dbSet(", "persistir(", "importarDadosPlaqueta(", "atualizadoEm", "fotoPlaqueta ="]))
+chk("quem grava e a porta que ja existia (so campo vazio), sem uma virgula de diferenca",
+    all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["importarDadosPlaqueta", "plaquetaMaquinasParaExportar", "maquinaSimplesGlobalPorId"]) and "if(valor && !jaTemValor){ m[campo] = valor;" in _so_funcao(novo, "importarDadosPlaqueta"))
+chk("ponto de restauracao, depois gravar, depois encerrar o pedido; gravacao recusada nao encerra",
+    0 < _i268.index("salvarPontoDeRestauracao(") < _i268.index("importarDadosPlaqueta(pac)") < _i268.index("(await dbSet(STATE)) === false") < _i268.index('iaFilaMarcar(x.id, "importado")'))
+chk("a foto da placa vai inteira: nada de reduzir antes de enviar",
+    "data:dataUrlToBytes(f)" in _so_funcao(novo, "iaFilaEnviarPlacas") and "canvas" not in _p268 and "reduzir" not in _so_funcao(novo, "iaFilaEnviarPlacas").replace("sem reduzir", ""))
+chk("as instrucoes explicam cada campo que o app importa",
+    all("- " + c + ":" in _p268 for c in ["modelo", "marca", "numeroSerie", "anoFabricacao", "capacidade", "tensao", "tipoEquip"]))
+chk("o caminho por arquivo continua na tela", all(x in _corpoDe(novo, "screenSimplesConfigIA") for x in ["Dados de plaqueta por arquivo", "iaPlacaCartaoHtml()"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

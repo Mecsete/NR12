@@ -64,6 +64,30 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 28/12/2026 11:56
+
+**O Claude lê as plaquetas, pelo mesmo caminho dos textos.** Em Laudo › IA ›
+Plaqueta, o cartão novo "Ler as plaquetas com o Claude" envia as fotos das
+plaquetas das áreas marcadas para a fila, sem baixar nem anexar arquivo. A
+resposta volta para o app com modelo, marca, nº de série, ano de fabricação,
+capacidade, tensão e tipo de equipamento.
+
+- **Conferência antes de gravar.** Cada equipamento aparece com a foto da placa ao
+  lado dos campos lidos (toque para ampliar). Dá para corrigir, apagar um campo ou
+  desmarcar o equipamento. Só o que ficou marcado é gravado, e um ponto de
+  restauração é criado antes.
+- **Só campo vazio é preenchido.** Se a placa diz uma coisa e o cadastro outra, o app
+  mostra as duas e não troca nada.
+- **Equipamento copiado** com a foto da plaqueta do original vem desmarcado, com
+  aviso, a não ser que a TAG da placa confirme que é dele. Foto trocada depois do
+  envio e placa com TAG de outro equipamento também vêm desmarcadas.
+- **Caractere duvidoso não vira dado.** O campo fica vazio e a dúvida aparece escrita.
+- **Não gasta à toa.** Só entra equipamento com foto da plaqueta e algum campo vazio.
+  Foto já lida não vai de novo, em nenhum aparelho, a não ser que ela seja trocada ou
+  que se peça "Ler de novo as já lidas". Do celular vai só a foto que ainda não subiu.
+- O caminho antigo, por arquivo, continua logo abaixo. O computador precisa estar
+  ligado, com a conversa do Claude vigiando a fila, como nos textos.
+
 ## 28/12/2026 09:12
 
 **Varredura do app inteiro, NR-12 e Linhas de Vida.**

@@ -484,6 +484,23 @@ del.rev-sai{color:#c62828;text-decoration:line-through;}
 .ia-fila-item.pronta{border-left:4px solid var(--ok, #2e7d32);}
 .ia-fila-item.erro,.ia-fila-item.parado{border-left:4px solid var(--danger, #c0392b);}
 .ia-fila-ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-dim);}
+.placa-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:8px;margin-top:8px;}
+.placa-item{border:1px solid var(--line-strong);border-radius:10px;padding:9px 10px;}
+.placa-cab{display:flex;align-items:flex-start;gap:9px;font-size:13.5px;cursor:pointer;}
+.placa-cab input{width:20px;height:20px;flex-shrink:0;margin:0;}
+.placa-cab span{min-width:0;overflow-wrap:anywhere;}
+.placa-corpo{display:flex;gap:10px;margin-top:8px;align-items:flex-start;}
+.placa-foto{width:112px;flex-shrink:0;}
+.placa-foto img{width:112px;height:112px;object-fit:cover;border-radius:8px;border:1px solid var(--line-strong);cursor:zoom-in;display:block;}
+.placa-baixar{width:112px;height:84px;border:1px dashed var(--line-strong);border-radius:8px;background:var(--bg-soft);color:var(--ink-dim);font-size:11.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;}
+.placa-baixar svg{width:17px;height:17px;}
+.placa-campos{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px 8px;}
+.placa-campos label{font-size:11.5px;color:var(--ink-dim);min-width:0;}
+.placa-campos input{width:100%;margin-top:2px;padding:7px 8px;border:1.5px solid var(--line-strong);border-radius:8px;font-size:14px;background:var(--surface);color:var(--ink);}
+.placa-aviso{margin-top:7px;font-size:12px;border-radius:8px;padding:6px 9px;background:#FFF3E0;color:#7a3a00;}
+.placa-aviso.difere{background:#E3F2FD;color:#0d3c66;}
+.placa-todas{display:flex;gap:6px;margin-top:8px;}
+@media(max-width:520px){.placa-corpo{flex-direction:column;}.placa-foto,.placa-foto img,.placa-baixar{width:100%;}.placa-foto img{height:170px;}.placa-campos{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));}}
 .ia-explica{font-size:12.5px;color:var(--ink-dim);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:8px;}
 .ia-explica p+p{margin-top:6px;}
 .laudo-acoes{display:flex;gap:8px;flex-wrap:wrap;}
@@ -4046,7 +4063,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "28/12/2026 09:12";
+const APP_BUILD = "28/12/2026 11:56";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -35897,8 +35914,9 @@ function screenSimplesConfigIA(){
   </div>
   ` : ""}
   ${aba==="plaqueta" ? `
+  ${iaPlacaCartaoHtml()}
   <div class="card card-pad">
-    <div class="ia-tit">Dados de plaqueta</div>
+    <div class="ia-tit">Dados de plaqueta por arquivo</div>
     <p class="ia-sub">Leia as fotos das plaquetas numa IA com visão e importe o resultado (.json). <b>Só preenche o que estiver vazio</b> no cadastro do equipamento.</p>
     <div class="ia-acoes">
       <button class="btn btn-secondary" onclick="App.exportarFotosPlaquetas()">${ic('download')} Exportar fotos de plaqueta (.zip)</button>
@@ -38528,6 +38546,7 @@ async function iaFilaSubirMarca(id){
   const d = iaFilaDados(), m = d.marcas[id];
   if(!m) return false;
   const limpo = { id:id, estado:m.estado, em:m.em, build:m.build };
+  if(m.lidas) limpo.lidas = m.lidas;
   const ok = await onedriveEnviarBlob(IA_FILA_PASTA + "/Marcas", new Blob([JSON.stringify(limpo)], { type:"application/json" }), id + ".json");
   if(ok){ delete m.porEnviar; m.gravadoAqui = Date.now(); }
   return ok;
@@ -38535,6 +38554,7 @@ async function iaFilaSubirMarca(id){
 async function iaFilaMarcar(id, estado){
   const d = iaFilaDados();
   d.marcas[id] = { id:id, estado:estado, em:Date.now(), build:APP_BUILD, porEnviar:true };
+  if(estado === "importado" && d.pedidos[id] && d.pedidos[id].lidas) d.marcas[id].lidas = d.pedidos[id].lidas;
   iaFilaGuardarLocal();                        // vale aqui mesmo se a rede cair agora
   await iaFilaSubirMarca(id);
   iaFilaGuardarLocal();
@@ -38662,6 +38682,217 @@ async function iaFilaEnviarLinhas(proj, sel, aoAndar){
   }
   return { n:pacotes.length, bytes:bytes };
 }
+/* ---- Plaquetas (28/12/2026): o Claude lê a foto da placa e o cadastro do equipamento é preenchido ----
+   Mesmo caminho dos textos: um pedido por área, a resposta volta para conferir. Quem grava é
+   importarDadosPlaqueta, a porta que já existia: só campo VAZIO, nunca por cima do que está lá.
+   A tela de conferência existe por causa do equipamento COPIADO, que leva junto a foto da plaqueta
+   do original: esse nasce desmarcado, a não ser que a TAG da placa confirme o dono. */
+const IA_FILA_MAX_PLACAS = 30;             // plaquetas por pedido: cada uma é uma foto grande para abrir
+const IA_PLACA_INSTRUCOES = `COMO LER AS PLAQUETAS
+
+Cada foto é da plaqueta de identificação de um equipamento. O que você ler vai para o cadastro do equipamento e sai no laudo assinado: número errado é pior do que campo vazio.
+
+1. Abra a foto de cada equipamento. Letra pequena, gravação em baixo relevo ou placa torta: amplie antes de decidir.
+2. Em "transcricao", copie o que a placa diz do equipamento, rótulo e valor, do jeito que está escrito. Endereço, telefone e CNPJ do fabricante não precisam.
+3. Em "campos", preencha só o que está na transcrição:
+   - modelo: o que estiver no campo Modelo (ou Tipo, quando for o código do modelo).
+   - marca: o nome do fabricante, como no logotipo. Nunca o nome do cliente ou do dono da fábrica, que às vezes também aparece na placa.
+   - numeroSerie: o número de série do fabricante. Etiqueta de patrimônio, código de barras, TAG e número de projeto NÃO são número de série.
+   - anoFabricacao: como está na placa (2013 ou 08/2023). Ano que só aparece dentro do número de série não vale.
+   - capacidade: valor com a unidade (20 t/h, 5580 m³/h). Potência de motor, peso e rotação não são capacidade.
+   - tensao: a tensão de alimentação, com a unidade (380 V, 220/380 V). Tensão de comando não vale.
+   - tipoEquip: só se a placa disser o que é o equipamento. Use o item da lista de tipos que for a mesma coisa; se nenhum for, escreva como está na placa.
+4. Em "tag", a TAG ou identificação escrita na placa, se houver.
+5. Em "placa", diga o que a foto mostra:
+   - equipamento: a plaqueta do próprio equipamento.
+   - componente: a plaqueta de um motor, redutor, bomba ou painel que faz parte dele. Preencha só a tensão e explique na dúvida: marca, modelo e série do motor não são do equipamento.
+   - patrimonio: só etiqueta de patrimônio ou código de barras. Nenhum campo.
+   - ilegivel: não dá para ler. Nenhum campo.
+   - outra: a foto não é de uma plaqueta. Nenhum campo.
+6. Caractere que não dá para garantir (0 ou O, 1 ou 7, 3 ou 8, 5 ou 6): deixe o campo de fora e escreva em "duvida" o que conseguiu ler e qual caractere falta confirmar.
+7. Os valores que já estão no aplicativo servem só para comparar. Nunca copie um deles sem ver na placa. Se a placa disser outra coisa, responda o que a placa diz.`;
+/* Foto já lida não vai de novo: a placa que não traz a tensão, por exemplo, deixaria o equipamento
+   "para ler" para sempre. A lista vem na marca de cada resposta importada, que todos os aparelhos leem.
+   Se a foto for trocada, entra de novo sozinha. */
+let __iaPlacaReler = false;
+function iaPlacaLidas(){
+  const fotos = new Set(), maqs = new Set(), marcas = iaFilaDados().marcas;
+  Object.keys(marcas).forEach(id=>{
+    if(marcas[id].estado !== "importado" || !Array.isArray(marcas[id].lidas)) return;
+    marcas[id].lidas.forEach(x=>{ const p = String(x).split("|"); maqs.add(p[0]); if(p[1]) fotos.add(p[1]); });
+  });
+  return (m)=> m.fotoPlaqueta ? fotos.has(laudoIdDaFoto(m.fotoPlaqueta)) : maqs.has(m.id);
+}
+/* O que há para ler nas áreas marcadas. Foto que este aparelho ainda não baixou
+   entra como "conferir na nuvem": quem procura é o computador. */
+function iaPlacaLevantar(){
+  const ids = new Set(getAreasSelecionadasExport()), lida = iaPlacaLidas(), r = { grupos:[], areas:0, ler:0, naNuvem:0, lidas:0, completos:0, semFoto:0, arquivados:0 };
+  (STATE.projetosSimples || []).forEach(proj=>{
+    const areas = (proj.areas || []).filter(a=> ids.has(a.id));
+    if(!areas.length || baseIAExcluidoPorLapide("projeto", proj)) return;
+    if(projetoArquivado(proj.id)){ r.arquivados += areas.length; return; }
+    areas.forEach(area=>{
+      if(baseIAExcluidoPorLapide("area", area)) return;
+      const itens = []; r.areas++;
+      (area.maquinas || []).forEach(m=>{
+        if(baseIAExcluidoPorLapide("maquina", m)) return;
+        if(PLAQUETA_CAMPOS_PLACA.every(c=> String(m[c] || "").trim())){ r.completos++; return; }
+        if(!m.fotoPlaqueta && !onedriveItemIncompletoDeFotos("maquina", m)){ r.semFoto++; return; }
+        if(lida(m)){ r.lidas++; if(!__iaPlacaReler) return; }
+        if(!m.fotoPlaqueta) r.naNuvem++;
+        itens.push(m); r.ler++;
+      });
+      if(itens.length) r.grupos.push({ proj:proj, area:area, itens:itens });
+    });
+  });
+  return r;
+}
+async function iaFilaEnviarPlacas(aoAndar){
+  const lev = iaPlacaLevantar(), leve = celularSoEnvia(), quando = new Date(), lotes = [], ass = STATE.oneDriveAssinaturasSimples || {};
+  if(!lev.ler) throw new Error("Nenhuma plaqueta para ler nas áreas marcadas na aba Áreas");
+  lev.grupos.forEach(g=>{
+    const partes = Math.ceil(g.itens.length / IA_FILA_MAX_PLACAS), por = Math.ceil(g.itens.length / partes);
+    for(let p = 0; p < partes; p++) lotes.push({ proj:g.proj, area:g.area, itens:g.itens.slice(p * por, (p + 1) * por), parte:p + 1, partes:partes });
+  });
+  let bytes = 0;
+  for(let i = 0; i < lotes.length; i++){
+    const lt = lotes[i], num = numeracaoDoProjeto(lt.proj).maq, files = [], maquinas = [], pistas = {};
+    if(aoAndar) aoAndar("Enviando " + (i + 1) + " de " + lotes.length + "…");
+    for(const m of lt.itens){
+      const chave = "maquina:" + m.id, a = ass[chave], porSubir = !a || !!(a.fotosPendentes || a.fotosSemBase || a.fotosOutroEndereco), noApp = {};
+      let arq = "";
+      /* A foto vai inteira, sem reduzir: o que interessa é a letra miúda. Do celular, só a que ainda não subiu. */
+      const f = m.fotoPlaqueta && (!leve || porSubir) ? await iaFilaLerFoto(m.fotoPlaqueta) : null;
+      if(f){ arq = m.id + "_placa.jpg"; files.push({ name:"fotos/" + arq, data:dataUrlToBytes(f) }); }
+      if(a && a.arquivo) pistas[chave] = { pasta:Array.isArray(a.pasta) ? a.pasta.join("/") : String(a.pasta || ""), arquivo:"fotos_" + a.arquivo };
+      PLAQUETA_CAMPOS_PLACA.forEach(c=>{ const v = String(m[c] || "").trim(); if(v) noApp[c] = v; });
+      const t = (m.tarefas || []).find(x=> (x.riscos || []).length);
+      maquinas.push({ id:m.id, numero:num[m.id] || "", nome:nomeMaquinaS(m), descricao:String(m.descricao || ""), foto:arq, fotoId:laudoIdDaFoto(m.fotoPlaqueta), noApp:noApp, risco:t ? t.riscos[0].id : "" });
+    }
+    const dados = { v:1, instrucoes:IA_PLACA_INSTRUCOES, tipos:TIPOS_EQUIPAMENTO, campos:PLAQUETA_CAMPOS_PLACA_LABEL, maquinas:maquinas };
+    const blob = new Blob([buildZip([{ name:"placas.json", data:strToBytes(JSON.stringify(dados)) }].concat(files))], { type:"application/zip" });
+    await iaFilaGravarPedido({
+      v:1, id:iaFilaNovoId(quando, i + 1), modulo:"plaqueta", criadoEm:quando.getTime(), build:APP_BUILD, aparelho:ehComputadorDeMesa() ? "computador" : "celular",
+      titulo:"Plaquetas: " + String(lt.area.nome || "Área") + (lt.partes > 1 ? " (parte " + lt.parte + " de " + lt.partes + ")" : ""),
+      projeto:[lt.proj.empresa, lt.proj.cidade].map(x=> String(x || "").trim()).filter(Boolean).join(" - "), projetoId:lt.proj.id, areaId:lt.area.id,
+      parte:lt.parte, partes:lt.partes, itens:maquinas.length, maquinas:maquinas.map(m=> m.id), fotosNoPacote:files.length, pistasFotos:pistas,
+    }, blob, "zip");
+    bytes += blob.size;
+  }
+  __iaPlacaReler = false;
+  return { n:lotes.length, bytes:bytes };
+}
+/* "380" e "380 V", "2013" e "08/2013", "5580 m³/h" e "5580m3/h" são o mesmo dado. */
+function iaPlacaMesmo(campo, a, b){
+  const n = (s)=> String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/³/g, "3").replace(/[^a-z0-9]/g, "");
+  const x = n(a), y = n(b);
+  if(x === y) return true;
+  if(!x || !y) return false;
+  if(campo === "marca") return x.indexOf(y) >= 0 || y.indexOf(x) >= 0;
+  if(campo === "tensao") return x.replace(/\D/g, "") !== "" && x.replace(/\D/g, "") === y.replace(/\D/g, "");
+  if(campo === "anoFabricacao"){ const p = /(?:19|20)\d\d(?!\d)/, i = String(a).match(p), j = String(b).match(p); return !!(i && j && i[0] === j[0]); }
+  return false;
+}
+/* TAG da placa x nome do equipamento: "confere", "outro" ou "" (sem número para comparar). */
+function iaPlacaTag(tag, m){
+  const n = (s)=> (String(s || "").match(/\d{3,}/g) || []).map(x=> String(Number(x)));
+  const t = n(tag), aqui = n(nomeMaquinaS(m) + " " + String(m.descricao || ""));
+  if(!t.length || !aqui.length) return "";
+  return t.some(x=> aqui.indexOf(x) >= 0) ? "confere" : "outro";
+}
+/* A resposta comparada com o que ESTE aparelho tem agora. Não grava nada. */
+function iaPlacaMontar(pacote, ped){
+  if(!pacote || pacote.formato !== PLAQUETA_FORMATO || !Array.isArray(pacote.maquinas)) return { erro:"A resposta não está no formato de plaqueta" };
+  const doPedido = new Set(ped.maquinas || []), vistos = new Set(), donos = new Map(), out = { itens:[], lidas:[], fora:0, arquivadas:0 };
+  const nomes = new Map(), dono = (foto, id)=>{ if(!foto) return; if(!donos.has(foto)) donos.set(foto, new Set()); donos.get(foto).add(id); };
+  (STATE.projetosSimples || []).forEach(p=>{
+    if(projetoArquivado(p.id)) return;
+    const num = numeracaoDoProjeto(p).maq;
+    (p.areas || []).forEach(a=> (a.maquinas || []).forEach(m=>{ nomes.set(m.id, (num[m.id] ? num[m.id] + " " : "") + nomeMaquinaS(m)); dono(laudoIdDaFoto(m.fotoPlaqueta), m.id); }));
+  });
+  pacote.maquinas.forEach(l=>{ if(l && l.fotoId && doPedido.has(l.id) && nomes.has(l.id)) dono(l.fotoId, l.id); });
+  pacote.maquinas.forEach(l=>{
+    if(!l || typeof l !== "object" || !doPedido.has(l.id) || vistos.has(l.id)){ out.fora++; return; }   // só o que foi pedido, uma vez
+    vistos.add(l.id);
+    const m = maquinaSimplesGlobalPorId(l.id);
+    if(!m){ out.fora++; return; }
+    if(projetoArquivadoDaMaquina(m)){ out.arquivadas++; return; }
+    const novos = [], difere = [], avisos = [], aqui = laudoIdDaFoto(m.fotoPlaqueta);
+    out.lidas.push(l.id + "|" + (l.fotoId || aqui));
+    PLAQUETA_CAMPOS_PLACA.forEach(c=>{
+      const v = String(l[c] || "").trim(), ja = String(m[c] || "").trim();
+      if(!v) return;
+      if(!ja) novos.push({ c:c, v:v }); else if(!iaPlacaMesmo(c, ja, v)) difere.push({ c:c, ja:ja, v:v });
+    });
+    const tp = String(l.tipoEquip || "").trim();
+    if(tp && !String(m.tipoEquip || "").trim()) novos.push({ c:"tipoEquip", v:tp === OUTRO ? String(l.tipoEquipOutro || "").trim() : tp });
+    const irmas = Array.from(donos.get(aqui || l.fotoId || "") || []).filter(x=> x !== l.id).map(x=> nomes.get(x));
+    const tag = iaPlacaTag(l.tag, m), mudou = !!(l.fotoId && (aqui ? aqui !== l.fotoId : !onedriveItemIncompletoDeFotos("maquina", m)));
+    if(mudou) avisos.push("A foto da plaqueta foi trocada ou retirada depois do envio: estes dados são da foto antiga.");
+    if(irmas.length) avisos.push("A mesma foto de plaqueta está em: " + irmas.slice(0, 3).join(", ") + (irmas.length > 3 ? " e mais " + (irmas.length - 3) : "") + "." + (tag === "confere" ? " A TAG da placa confere com este equipamento." : " Marque só se a placa for deste."));
+    if(tag === "outro") avisos.push("A placa diz TAG " + String(l.tag).trim() + ", que não aparece no nome deste equipamento. Confira se a foto é dele.");
+    if(l.placa === "componente") avisos.push("A placa da foto é de um componente (motor, redutor), não do equipamento.");
+    if(l.placa === "patrimonio") avisos.push("A foto só mostra a etiqueta de patrimônio.");
+    if(l.placa === "ilegivel") avisos.push("Não deu para ler esta foto.");
+    if(l.placa === "outra") avisos.push("A foto não é de uma plaqueta.");
+    if(String(l.duvida || "").trim()) avisos.push("Dúvida da leitura: " + String(l.duvida).trim());
+    out.itens.push({ id:l.id, novos:novos, difere:difere, avisos:avisos, ligado:novos.length > 0 && !mudou && tag !== "outro" && (!irmas.length || tag === "confere") });
+  });
+  return out;
+}
+/* Só o que ficou marcado e escrito vira pacote, no formato que o app já importava. */
+function iaPlacaPacote(itens){
+  const maquinas = [];
+  (itens || []).forEach(x=>{
+    if(!x.ligado) return;
+    const l = { id:x.id };
+    x.novos.forEach(n=>{
+      const v = String(n.v || "").replace(/\s+/g, " ").trim();
+      if(!v) return;
+      if(n.c !== "tipoEquip"){ l[n.c] = v; return; }
+      const t = TIPOS_EQUIPAMENTO.find(k=> iaPlacaMesmo("tipoEquip", k, v));
+      l.tipoEquip = t || OUTRO;
+      if(!t) l.tipoEquipOutro = v;
+    });
+    if(Object.keys(l).length > 1) maquinas.push(l);
+  });
+  return { formato:PLAQUETA_FORMATO, maquinas:maquinas };
+}
+function iaPlacaRotulo(c){ return c === "tipoEquip" ? "Tipo de equipamento" : (PLAQUETA_CAMPOS_PLACA_LABEL[c] || c); }
+function iaPlacaDifereTexto(d){ return iaPlacaRotulo(d.c) + ": no app " + d.ja + ", na placa " + d.v; }
+function iaPlacaItemHtml(ped, x, i){
+  const m = maquinaSimplesGlobalPorId(x.id);
+  if(!m) return "";
+  const proj = (STATE.projetosSimples || []).find(p=> p.id === ped.projetoId), n = proj ? numeracaoDoProjeto(proj).maq[m.id] : "", foto = laudoFotoValida(m.fotoPlaqueta);
+  const quadro = foto ? `<img data-mini data-imgref="${imgReg(foto)}" onclick="App.verFotoReg(this)" title="Toque para ampliar">`
+    : getOneDriveConta() && fotoPorBaixar(m) ? `<button type="button" class="placa-baixar" onclick="App.iaPlacaBaixarFoto('${m.id}')">${ic('download')} Baixar foto</button>` : `<span class="placa-baixar">sem foto</span>`;
+  return `<div class="placa-item">
+    <label class="placa-cab">${x.novos.length ? `<input type="checkbox" ${x.ligado ? "checked" : ""} onchange="App.iaPlacaLigar('${ped.id}',${i},this.checked)">` : ""}<span><b>${n ? escapeHtml(n) + " · " : ""}${escapeHtml(nomeMaquinaS(m) || "Equipamento")}</b></span></label>
+    <div class="placa-corpo"><div class="placa-foto">${quadro}</div>
+      <div class="placa-campos">${x.novos.map((f, j)=> `<label>${escapeHtml(iaPlacaRotulo(f.c))}<input type="text" value="${escapeHtml(f.v)}" oninput="App.iaPlacaCampo('${ped.id}',${i},${j},this.value)"></label>`).join("") || `<div class="field-hint">Nada novo para preencher.</div>`}</div></div>
+    ${x.difere.map(d=> `<div class="placa-aviso difere">${escapeHtml(iaPlacaDifereTexto(d))}. O app não troca: se a placa estiver certa, corrija no cadastro.</div>`).join("")}
+    ${x.avisos.map(a=> `<div class="placa-aviso">${escapeHtml(a)}</div>`).join("")}
+  </div>`;
+}
+function iaPlacaPreviaHtml(x){
+  const html = (f)=> x.placas.map((p, i)=> f(p) ? iaPlacaItemHtml(x.ped, p, i) : "").join(""), sem = x.placas.filter(p=> !p.novos.length && !p.difere.length).length;
+  const novos = x.placas.filter(p=> p.novos.length).length;
+  return `${novos > 1 ? `<div class="placa-todas"><button class="btn btn-ghost btn-sm" onclick="App.iaPlacaTodas('${x.id}',true)">Marcar todos</button><button class="btn btn-ghost btn-sm" onclick="App.iaPlacaTodas('${x.id}',false)">Desmarcar todos</button></div>` : ""}
+    <div class="placa-lista">${html(p=> p.novos.length || p.difere.length)}</div>
+    ${sem ? `<details><summary>${sem} ${sem === 1 ? "equipamento" : "equipamentos"} sem nada para preencher</summary><div class="placa-lista">${html(p=> !p.novos.length && !p.difere.length)}</div></details>` : ""}`;
+}
+function iaPlacaCartaoHtml(){
+  const v = iaPlacaLevantar(), p = [];
+  if(v.areas){
+    p.push(v.ler + " para ler" + (v.naNuvem ? " (" + v.naNuvem + " com a foto ainda não baixada aqui: o computador procura no OneDrive)" : ""));
+    if(v.lidas) p.push(v.lidas + (v.lidas === 1 ? " já lida" : " já lidas") + (__iaPlacaReler ? " (entram de novo)" : ""));
+    if(v.completos) p.push(v.completos + " já " + (v.completos === 1 ? "completo" : "completos"));
+    if(v.semFoto) p.push(v.semFoto + " sem foto da plaqueta");
+  }
+  const reler = v.lidas ? ` <button type="button" class="btn btn-ghost btn-sm" onclick="App.iaPlacaReler(${!__iaPlacaReler})">${__iaPlacaReler ? "Deixar as já lidas de fora" : "Ler de novo as já lidas"}</button>` : "";
+  return iaFilaCardHtml("plaqueta", v.ler, (v.areas ? "Equipamentos " + (v.areas === 1 ? "da área marcada" : "das " + v.areas + " áreas marcadas") + ": " + p.join(", ") + "."
+    : v.arquivados ? "As áreas marcadas são de projeto arquivado, que é só leitura." : "Nenhuma área marcada. Escolha na aba Áreas as que você quer ler.") + reler);
+}
 /* ---- Resposta: baixar, conferir e importar ---- */
 async function iaFilaBaixarArquivo(nome, tamanho){
   const token = await onedriveObterToken();
@@ -38710,6 +38941,17 @@ async function iaFilaMontarPrevia(ids){
         const r = iaFilaGuardarLinhas(x.texto, ped, true);
         if(r.erro) x.erro = r.erro;
         else{ x.n = r.textos; x.msg = r.textos ? r.textos + (r.textos === 1 ? " texto" : " textos") + " em " + r.linhas + (r.linhas === 1 ? " linha" : " linhas") + " para validar" + (r.comAviso ? ", " + r.comAviso + " com aviso" : "") : "Nenhuma mudança sugerida"; }
+      }else if(ped.modulo === "plaqueta"){
+        const r = iaPlacaMontar(JSON.parse(new TextDecoder("utf-8").decode(buf)), ped);
+        if(r.erro) x.erro = r.erro;
+        else if(!r.itens.length) x.erro = r.arquivadas ? "O projeto deste pedido está arquivado: é só leitura" : "Os equipamentos deste pedido não estão neste aparelho. Baixe o projeto antes de importar.";
+        else{
+          x.placas = r.itens; x.lidas = r.lidas; x.n = r.itens.reduce((s, p)=> s + p.novos.length, 0);
+          const eq = r.itens.filter(p=> p.novos.length).length, des = r.itens.filter(p=> p.novos.length && !p.ligado).length, dif = r.itens.filter(p=> p.difere.length).length, fora = r.fora + r.arquivadas;
+          x.msg = (x.n ? x.n + (x.n === 1 ? " campo lido" : " campos lidos") + " em " + eq + (eq === 1 ? " equipamento" : " equipamentos") : "Nenhum campo novo para preencher")
+            + (des ? ". " + des + (des === 1 ? " veio desmarcado" : " vieram desmarcados") + ": leia o aviso antes de marcar" : "") + (dif ? ". " + dif + " com dado diferente do que está no app" : "")
+            + (fora ? ". " + fora + (fora === 1 ? " não está" : " não estão") + " neste aparelho e " + (fora === 1 ? "fica" : "ficam") + " de fora" : "");
+        }
       }else{
         x.file = new File([buf], resp.arquivo);
         const r = await importarPlanilhaRespostasIA(x.file, { simular:true });
@@ -38727,25 +38969,25 @@ async function iaFilaMontarPrevia(ids){
   return itens;
 }
 function iaFilaPreviaHtml(itens){
-  const bons = itens.filter(x=> !x.erro), reav = bons.reduce((s, x)=> s + x.reavaliados, 0);
+  const bons = itens.filter(x=> !x.erro), reav = bons.reduce((s, x)=> s + x.reavaliados, 0), placas = bons.some(x=> x.placas), textos = itens.some(x=> x.ped.modulo !== "plaqueta");
   const lista = (arr)=> arr.slice(0, 30).map(t=> `<li>${escapeHtml(String(t))}</li>`).join("") + (arr.length > 30 ? `<li>e mais ${arr.length - 30}</li>` : "");
-  return `<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.iaFilaFecharPrevia()"><div class="modal-card" style="max-width:640px;width:calc(100vw - 32px);max-height:88vh;overflow:auto">
+  return `<div class="sheet-overlay center" id="overlayInner" ${placas ? "" : `onclick="if(event.target===this)App.iaFilaFecharPrevia()"`}><div class="modal-card" style="max-width:${placas ? 980 : 640}px;width:calc(100vw - 32px);max-height:88vh;overflow:auto">
     <h3>${ic('check')} ${itens.length === 1 ? "Resposta do Claude" : itens.length + " respostas do Claude"}</h3>
-    <p class="sheet-sub">Nada foi gravado ainda. Os textos entram como sugestão, e a decisão continua sua.${itens.some(x=> x.ped.modulo === "nr12") ? " Já nome da tarefa, frequência, nº de pessoas, grau do dano e probabilidade são gravados direto, como na planilha; o que você já decidiu não muda, e o relatório mostra cada troca." : ""}</p>
+    <p class="sheet-sub">Nada foi gravado ainda.${placas ? " Os dados de plaqueta marcados vão direto para o cadastro do equipamento, só nos campos vazios: compare com a foto (toque para ampliar), corrija o que precisar e apague o que não quiser." : ""}${textos ? " Os textos entram como sugestão, e a decisão continua sua." : ""}${itens.some(x=> x.ped.modulo === "nr12") ? " Já nome da tarefa, frequência, nº de pessoas, grau do dano e probabilidade são gravados direto, como na planilha; o que você já decidiu não muda, e o relatório mostra cada troca." : ""}</p>
     ${itens.map(x=>{
       const resumo = Array.isArray(x.resp.resumo) ? x.resp.resumo : [], pend = Array.isArray(x.resp.pendencias) ? x.resp.pendencias : [], av = Array.isArray(x.resp.avisos) ? x.resp.avisos : [];
       return `<div class="card card-pad" style="margin-top:8px"><b>${escapeHtml(x.ped.titulo || x.id)}</b><div class="field-hint">${escapeHtml(x.ped.projeto || "")}</div>
         <div style="font-size:13.5px;margin-top:4px;${x.erro ? "color:var(--danger, #c0392b)" : ""}">${escapeHtml(x.erro || x.msg)}</div>
         ${resumo.length ? `<ul class="ia-fila-ul">${lista(resumo)}</ul>` : ""}
         ${pend.length ? `<details><summary>${pend.length} ${pend.length === 1 ? "pendência" : "pendências"} para você decidir</summary><ul class="ia-fila-ul">${lista(pend)}</ul></details>` : ""}
-        ${av.length ? `<details><summary>${av.length} ${av.length === 1 ? "aviso" : "avisos"} da conferência</summary><ul class="ia-fila-ul">${lista(av)}</ul></details>` : ""}</div>`;
+        ${av.length ? `<details><summary>${av.length} ${av.length === 1 ? "aviso" : "avisos"} da conferência</summary><ul class="ia-fila-ul">${lista(av)}</ul></details>` : ""}${x.placas ? iaPlacaPreviaHtml(x) : ""}</div>`;
     }).join("")}
     ${reav ? `<p style="font-size:13px;margin:10px 0 0">${ic('warn')} ${reav} ${reav === 1 ? "campo já aplicado ou editado volta" : "campos já aplicados ou editados voltam"} a ficar pendente até você revisar. O texto que está no laudo não muda.</p>` : ""}
     <div class="modal-actions"><button class="btn btn-secondary" onclick="App.iaFilaFecharPrevia()">Agora não</button>
       <button class="btn btn-primary" ${bons.length ? "" : "disabled"} onclick="App.iaFilaImportar()">${bons.length > 1 ? "Importar as " + bons.length : "Importar"}</button></div></div></div>`;
 }
 async function iaFilaImportarItens(itens){
-  const res = { ok:0, falhas:[] };
+  const res = { ok:0, falhas:[], placas:null };
   /* UM ponto para o lote inteiro: o app guarda poucos, e um por área empurraria os antigos para fora. */
   if(!(await salvarPontoDeRestauracao("Antes de importar a resposta do Claude"))) return { ok:0, falhas:["Não consegui criar o ponto de restauração: nada foi importado"] };
   for(const x of itens){
@@ -38755,6 +38997,14 @@ async function iaFilaImportarItens(itens){
       if(r.erro){ res.falhas.push((x.ped.titulo || x.id) + ": " + r.erro); continue; }
       marcarAlterado();
       await dbSet(STATE);
+    }else if(x.ped.modulo === "plaqueta"){
+      const pac = iaPlacaPacote(x.placas), r = importarDadosPlaqueta(pac);
+      if(r.maquinasAtualizadas && (await dbSet(STATE)) === false){ res.falhas.push((x.ped.titulo || x.id) + ": não consegui gravar neste aparelho"); continue; }
+      x.ped.lidas = x.lidas;                   // vai na marca: estas fotos não precisam ser lidas de novo
+      if(!res.placas) res.placas = { campos:0, maquinas:0, difere:[] };
+      res.placas.campos += Math.max(0, r.camposAplicados - pac.maquinas.filter(m=> m.tipoEquipOutro).length);   // "Outro" + o nome é um campo só na tela
+      res.placas.maquinas += r.maquinasAtualizadas;
+      x.placas.forEach(p=>{ const m = maquinaSimplesGlobalPorId(p.id); if(m) p.difere.forEach(d=> res.placas.difere.push(nomeMaquinaS(m) + " (" + iaPlacaDifereTexto(d) + ")")); });
     }else{
       await importarPlanilhaIADeVerdade(x.file, true);
       if(!__ultimoImportePlanilhaIA || __ultimoImportePlanilhaIA.erro){ res.falhas.push((x.ped.titulo || x.id) + ": " + ((__ultimoImportePlanilhaIA && __ultimoImportePlanilhaIA.mensagem) || "não importou")); continue; }
@@ -38766,16 +39016,17 @@ async function iaFilaImportarItens(itens){
 }
 /* ---- Tela: o mesmo cartão nos dois módulos ---- */
 function iaFilaHa(ts){ const t = tempoRelativoCurto(ts); return !t || t === "agora" ? "agora" : /^\d+(min|h|d)$/.test(t) ? "há " + t : t; }
-function iaFilaCardHtml(modulo, nSel){
-  const ab = iaFilaAbertos(modulo), prontas = ab.filter(x=> x.sit === "pronta"), d = iaFilaDados(), ocup = __iaFila.ocupado, linhas = modulo === "linhas";
+function iaFilaCardHtml(modulo, nSel, info){
+  const ab = iaFilaAbertos(modulo), prontas = ab.filter(x=> x.sit === "pronta"), d = iaFilaDados(), ocup = __iaFila.ocupado, linhas = modulo === "linhas", placa = modulo === "plaqueta";
   const ROT = { aguardando:"Na fila", em_analise:"Em análise", parado:"Parou, será retomado", pronta:"Resposta pronta", erro:"Não deu certo" };
-  const oque = linhas ? (nSel === 1 ? "1 laudo" : nSel + " laudos") : (nSel === 1 ? "1 área" : nSel + " áreas");
+  const oque = placa ? (nSel === 1 ? "1 plaqueta" : nSel + " plaquetas") : linhas ? (nSel === 1 ? "1 laudo" : nSel + " laudos") : (nSel === 1 ? "1 área" : nSel + " áreas");
   return `<div class="card card-pad" id="iaFilaCard">
-    <div class="ia-tit">Enviar para o Claude <button type="button" class="info-btn" onclick="App.iaFilaAjuda()" title="Como funciona">${ic('info')}</button></div>
-    <p class="ia-sub" style="margin-bottom:8px">Sem baixar nem anexar arquivo: o Claude do seu computador analisa, e a resposta aparece aqui.</p>
-    <div class="info-box" style="margin:0 0 8px;${__iaFila.ajuda ? "" : "display:none"}"><b>Como funciona:</b> ${linhas ? "os laudos marcados" : "as áreas marcadas na aba Áreas"} vão para uma pasta própria no seu OneDrive. ${linhas ? "Vai só o texto." : "Cada área é um pedido, e área grande vai em partes. No celular as fotos não gastam seus dados: o computador usa as que já estão no OneDrive."} O Claude começa assim que o pedido chega ao computador, que precisa estar ligado e com uma conversa do Claude aberta em que você escreveu <b>vigie a fila da IA</b> (uma vez só). <b>Exemplo:</b> você envia ${linhas ? "3 laudos" : "o Secador 200"} pelo celular; o Claude começa sozinho, e aqui aparece "Resposta pronta" para você conferir e importar.</div>
+    <div class="ia-tit">${placa ? "Ler as plaquetas com o Claude" : "Enviar para o Claude"} <button type="button" class="info-btn" onclick="App.iaFilaAjuda()" title="Como funciona">${ic('info')}</button></div>
+    <p class="ia-sub" style="margin-bottom:8px">${placa ? "O Claude do seu computador lê a foto de cada plaqueta e devolve modelo, marca, nº de série, ano, capacidade e tensão. Você confere com a foto ao lado antes de gravar." : "Sem baixar nem anexar arquivo: o Claude do seu computador analisa, e a resposta aparece aqui."}</p>
+    <div class="info-box" style="margin:0 0 8px;${__iaFila.ajuda ? "" : "display:none"}"><b>Como funciona:</b> ${placa ? "as plaquetas das áreas marcadas na aba Áreas" : linhas ? "os laudos marcados" : "as áreas marcadas na aba Áreas"} vão para uma pasta própria no seu OneDrive. ${linhas ? "Vai só o texto." : "Cada área é um pedido, e área grande vai em partes. No celular as fotos não gastam seus dados: o computador usa as que já estão no OneDrive."} O Claude começa assim que o pedido chega ao computador, que precisa estar ligado e com uma conversa do Claude aberta em que você escreveu <b>vigie a fila da IA</b> (uma vez só). ${placa ? `Só entra equipamento com foto da plaqueta e algum campo vazio, e só campo vazio é preenchido. Equipamento copiado com a foto da plaqueta do original vem desmarcado, com aviso. <b>Exemplo:</b> a placa diz Modelo TR-20 e 20 t/h; você confere com a foto, toca em Importar, e os dois campos aparecem na Plaqueta do equipamento.` : `<b>Exemplo:</b> você envia ${linhas ? "3 laudos" : "o Secador 200"} pelo celular; o Claude começa sozinho, e aqui aparece "Resposta pronta" para você conferir e importar.`}</div>
+    ${info ? `<div class="field-hint" style="margin:0 0 8px">${info}</div>` : ""}
     <div class="ia-acoes">
-      <button class="btn btn-primary" ${ocup || !nSel ? "disabled" : ""} onclick="App.iaFilaEnviar('${modulo}')">${ic('upload')} ${ocup ? escapeHtml(ocup) : "Enviar " + oque + " para o Claude"}</button>
+      <button class="btn btn-primary" ${ocup || !nSel ? "disabled" : ""} onclick="App.iaFilaEnviar('${modulo}')">${ic('upload')} ${ocup ? escapeHtml(ocup) : placa && !nSel ? "Nenhuma plaqueta para enviar" : "Enviar " + oque + " para o Claude"}</button>
       <button class="btn btn-secondary" ${ocup ? "disabled" : ""} onclick="App.iaFilaAtualizar()">Conferir respostas</button>
     </div>
     ${__iaFila.erro ? `<div class="field-hint" style="margin-top:8px;color:var(--danger, #c0392b)">${escapeHtml(__iaFila.erro)}</div>` : ""}
@@ -39386,7 +39637,7 @@ Devolver agora?`)) return;
     if(rep.length && !confirm("Já existe pedido em aberto para: " + rep.slice(0, 5).map(x=> x.ped.titulo).join(", ") + ".\n\nEnviar de novo mesmo assim?")) return;
     await App.iaFilaTrabalhar("Conferindo o OneDrive…", async (andar)=>{
       const falta = await iaFilaProntoParaNuvem(); if(falta) throw new Error(falta);
-      const r = linhas ? await iaFilaEnviarLinhas(proj, sel, andar) : await iaFilaEnviarNR12(andar);
+      const r = linhas ? await iaFilaEnviarLinhas(proj, sel, andar) : modulo === "plaqueta" ? await iaFilaEnviarPlacas(andar) : await iaFilaEnviarNR12(andar);
       toast((r.n === 1 ? "Pedido enviado" : r.n + " pedidos enviados") + " (" + fmtBytes(r.bytes) + "). A resposta aparece aqui.");
     });
   },
@@ -39408,12 +39659,34 @@ Devolver agora?`)) return;
     });
   },
   iaFilaFecharPrevia(){ __iaFila.previa = null; App.fecharModal(); },
+  /* Conferência das plaquetas: mexe só na resposta aberta, nada vai para o cadastro antes de Importar. */
+  iaPlacaDaPrevia(pedId, i){ const x = (__iaFila.previa || []).find(p=> p.id === pedId); return (x && x.placas && x.placas[i]) || null; },
+  iaPlacaLigar(pedId, i, v){ const p = App.iaPlacaDaPrevia(pedId, i); if(p) p.ligado = !!v; },
+  iaPlacaCampo(pedId, i, j, v){ const p = App.iaPlacaDaPrevia(pedId, i); if(p && p.novos[j]) p.novos[j].v = v; },
+  iaPlacaRedesenhar(){
+    if(!__iaFila.previa || !document.getElementById("overlayRoot")) return;
+    const cx = document.querySelector("#overlayRoot .modal-card"), y = cx ? cx.scrollTop : 0;
+    abrirOverlay(iaFilaPreviaHtml(__iaFila.previa));
+    const novo = document.querySelector("#overlayRoot .modal-card"); if(novo) novo.scrollTop = y;
+  },
+  iaPlacaTodas(pedId, v){
+    const x = (__iaFila.previa || []).find(p=> p.id === pedId); if(!x || !x.placas) return;
+    x.placas.forEach(p=>{ p.ligado = !!v && p.novos.length > 0; });
+    App.iaPlacaRedesenhar();
+  },
+  iaPlacaReler(v){ __iaPlacaReler = !!v; render(); },
+  async iaPlacaBaixarFoto(id){ await onedriveBaixarFotosDeItem(id); App.iaPlacaRedesenhar(); },
   async iaFilaImportar(){
+    const vazias = (__iaFila.previa || []).filter(x=> !x.erro && x.placas && !iaPlacaPacote(x.placas).maquinas.length);
+    if(vazias.length && !confirm("Nenhum dado de plaqueta marcado em: " + vazias.map(x=> x.ped.titulo || x.id).join(", ") + ".\n\nEncerrar sem gravar nada? Dá para enviar de novo depois.")) return;
     const itens = __iaFila.previa || []; __iaFila.previa = null; App.fecharModal();
     if(!itens.length) return;
     await App.iaFilaTrabalhar("Importando…", async ()=>{
       const r = await iaFilaImportarItens(itens);
+      const pl = r.placas, plTxt = pl ? "Plaquetas: " + (pl.campos ? pl.campos + (pl.campos === 1 ? " campo preenchido" : " campos preenchidos") + " em " + pl.maquinas + (pl.maquinas === 1 ? " equipamento" : " equipamentos") : "nada foi gravado") : "";
+      if(pl) __ultimoImportePlaqueta = { erro:false, mensagem:plTxt + "." + (pl.difere.length ? " Diferente do que está no app, para você conferir: " + pl.difere.join("; ") + "." : "") };
       if(r.falhas.length) throw new Error(r.falhas.join(" · "));
+      if(pl && itens.every(x=> x.erro || x.placas)){ toast(plTxt); return; }
       toast(r.ok === 1 ? "Resposta importada: confira e decida na revisão" : r.ok + " respostas importadas: confira e decida na revisão");
     });
   },

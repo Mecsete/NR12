@@ -12698,7 +12698,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function fmtTamanhoTexto(){ return ""; }
         function conferirNormasHtml(){ return ""; }
         var __revResp = { texto:"" }; function revRespostaHtml(){ return ""; }   // 16/12/2026: bloco da resposta da revisao
-        function iaFilaCardHtml(){ return ""; } function getAreasSelecionadasExport(){ return []; }   // 26/12/2026: cartao da fila da IA
+        function iaFilaCardHtml(){ return ""; } function getAreasSelecionadasExport(){ return []; } function iaPlacaCartaoHtml(){ return ""; }   // 26/12/2026: cartao da fila da IA
       `, cx);
       vm.runInContext(constante("IA_SUBABAS"), cx);
       vm.runInContext("let __iaSubAba = 'textos'; let __iaComoAberto = { textos:false, plaqueta:false };", cx);
@@ -18362,6 +18362,104 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       responder(N, x.id, "pronta", JSON.stringify({ L1:[{ id:"s", depois:"novo" }, { id:"c", igual:true }], ZZ:[{ id:"s" }] }), { arquivo:x.id + ".txt" }); await A.r("iaFilaLer()");
       A.cx.__p = await A.r("iaFilaMontarPrevia(['" + x.id + "'])"); eq(A.r("__p[0].n"), 1); ok(!linhas[0].revisaoPendente, "a previa nao grava"); await A.r("iaFilaImportarItens(__p)");
       ok(linhas[0].revisaoPendente && !linhas[1].revisaoPendente); eq(A.r("__log.gravou"), 1);
+    });
+    /* ---------- plaquetas pela fila (28/12/2026) ---------- */
+    const placas = (nuvem, o)=>{
+      const A = aparelho(nuvem, o);
+      A.cx.structuredClone = structuredClone;
+      vm.runInContext(`
+        const OUTRO = "__outro__", TIPOS_EQUIPAMENTO = ["Correia transportadora", "Ventilador"], IA_FILA_MAX_PLACAS = 30, IA_PLACA_INSTRUCOES = "COMO LER", PLAQUETA_FORMATO = "apr-plaqueta-v1";
+        const PLAQUETA_CAMPOS_PLACA = ["modelo", "marca", "numeroSerie", "anoFabricacao", "capacidade", "tensao"], PLAQUETA_CAMPOS_IMPORTAVEIS = PLAQUETA_CAMPOS_PLACA.concat(["tipoEquip", "tipoEquipOutro"]);
+        const PLAQUETA_CAMPOS_PLACA_LABEL = { modelo:"Modelo", marca:"Marca", numeroSerie:"Nº de série", anoFabricacao:"Ano de fabricação", capacidade:"Capacidade", tensao:"Tensão" };
+        let __numProjMemo = null, __iaPlacaReler = false;
+        function getAreasSelecionadasExport(){ return __o.areas || []; } function baseIAExcluidoPorLapide(t, x){ return !!x.lapide; } function projetoArquivado(id){ return (__o.arquivados || []).indexOf(id) >= 0; }
+        function ehFotoDataUrlPersist(v){ return typeof v === "string" && v.startsWith("data:"); } function fotoCalcularId(v){ return "id" + v.length; } function agoraSync(){ return 777; }
+        function laudoFotoValida(v){ return v || null; } function imgReg(){ return 0; } function fotoPorBaixar(m){ return !!m.__fotosOmitidas; } function strToBytes(s){ return dataUrlToBytes(s); }
+        buildZip = (fs)=> dataUrlToBytes(JSON.stringify(fs.map(f=> [f.name, f.name.endsWith(".json") ? new TextDecoder().decode(f.data) : f.data.length])));
+        STATE.projetosSimples = __o.simples || [];
+      `, A.cx);
+      ["nomeMaquinaS","numeracaoDoProjeto","laudoIdDaFoto","maquinaSimplesGlobalPorId","projetoArquivadoDaMaquina","importarDadosPlaqueta","iaPlacaLidas","iaPlacaLevantar","iaFilaEnviarPlacas","iaPlacaMesmo","iaPlacaTag","iaPlacaMontar","iaPlacaPacote",
+        "iaPlacaRotulo","iaPlacaDifereTexto","iaPlacaItemHtml","iaPlacaPreviaHtml","iaPlacaCartaoHtml"].forEach(f=> vm.runInContext(funcao(f), A.cx));
+      return A;
+    };
+    const maqP = (id, nome, extra)=> Object.assign({ id, nome, fotoPlaqueta:"idbfoto:f" + id, tarefas:[{ riscos:[{ id:"r" + id }] }], modelo:"", marca:"", numeroSerie:"", anoFabricacao:"", capacidade:"", tensao:"", atualizadoEm:1 }, extra || {});
+    const projP = (id, maquinas, area)=>({ id, empresa:"Empresa", cidade:"Cidade", areas:[{ id:area || "a", nome:"Area 1", maquinas }] });
+    const pacoteP = (maquinas)=> JSON.stringify({ formato:"apr-plaqueta-v1", maquinas });
+    const pedidosDe = (N)=> [...N.arq.keys()].filter(k=> /Pedidos\/.*\.json$/.test(k)).map(k=> JSON.parse(Buffer.from(N.arq.get(k).b).toString()));
+    const zipsDe = (N)=> [...N.arq.keys()].filter(k=> /Pedidos\/.*\.zip$/.test(k)).map(k=> JSON.parse(Buffer.from(N.arq.get(k).b).toString()));
+    /* envia, responde e abre a conferência; devolve { A, id } com a prévia em __p */
+    const voltaP = async (maquinas, resposta, o, antesDeAbrir)=>{
+      const N = nuvemNova(), banco = {}; maquinas.forEach(m=>{ if(m.fotoPlaqueta) banco[m.fotoPlaqueta.slice(8)] = "data:" + m.id; });
+      const A = placas(N, Object.assign({ areas:["a"], simples:[projP("p", maquinas)], banco }, o || {}));
+      await A.r("iaFilaEnviarPlacas()"); const id = A.r("iaFilaAbertos('plaqueta')[0].id"); responder(N, id, "pronta", resposta, { arquivo:id + ".txt" }); await A.r("iaFilaLer()");
+      if(antesDeAbrir) antesDeAbrir(A); A.cx.__p = await A.r("iaFilaMontarPrevia(['" + id + "'])"); return { A, id, N };
+    };
+    await ta("plaquetas, computador: um pedido por area em partes de ate 30, sem repetir nem esquecer; completo, sem foto e excluido ficam fora; a foto vai inteira", async ()=>{
+      const cheia = { modelo:"x", marca:"x", numeroSerie:"x", anoFabricacao:"x", capacidade:"x", tensao:"x" }, ms = Array.from({ length:62 }, (_, i)=> maqP("m" + i, "Maq " + i)), banco = {};
+      ms.forEach((m, i)=>{ banco["f" + m.id] = "data:" + "z".repeat(5000 + i); }); ms.push(maqP("mc", "completa", cheia), maqP("ms", "sem foto", { fotoPlaqueta:null }), maqP("ml", "excluida", { lapide:true }));
+      const N = nuvemNova(), A = placas(N, { areas:["a", "b"], simples:[projP("p", ms), projP("q", [maqP("mz", "de arquivado")], "b")], arquivados:["q"], banco });
+      const v = A.r("iaPlacaLevantar()"); eq([v.ler, v.completos, v.semFoto, v.arquivados, v.areas].join(), "62,1,1,1,1"); ok(/62 para ler, 1 já completo, 1 sem foto/.test(A.r("iaPlacaCartaoHtml()"))); ok(/Enviar 62 plaquetas/.test(A.r("iaPlacaCartaoHtml()")));
+      eq((await A.r("iaFilaEnviarPlacas()")).n, 3); const ps = pedidosDe(N); eq(ps.map(p=> p.itens).join(), "21,21,20"); eq([].concat(...ps.map(p=> p.maquinas)).join(), ms.slice(0, 62).map(m=> m.id).join());
+      ok(ps.every(p=> p.modulo === "plaqueta" && p.areaId === "a" && p.partes === 3 && /^Plaquetas: Area 1 \(parte/.test(p.titulo)) && ps[0].fotosNoPacote === 21);
+      const z = zipsDe(N)[0]; eq(z[0][0], "placas.json"); eq(z[1][0], "fotos/m0_placa.jpg"); eq(z[1][1], 5005, "sem reduzir"); const d = JSON.parse(z[0][1]); eq(d.maquinas[0].fotoId, "fm0"); eq(d.maquinas[0].risco, "rm0"); eq(d.maquinas[0].numero, "1"); ok(d.instrucoes && d.tipos.length === 2);
+      eq(A.r("iaFilaAbertos('nr12').length"), 0, "nao mistura com os textos"); eq(A.r("__log.gravou"), 0);
+    });
+    await ta("plaquetas, celular: so leva a foto que ainda nao subiu; a que ele nao baixou entra para o computador procurar", async ()=>{
+      const ms = [maqP("m0", "A"), maqP("m1", "B"), maqP("m2", "C", { fotoPlaqueta:null, __fotosOmitidas:true })], N = nuvemNova();
+      const A = placas(N, { celular:true, areas:["a"], simples:[projP("p", ms)], banco:{ fm0:"data:0", fm1:"data:1" }, ass:{ "maquina:m0":{ pasta:["P, x", "A", "M"], arquivo:"_maquina.json" }, "maquina:m1":{ pasta:["P"], arquivo:"_maquina.json", fotosPendentes:true }, "maquina:m2":{ pasta:["P"], arquivo:"_maquina.json" } } });
+      ok(/3 para ler \(1 com a foto ainda não baixada aqui/.test(A.r("iaPlacaCartaoHtml()"))); await A.r("iaFilaEnviarPlacas()");
+      eq(zipsDe(N)[0].map(x=> x[0]).join(), "placas.json,fotos/m1_placa.jpg"); const p = pedidosDe(N)[0]; eq(p.pistasFotos["maquina:m0"].pasta + "/" + p.pistasFotos["maquina:m0"].arquivo, "P, x/A/M/fotos__maquina.json"); eq(p.itens, 3);
+    });
+    await ta("plaquetas, volta: a conferencia nao grava; importar preenche so o vazio, com o que foi corrigido, e nunca troca o que ja estava", async ()=>{
+      const ms = [maqP("m0", "Correia CV-2751", { capacidade:"50 t/h" }), maqP("m1", "Fan 9"), maqP("m2", "Fan 8", { tipoEquip:"Ventilador" })];
+      const { A, id, N } = await voltaP(ms, pacoteP([{ id:"m0", modelo:"TR-20", marca:"ACME", capacidade:"18 t/h", tensao:"380 V", tipoEquip:"CORREIA TRANSPORTADORA", tag:"3-CV-2751", placa:"equipamento" }, { id:"m1", modelo:"X1", tipoEquip:"Soprador" , placa:"equipamento" }, { id:"m2", modelo:"X2", tipoEquip:"Soprador", placa:"equipamento" }]));
+      const antes = JSON.stringify(ms); eq(A.r("__p[0].erro"), ""); eq(A.r("__p[0].n"), 7); eq(A.r("__p[0].placas[0].difere.length"), 1); const h = A.r("iaFilaPreviaHtml(__p)"); ok(/no app 50 t\/h, na placa 18 t\/h/.test(h)); eq(JSON.stringify(ms), antes, "a conferencia nao mexe em nada"); eq(A.r("__log.gravou"), 0);
+      A.r("__p[0].placas[0].novos[1].v = '  Acme   Ltda '; __p[0].placas[0].novos[2].v = ' '; __p[0].placas[1].ligado = false;");
+      const r = await A.r("iaFilaImportarItens(__p)"); eq(r.ok, 1); eq(r.placas.campos, 4); eq(r.placas.maquinas, 2); ok(/50 t\/h.*18 t\/h/.test(r.placas.difere[0]));
+      eq([ms[0].modelo, ms[0].marca, ms[0].capacidade, ms[0].tensao, ms[0].tipoEquip].join("|"), "TR-20|Acme Ltda|50 t/h||Correia transportadora"); eq(ms[0].atualizadoEm, 777); eq(ms[1].modelo + ms[1].atualizadoEm, "1", "desmarcado nao muda nem ganha carimbo");
+      eq(ms[2].tipoEquip + ms[2].modelo + (ms[2].tipoEquipOutro || ""), "VentiladorX2"); eq(A.r("__log.pontos.length"), 1); eq(A.r("__log.gravou"), 1); eq(A.r("iaFilaAbertos().length"), 0); ok(N.arq.has("Apps/X/IA/Marcas/" + id + ".json"));
+    });
+    await ta("plaquetas: tipo fora da lista entra como Outro; campo preenchido enquanto a conferencia estava aberta nao e trocado", async ()=>{
+      const ms = [maqP("m0", "Fan 9")], { A } = await voltaP(ms, pacoteP([{ id:"m0", modelo:"X1", tipoEquip:"Soprador", placa:"equipamento" }])); ms[0].modelo = "digitado agora";
+      eq((await A.r("iaFilaImportarItens(__p)")).placas.campos, 1); eq([ms[0].modelo, ms[0].tipoEquip, ms[0].tipoEquipOutro].join("|"), "digitado agora|__outro__|Soprador");
+    });
+    await ta("plaquetas: equipamento copiado com a foto do original vem desmarcado, a nao ser que a TAG confirme; TAG de outro tambem desmarca", async ()=>{
+      const f = { fotoPlaqueta:"idbfoto:igual" }, ms = [maqP("m0", "Correia CV-2751", f), maqP("m1", "Correia CV-2752", f), maqP("m2", "Correia CV-2753"), maqP("m3", "Moega", f), maqP("m4", "Fan CV-2760")];
+      const L = (id, tag)=>({ id, tag, modelo:"X", placa:"equipamento", fotoId:id === "m2" || id === "m4" ? "f" + id : "igual" }), { A } = await voltaP(ms, pacoteP([L("m0", "3-CV-2751"), L("m1", "3-CV-2751"), L("m2", "CV-02753"), L("m3", ""), L("m4", "CV-9999")]));
+      eq(A.r("__p[0].placas.map(p=> p.ligado).join()"), "true,false,true,false,false"); ok(/mesma foto de plaqueta está em: 2 Correia CV-2752, 4 Moega/.test(A.r("__p[0].placas[0].avisos.join()"))); ok(/TAG CV-9999, que não aparece/.test(A.r("__p[0].placas[4].avisos.join()"))); ok(/3 vieram desmarcados/.test(A.r("__p[0].msg")));
+      await A.r("iaFilaImportarItens(__p)"); eq(ms.map(m=> m.modelo).join(), "X,,X,,");
+    });
+    await ta("plaquetas: foto trocada depois do envio desmarca; id que nao foi pedido, repetido ou arquivado nunca grava", async ()=>{
+      const ms = [maqP("m0", "A"), maqP("m1", "B"), maqP("m9", "nao pedida", { fotoPlaqueta:null })];
+      const { A } = await voltaP(ms, pacoteP([{ id:"m0", modelo:"velho", fotoId:"fm0" }, { id:"m1", modelo:"ok", fotoId:"fm1" }, { id:"m1", modelo:"repetido" }, { id:"m9", modelo:"x" }, { id:"zz", modelo:"x" }, null]), {}, ()=>{ ms[0].fotoPlaqueta = "idbfoto:nova"; });
+      eq(A.r("__p[0].placas.map(p=> p.ligado).join()"), "false,true"); ok(/trocada ou retirada/.test(A.r("__p[0].placas[0].avisos.join()"))); ok(/4 não estão/.test(A.r("__p[0].msg"))); await A.r("iaFilaImportarItens(__p)"); eq(ms.map(m=> m.modelo).join(), ",ok,");
+      const b = [maqP("m0", "A")], B = await voltaP(b, pacoteP([{ id:"m0", modelo:"x" }]), {}, (Z)=>{ Z.o.arquivados = ["p"]; }); ok(/arquivado/.test(B.A.r("__p[0].erro"))); eq((await B.A.r("iaFilaImportarItens(__p)")).ok, 0); eq(b[0].modelo, "");
+    });
+    await ta("plaquetas: projeto que nao esta no aparelho nao encerra o pedido; resposta estragada nao abre", async ()=>{
+      const c = await voltaP([maqP("m0", "A")], pacoteP([{ id:"m0", modelo:"x" }]), {}, (Z)=>{ Z.r("STATE.projetosSimples = []"); }); ok(/Baixe o projeto/.test(c.A.r("__p[0].erro"))); await c.A.r("iaFilaImportarItens(__p)"); eq(c.A.r("iaFilaAbertos().length"), 1);
+      const d = await voltaP([maqP("m0", "A")], '{"formato":"outro"}'); ok(/formato/.test(d.A.r("__p[0].erro"))); const e = await voltaP([maqP("m0", "A")], "{pela metade"); ok(/Não abriu/.test(e.A.r("__p[0].erro")));
+    });
+    await ta("plaquetas: gravacao recusada nao encerra o pedido; nada marcado encerra sem gravar; sem ponto de restauracao nada entra", async ()=>{
+      const m = [maqP("m0", "A")], x = await voltaP(m, pacoteP([{ id:"m0", modelo:"x" }])); x.A.r("dbSet = async ()=> false"); const r = await x.A.r("iaFilaImportarItens(__p)"); eq(r.ok, 0); ok(/não consegui gravar/.test(r.falhas[0])); eq(x.A.r("iaFilaAbertos().length"), 1);
+      const n = [maqP("m0", "A")], y = await voltaP(n, pacoteP([{ id:"m0", modelo:"x" }])); y.A.r("__p[0].placas[0].ligado = false"); eq((await y.A.r("iaFilaImportarItens(__p)")).ok, 1); eq(n[0].modelo, ""); eq(y.A.r("__log.gravou"), 0); eq(y.A.r("iaFilaAbertos().length"), 0);
+      const o = [maqP("m0", "A")], z = await voltaP(o, pacoteP([{ id:"m0", modelo:"x" }]), { semPonto:true }); eq((await z.A.r("iaFilaImportarItens(__p)")).ok, 0); eq(o[0].modelo, "");
+    });
+    await ta("plaquetas: texto lido nao vira codigo na tela; tocar fora nao fecha a janela com campos corrigidos", async ()=>{
+      const { A } = await voltaP([maqP("m0", '<img src=x onerror=1>')], pacoteP([{ id:"m0", modelo:'"><script>1</script>', duvida:"<b>d", placa:"equipamento" }, ])); const h = A.r("iaFilaPreviaHtml(__p)");
+      ok(!/<script>|<img src=x|<b>d/.test(h)); ok(h.indexOf("if(event.target===this)") < 0); ok(/vão direto para o cadastro/.test(h) && !/entram como sugestão/.test(h));
+      A.cx.__q = [{ id:"t", erro:"", msg:"", reavaliados:0, ped:{ modulo:"nr12", titulo:"T" }, resp:{} }]; ok(/if\(event\.target===this\)/.test(A.r("iaFilaPreviaHtml(__q)")) && /entram como sugestão/.test(A.r("iaFilaPreviaHtml(__q)")));
+    });
+    await ta("plaquetas: foto ja lida nao vai de novo, em nenhum aparelho, ate trocar a foto ou a pessoa pedir", async ()=>{
+      const ms = [maqP("m0", "A"), maqP("m1", "B"), maqP("m2", "C")], { A, N, id } = await voltaP(ms, pacoteP([{ id:"m0", modelo:"x", fotoId:"fm0" }, { id:"m1", placa:"patrimonio", fotoId:"fm1" }])); eq(A.r("iaPlacaLevantar().ler"), 3, "ver a resposta nao conta");
+      await A.r("iaFilaImportarItens(__p)"); let v = A.r("iaPlacaLevantar()"); eq(v.ler + "," + v.lidas, "1,2", "a que nao veio na resposta continua"); eq(JSON.parse(Buffer.from(N.arq.get("Apps/X/IA/Marcas/" + id + ".json").b).toString()).lidas.join(), "m0|fm0,m1|fm1");
+      const B = placas(N, { celular:true, areas:["a"], simples:[projP("p", [maqP("m0", "A"), maqP("m1", "B", { fotoPlaqueta:null, __fotosOmitidas:true }), maqP("m2", "C")])] }); await B.r("iaFilaLer()"); eq(B.r("iaPlacaLevantar().ler"), 1, "o outro aparelho tambem sabe");
+      ok(/2 já lidas/.test(A.r("iaPlacaCartaoHtml()"))); A.r("__iaPlacaReler = true"); eq(A.r("iaPlacaLevantar().ler"), 3); A.r("__iaPlacaReler = false"); ms[1].fotoPlaqueta = "idbfoto:nova"; eq(A.r("iaPlacaLevantar().ler"), 2, "foto trocada entra de novo");
+      const C = await voltaP([maqP("m0", "A")], pacoteP([{ id:"m0", modelo:"x", fotoId:"fm0" }])); await C.A.r("iaFilaMarcar('" + C.id + "', 'cancelado')"); eq(C.A.r("iaPlacaLevantar().ler"), 1, "cancelado nao conta como lido");
+    });
+    t("plaquetas: o que e o mesmo dado escrito de outro jeito nao aparece como diferente", ()=>{
+      const A = placas(nuvemNova()), M = (c, a, b)=> A.r("iaPlacaMesmo(" + [c, a, b].map(x=> JSON.stringify(x)).join() + ")");
+      [["tensao","380","380 V"],["tensao","220/380V","220/380 V"],["anoFabricacao","2013","08/2013"],["capacidade","5580 m³/h","5580 m3/h"],["marca","Acme","ACME INDUSTRIAL"],["numeroSerie","05.19.44","051944"]].forEach(x=> ok(M(...x), x.join()));
+      [["tensao","220 V","380 V"],["anoFabricacao","2026","08/2023"],["capacidade","50 t/h","18 t/h"],["modelo","TR-20","TR-200"],["numeroSerie","1","11"],["marca","WEG","SEW"]].forEach(x=> ok(!M(...x), x.join()));
     });
     t("aparelho sem espaco no armazenamento local continua funcionando; titulo com < nao vira codigo", ()=>{
       const A = aparelho(nuvemNova(), { lsCheio:true }); A.r("iaFilaDados().pedidos.x1 = { modulo:'nr12', titulo:'<b>x', criadoEm:1 }; iaFilaGuardarLocal();"); eq(A.r("iaFilaAbertos().length"), 1);
