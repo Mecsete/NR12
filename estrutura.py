@@ -5326,7 +5326,7 @@ chk("pontos de restauracao: o ciclo de 2 min so le a lista quando precisa",
 chk("pontos de restauracao: o que eles guardam nao mudou",
     "const novo = { ts: Date.now(), motivo, resumo: resumoContagemEstado(STATE), dados: dadosEnxutos };" in novo)
 chk("miniaturas: so em quadros marcados, nunca no modulo de impressao",
-    novo.count("<img data-mini ") == 15  # 28/12/2026: +1, foto da plaqueta na conferencia da leitura; 24/12/2026: +1, lista do que voltou depois de excluido; 23/12/2026: +2, foto da linha e tira de fotos da validação da revisão (Linhas de vida); 11/12/2026: +1, miniaturas do Aplicar em varios; 03/12/2026 (2): +1, faixa de miniaturas do visualizador do laudo; 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
+    novo.count("<img data-mini ") == 16  # 29/12/2026: +1, tira de fotos da tela grande da plaqueta; 28/12/2026: +1, foto da plaqueta na conferencia da leitura; 24/12/2026: +1, lista do que voltou depois de excluido; 23/12/2026: +2, foto da linha e tira de fotos da validação da revisão (Linhas de vida); 11/12/2026: +1, miniaturas do Aplicar em varios; 03/12/2026 (2): +1, faixa de miniaturas do visualizador do laudo; 03/12/2026: +1, grade de fotos do equipamento no cadastro do risco
     and "data-mini" not in novo[novo.find("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO"):novo.find("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO")])
 chk("miniaturas: vivem so na memoria da aba (nada no banco nem na nuvem)",
     "const __miniCache = new Map();" in novo
@@ -7653,6 +7653,23 @@ chk("a escolha tem explicacao e exemplo na tela", all(x in _so_funcao(novo, "iaF
 _ex269 = open(os.path.join(os.path.dirname(os.path.abspath(caminho_novo)) or ".", "fixture_migracao_exemplo.json"), encoding="utf-8").read()
 chk("o arquivo de exemplo dos ensaios so tem linha inventada e nenhuma foto de verdade",
     "INVENTADAS" in _ex269[:200] and "data:image" not in _ex269 and set(re.findall(r'"nome":"([^"]*)"', _ex269)) == {"Linha de exemplo %d" % i for i in range(1, 19)} and all(x.startswith("idbfoto:exemplo-") for x in re.findall(r'idbfoto:[^"]*', _ex269)))
+
+print("\n=== 270. PLAQUETAS: DUVIDA EM VERMELHO, FOTO GRANDE E OUTRAS FOTOS (29/12/2026) ===")
+_a270 = novo[novo.index("  iaPlacaDaPrevia("):novo.index("  async iaFilaImportar(){")]
+chk("campo em duvida, vazio ou com ? nunca vira pacote: tudo passa pela mesma peneira",
+    "if(!iaPlacaVale(n)) return;" in _so_funcao(novo, "iaPlacaPacote") and 'v.indexOf("?") < 0 && n.ok !== false' in _so_funcao(novo, "iaPlacaVale") and "ok:false });" in _so_funcao(novo, "iaPlacaMontar"))
+chk("a gravacao no cadastro e a importacao pela fila nao mudaram uma virgula",
+    all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["importarDadosPlaqueta", "iaFilaImportarItens", "iaPlacaMesmo", "iaPlacaTag"]))
+chk("a tela grande e o rascunho nao tocam nos dados de campo",
+    all(x not in _a270 for x in ["marcarAlterado(", "dbSet(", "persistir(", "importarDadosPlaqueta(", "atualizadoEm", "objectStore("]))
+chk("o rascunho mora numa chave propria, so neste aparelho", novo.count('"apr_ia_placas_v1"') == 1 and novo.count("setItem(IA_PLACA_LOCAL") == 1)
+chk("o texto da duvida e o valor lido entram escapados na tela",
+    "escapeHtml(n.duv ||" in _so_funcao(novo, "iaPlacaTelaHtml") and "escapeHtml(n.v)" in _so_funcao(novo, "iaPlacaTelaHtml") and 'escapeHtml(f.duv || "Em' in _so_funcao(novo, "iaPlacaItemHtml"))
+chk("importar com campo em vermelho pergunta antes", "iaPlacaEmVermelho(x.placas)" in novo[novo.index("  async iaFilaImportar(){"):][:1800] and "continuam em vermelho" in novo)
+chk("as instrucoes de leitura pedem a parcial com ?", all(x in novo for x in ['Ponha em "parciais"', 'numeroSerie, lido "FPCM1013?"']))
+chk("o visualizador de fotos do laudo continua como estava",
+    all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["lvZoomMontar", "lvZoomIniciar", "lvZoomDesenhar", "lvZoomLimitar", "lvZoomEm", "laudoViewerHtml", "ativarZoomLightbox"]))
+chk("a escolha das outras fotos tem explicacao e exemplo", "__iaPlacaOutrasAjuda" in _so_funcao(novo, "iaPlacaCartaoHtml") and "<b>Exemplo:</b> a plaqueta foi fotografada em duas partes" in novo)
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

@@ -64,6 +64,24 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 29/12/2026 00:32
+
+**Plaquetas: dúvida em vermelho, foto grande com os campos ao lado e mais de uma
+foto por equipamento.**
+
+- O que o Claude leu só em parte aparece no campo, em vermelho, com "?" no lugar
+  do caractere duvidoso. Campo em vermelho nunca é gravado: só depois que a
+  pessoa completa ou confirma.
+- Tocar na foto ou no campo vermelho abre a foto grande, com zoom, e todos os
+  campos ao lado (no celular, embaixo), com o motivo de cada dúvida.
+- O que se digita fica salvo na hora naquele aparelho e vai para o cadastro ao
+  tocar em Importar, com ponto de restauração antes, como já era.
+- O Claude também procura plaqueta na foto geral e nas outras fotos do
+  equipamento. Vê primeiro as miniaturas e só abre em tamanho grande as que
+  mostram plaqueta, quantas forem. Dá para desligar no cartão de envio.
+- Equipamento sem foto de plaqueta, mas com outras fotos, passa a entrar na busca.
+- Continua valendo: só preenche campo vazio e nunca troca o que está no cadastro.
+
 ## 28/12/2026 21:58
 
 **"Enviar para o Claude" sem precisar do computador.** O cartão ganhou a escolha

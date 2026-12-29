@@ -18376,7 +18376,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         const OUTRO = "__outro__", TIPOS_EQUIPAMENTO = ["Correia transportadora", "Ventilador"], IA_FILA_MAX_PLACAS = 30, IA_PLACA_INSTRUCOES = "COMO LER", PLAQUETA_FORMATO = "apr-plaqueta-v1";
         const PLAQUETA_CAMPOS_PLACA = ["modelo", "marca", "numeroSerie", "anoFabricacao", "capacidade", "tensao"], PLAQUETA_CAMPOS_IMPORTAVEIS = PLAQUETA_CAMPOS_PLACA.concat(["tipoEquip", "tipoEquipOutro"]);
         const PLAQUETA_CAMPOS_PLACA_LABEL = { modelo:"Modelo", marca:"Marca", numeroSerie:"Nº de série", anoFabricacao:"Ano de fabricação", capacidade:"Capacidade", tensao:"Tensão" };
-        let __numProjMemo = null, __iaPlacaReler = false;
+        let __numProjMemo = null, __iaPlacaReler = false, __iaPlacaOutras = true, __iaPlacaOutrasAjuda = false; const IA_NUVEM_MAX_BYTES = __o.maxBytes || 9e6, IA_PLACA_LOCAL = "pl";
         function getAreasSelecionadasExport(){ return __o.areas || []; } function baseIAExcluidoPorLapide(t, x){ return !!x.lapide; } function projetoArquivado(id){ return (__o.arquivados || []).indexOf(id) >= 0; }
         function ehFotoDataUrlPersist(v){ return typeof v === "string" && v.startsWith("data:"); } function fotoCalcularId(v){ return "id" + v.length; } function agoraSync(){ return 777; }
         function laudoFotoValida(v){ return v || null; } function imgReg(){ return 0; } function fotoPorBaixar(m){ return !!m.__fotosOmitidas; } function strToBytes(s){ return dataUrlToBytes(s); }
@@ -18384,7 +18384,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         STATE.projetosSimples = __o.simples || [];
       `, A.cx);
       ["nomeMaquinaS","numeracaoDoProjeto","laudoIdDaFoto","maquinaSimplesGlobalPorId","projetoArquivadoDaMaquina","importarDadosPlaqueta","iaPlacaLidas","iaPlacaLevantar","iaFilaEnviarPlacas","iaPlacaMesmo","iaPlacaTag","iaPlacaMontar","iaPlacaPacote",
-        "iaPlacaRotulo","iaPlacaDifereTexto","iaPlacaItemHtml","iaPlacaPreviaHtml","iaPlacaCartaoHtml"].forEach(f=> vm.runInContext(funcao(f), A.cx));
+        "iaPlacaRotulo","iaPlacaDifereTexto","iaPlacaItemHtml","iaPlacaPreviaHtml","iaPlacaCartaoHtml",
+        "iaPlacaResumo","iaPlacaFotos","iaPlacaCampos","iaPlacaVale","iaPlacaEstado","iaPlacaEmVermelho","iaPlacaRascunhos","iaPlacaGuardarRascunho","iaPlacaAplicarRascunho","iaPlacaMarcavel","iaPlacaPrincipal","iaPlacaFotosDaTela","iaPlacaOrdem","iaPlacaEstadoTexto","iaPlacaTelaHtml"].forEach(f=> vm.runInContext(funcao(f), A.cx));
       return A;
     };
     const maqP = (id, nome, extra)=> Object.assign({ id, nome, fotoPlaqueta:"idbfoto:f" + id, tarefas:[{ riscos:[{ id:"r" + id }] }], modelo:"", marca:"", numeroSerie:"", anoFabricacao:"", capacidade:"", tensao:"", atualizadoEm:1 }, extra || {});
@@ -18404,7 +18405,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const cheia = { modelo:"x", marca:"x", numeroSerie:"x", anoFabricacao:"x", capacidade:"x", tensao:"x" }, ms = Array.from({ length:62 }, (_, i)=> maqP("m" + i, "Maq " + i)), banco = {};
       ms.forEach((m, i)=>{ banco["f" + m.id] = "data:" + "z".repeat(5000 + i); }); ms.push(maqP("mc", "completa", cheia), maqP("ms", "sem foto", { fotoPlaqueta:null }), maqP("ml", "excluida", { lapide:true }));
       const N = nuvemNova(), A = placas(N, { areas:["a", "b"], simples:[projP("p", ms), projP("q", [maqP("mz", "de arquivado")], "b")], arquivados:["q"], banco });
-      const v = A.r("iaPlacaLevantar()"); eq([v.ler, v.completos, v.semFoto, v.arquivados, v.areas].join(), "62,1,1,1,1"); ok(/62 para ler, 1 já completo, 1 sem foto/.test(A.r("iaPlacaCartaoHtml()"))); ok(/Enviar 62 plaquetas/.test(A.r("iaPlacaCartaoHtml()")));
+      const v = A.r("iaPlacaLevantar()"); eq([v.ler, v.completos, v.semFoto, v.arquivados, v.areas].join(), "62,1,1,1,1"); ok(/62 para ler, 1 já completo, 1 sem nenhuma foto/.test(A.r("iaPlacaCartaoHtml()"))); ok(/Enviar 62 plaquetas/.test(A.r("iaPlacaCartaoHtml()")));
       eq((await A.r("iaFilaEnviarPlacas()")).n, 3); const ps = pedidosDe(N); eq(ps.map(p=> p.itens).join(), "21,21,20"); eq([].concat(...ps.map(p=> p.maquinas)).join(), ms.slice(0, 62).map(m=> m.id).join());
       ok(ps.every(p=> p.modulo === "plaqueta" && p.areaId === "a" && p.partes === 3 && /^Plaquetas: Area 1 \(parte/.test(p.titulo)) && ps[0].fotosNoPacote === 21);
       const z = zipsDe(N)[0]; eq(z[0][0], "placas.json"); eq(z[1][0], "fotos/m0_placa.jpg"); eq(z[1][1], 5005, "sem reduzir"); const d = JSON.parse(z[0][1]); eq(d.maquinas[0].fotoId, "fm0"); eq(d.maquinas[0].risco, "rm0"); eq(d.maquinas[0].numero, "1"); ok(d.instrucoes && d.tipos.length === 2);
@@ -18432,7 +18433,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
     await ta("plaquetas: equipamento copiado com a foto do original vem desmarcado, a nao ser que a TAG confirme; TAG de outro tambem desmarca", async ()=>{
       const f = { fotoPlaqueta:"idbfoto:igual" }, ms = [maqP("m0", "Correia CV-2751", f), maqP("m1", "Correia CV-2752", f), maqP("m2", "Correia CV-2753"), maqP("m3", "Moega", f), maqP("m4", "Fan CV-2760")];
       const L = (id, tag)=>({ id, tag, modelo:"X", placa:"equipamento", fotoId:id === "m2" || id === "m4" ? "f" + id : "igual" }), { A } = await voltaP(ms, pacoteP([L("m0", "3-CV-2751"), L("m1", "3-CV-2751"), L("m2", "CV-02753"), L("m3", ""), L("m4", "CV-9999")]));
-      eq(A.r("__p[0].placas.map(p=> p.ligado).join()"), "true,false,true,false,false"); ok(/mesma foto de plaqueta está em: 2 Correia CV-2752, 4 Moega/.test(A.r("__p[0].placas[0].avisos.join()"))); ok(/TAG CV-9999, que não aparece/.test(A.r("__p[0].placas[4].avisos.join()"))); ok(/3 vieram desmarcados/.test(A.r("__p[0].msg")));
+      eq(A.r("__p[0].placas.map(p=> p.ligado).join()"), "true,false,true,false,false"); ok(/mesma foto de plaqueta está em: 2 Correia CV-2752, 4 Moega/.test(A.r("__p[0].placas[0].avisos.join()"))); ok(/TAG CV-9999, que não aparece/.test(A.r("__p[0].placas[4].avisos.join()"))); ok(/3 estão desmarcados/.test(A.r("__p[0].msg")));
       await A.r("iaFilaImportarItens(__p)"); eq(ms.map(m=> m.modelo).join(), "X,,X,,");
     });
     await ta("plaquetas: foto trocada depois do envio desmarca; id que nao foi pedido, repetido ou arquivado nunca grava", async ()=>{
@@ -18461,6 +18462,47 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       const B = placas(N, { celular:true, areas:["a"], simples:[projP("p", [maqP("m0", "A"), maqP("m1", "B", { fotoPlaqueta:null, __fotosOmitidas:true }), maqP("m2", "C")])] }); await B.r("iaFilaLer()"); eq(B.r("iaPlacaLevantar().ler"), 1, "o outro aparelho tambem sabe");
       ok(/2 já lidas/.test(A.r("iaPlacaCartaoHtml()"))); A.r("__iaPlacaReler = true"); eq(A.r("iaPlacaLevantar().ler"), 3); A.r("__iaPlacaReler = false"); ms[1].fotoPlaqueta = "idbfoto:nova"; eq(A.r("iaPlacaLevantar().ler"), 2, "foto trocada entra de novo");
       const C = await voltaP([maqP("m0", "A")], pacoteP([{ id:"m0", modelo:"x", fotoId:"fm0" }])); await C.A.r("iaFilaMarcar('" + C.id + "', 'cancelado')"); eq(C.A.r("iaPlacaLevantar().ler"), 1, "cancelado nao conta como lido");
+    });
+    /* ---------- duvida em vermelho, foto grande e outras fotos (29/12/2026) ---------- */
+    await ta("plaquetas, duvida: aparece com o que foi lido, em vermelho, e nunca grava sem a pessoa completar", async ()=>{
+      const ms = [maqP("m0", "Fan 1"), maqP("m1", "Fan 2"), maqP("m2", "Fan 3")];
+      const { A, id } = await voltaP(ms, pacoteP([{ id:"m0", modelo:"1450VB", placa:"equipamento", fotoId:"fm0", parciais:{ numeroSerie:{ lido:"FPCM1013?", duvida:"último algarismo coberto por tinta" }, tensao:{ lido:"380 V", duvida:"pode ser 330" } } },
+        { id:"m1", placa:"equipamento", fotoId:"fm1", parciais:{ marca:{ lido:"ACM?", duvida:"<b>x" } } }, { id:"m2", placa:"ilegivel", fotoId:"fm2", parciais:"estragado" }]));
+      eq(A.r("iaPlacaEmVermelho(__p[0].placas)"), 3); eq(A.r("__p[0].n"), 1, "duvida nao conta como lido"); ok(/3 campos em dúvida, em vermelho/.test(A.r("__p[0].msg")));
+      const h = A.r("iaFilaPreviaHtml(__p)"); eq((h.match(/class="placa-duv"/g) || []).length, 3); ok(/readonly value="FPCM1013\?"/.test(h) && h.indexOf("<b>x") < 0 && /1 equipamento sem nada para preencher/.test(h));
+      eq(A.r("JSON.stringify(iaPlacaPacote(__p[0].placas).maquinas)"), JSON.stringify([{ id:"m0", modelo:"1450VB" }]), "nem com o equipamento marcado");
+      A.r("__p[0].placas[1].ligado = true"); eq(A.r("iaPlacaPacote(__p[0].placas).maquinas.length"), 1, "marcado so com duvida nao vira pacote");
+      A.r("Object.assign(__p[0].placas[0].duvidas[0], { v:'FPCM10138', ok:true, mexeu:true }); Object.assign(__p[0].placas[0].duvidas[1], { ok:true, mexeu:true }); Object.assign(__p[0].placas[0].vazios.find(n=> n.c === 'marca'), { v:'WE?', mexeu:true });");
+      const r = await A.r("iaFilaImportarItens(__p)"); eq(r.placas.campos, 3); eq([ms[0].modelo, ms[0].numeroSerie, ms[0].tensao, ms[0].marca].join("|"), "1450VB|FPCM10138|380 V|", "o ? digitado a mao tambem fica de fora"); eq(ms[1].marca + ms[1].atualizadoEm, "1");
+    });
+    await ta("plaquetas, rascunho: o que foi digitado volta ao abrir de novo; foto trocada nao volta marcada; pedido encerrado some do aparelho", async ()=>{
+      const ms = [maqP("m0", "A"), maqP("m1", "B")], { A, id } = await voltaP(ms, pacoteP([{ id:"m0", modelo:"x", placa:"equipamento", fotoId:"fm0", parciais:{ numeroSerie:{ lido:"12?", duvida:"d" } } }, { id:"m1", modelo:"y", placa:"equipamento", fotoId:"fm1" }]));
+      A.r("Object.assign(__p[0].placas[0].duvidas[0], { v:'123', ok:true, mexeu:true }); Object.assign(__p[0].placas[0].vazios[0], { v:'ACME', mexeu:true }); __p[0].placas[1].novos[0].v = 'y2'; __p[0].placas[1].novos[0].mexeu = true; __p[0].placas.forEach(x=> iaPlacaGuardarRascunho(__p[0].id, x))"); eq(ms[0].marca + ms[0].numeroSerie, "", "so rascunho");
+      A.cx.__p = await A.r("iaFilaMontarPrevia(['" + id + "'])"); eq(A.r("iaPlacaCampos(__p[0].placas[0]).filter(iaPlacaVale).map(n=> n.c + '=' + n.v).join()"), "modelo=x,numeroSerie=123,marca=ACME"); eq(A.r("__p[0].placas[1].novos[0].v"), "y2"); eq(A.r("iaPlacaEmVermelho(__p[0].placas)"), 0);
+      ms[1].fotoPlaqueta = "idbfoto:nova"; ms[0].marca = "no cadastro"; A.cx.__p = await A.r("iaFilaMontarPrevia(['" + id + "'])"); eq(A.r("__p[0].placas.map(p=> p.ligado).join()"), "true,false"); eq(A.r("iaPlacaCampos(__p[0].placas[0]).some(n=> n.c === 'marca')"), false, "campo preenchido no cadastro nao recebe o rascunho");
+      await A.r("iaFilaImportarItens(__p)"); eq(ms[0].numeroSerie + ms[0].marca, "123no cadastro"); A.r("STATE.projetosSimples[0]; iaFilaDados().pedidos.novo = {}; iaPlacaGuardarRascunho('novo', __p[0].placas[0])"); eq(A.r("Object.keys(iaPlacaRascunhos()).join()"), "novo");
+      A.r("localStorage.setItem('pl', '{estragado')"); eq(A.r("JSON.stringify(iaPlacaRascunhos())"), "{}");
+    });
+    await ta("plaquetas, foto grande: todos os campos, a duvida com o texto dela, o que ja esta no cadastro so para ler, e as fotos com placa na frente", async ()=>{
+      const ms = [maqP("m0", '<i>"Fan', { capacidade:"50 t/h", fotoGeral:"idbfoto:g0", fotosOutras:["idbfoto:o1", "idbfoto:o2", "idbfoto:fm0"] })];
+      const { A } = await voltaP(ms, pacoteP([{ id:"m0", modelo:"X", capacidade:"18 t/h", placa:"equipamento", fotoId:"fm0", fotos:["fm0", "o2"], vistas:["fm0", "g0", "o1", "o2"], parciais:{ numeroSerie:{ lido:'9"?', duvida:"falta <b>um" } } }]));
+      eq(A.r("iaPlacaFotosDaTela(maquinaSimplesGlobalPorId('m0'), __p[0].placas[0]).map(f=> f.id + (f.placa ? '*' : '')).join()"), "fm0*,o2*,g0,o1"); const h = A.r("iaPlacaTelaHtml(__p[0], { ped:__p[0].id, i:0, sel:0 })");
+      eq((h.match(/class="pt-campo /g) || []).length, 5, "cinco campos vazios no cadastro"); ok(/pt-campo pt-duvida" data-c="numeroSerie"/.test(h) && /falta &lt;b/.test(h) && !/<i>"Fan|<b>um/.test(h)); ok(/Já no cadastro/.test(h) && /50 t\/h <em>na placa: 18 t\/h/.test(h)); ok(/Fechar/.test(h) && /já fica salvo/.test(h)); eq((h.match(/<em>placa<\/em>/g) || []).length, 2);
+      await A.r("iaFilaImportarItens(__p)"); eq(A.r("iaPlacaLevantar().ler + ',' + iaPlacaLevantar().lidas"), "0,1", "todas as fotos vistas contam"); ms[0].fotosOutras.push("idbfoto:o9"); eq(A.r("iaPlacaLevantar().ler + ',' + iaPlacaLevantar().denovo"), "1,1", "foto nova volta para a leitura"); A.r("__iaPlacaOutras = false"); eq(A.r("iaPlacaLevantar().ler"), 0);
+    });
+    await ta("plaquetas, outras fotos: entram na busca; sem foto de plaqueta tambem; desligado, volta a ser so a plaqueta", async ()=>{
+      const ms = [maqP("m0", "A", { fotoGeral:"idbfoto:g", fotosOutras:["idbfoto:x", "idbfoto:x", null] }), maqP("m1", "B", { fotoPlaqueta:null, fotoGeral:"idbfoto:g" }), maqP("m2", "C", { fotoPlaqueta:null })], banco = { fm0:"data:00", g:"data:1", x:"data:2" };
+      const N = nuvemNova(), A = placas(N, { areas:["a"], simples:[projP("p", ms)], banco }); let v = A.r("iaPlacaLevantar()"); eq([v.ler, v.soOutras, v.semFoto].join(), "2,1,1"); ok(/1 sem foto de plaqueta \(a busca é nas outras/.test(A.r("iaPlacaCartaoHtml()")) && /Procurar plaqueta também/.test(A.r("iaPlacaCartaoHtml()")));
+      const d = async (Z, W)=>{ await Z.r("iaFilaEnviarPlacas()"); const z = zipsDe(W)[0]; return { nomes:z.map(x=> x[0]).join(), m:JSON.parse(z[0][1]).maquinas }; }, a = await d(A, N);
+      eq(a.nomes, "placas.json,fotos/m0_placa.jpg,fotos/m0_x1.jpg,fotos/m0_x2.jpg,fotos/m1_x1.jpg", "sem copia no OneDrive ainda, vai tudo"); eq(a.m[0].outras.map(x=> x.arq + ":" + x.fotoId).join(), "m0_x1.jpg:g,m0_x2.jpg:x"); eq(a.m[1].foto + a.m[1].fotoId, "");
+      const ass = {}; ms.forEach(m=>{ ass["maquina:" + m.id] = { pasta:["P"], arquivo:"_maquina.json" }; }); const N2 = nuvemNova(), b = await d(placas(N2, { areas:["a"], simples:[projP("p", ms)], banco, ass }), N2); eq(b.nomes, "placas.json,fotos/m0_placa.jpg", "ja na copia: o computador pega de la"); eq(b.m[1].outras.map(x=> x.arq + ":" + x.fotoId).join(), ":g");
+      const N3 = nuvemNova(), C = placas(N3, { areas:["a"], simples:[projP("p", ms)], banco }); C.r("__iaPlacaOutras = false"); const c = await d(C, N3); eq(c.nomes, "placas.json,fotos/m0_placa.jpg"); eq(c.m.length + "," + c.m[0].outras.length, "1,0");
+    });
+    await ta("plaquetas, outras fotos: placa vista numa foto que tambem esta em outro equipamento vem desmarcada; resposta antiga continua valendo", async ()=>{
+      const ms = [maqP("m0", "A", { fotosOutras:["idbfoto:s"] }), maqP("m1", "B", { fotosOutras:["idbfoto:s"] }), maqP("m2", "C", { fotoPlaqueta:null, fotoGeral:"idbfoto:g2" })];
+      const { A } = await voltaP(ms, pacoteP([{ id:"m0", modelo:"x", placa:"equipamento", fotoId:"fm0", fotos:["fm0", "s"] }, { id:"m1", modelo:"y", placa:"equipamento", fotoId:"fm1", fotos:["fm1"] }, { id:"m2", modelo:"z", placa:"equipamento", fotoId:"", fotos:["g2"] }]));
+      eq(A.r("__p[0].placas.map(p=> p.ligado).join()"), "false,true,true"); ok(/está em: 2 B/.test(A.r("__p[0].placas[0].avisos.join()")));
+      const v = await voltaP([maqP("m0", "A", { fotoGeral:"idbfoto:g" })], pacoteP([{ id:"m0", modelo:"x", placa:"equipamento", fotoId:"fm0", duvida:"série ilegível" }])); eq(v.A.r("__p[0].placas[0].ligado"), true); ok(/Dúvida da leitura: série/.test(v.A.r("__p[0].placas[0].avisos.join()"))); eq(v.A.r("iaPlacaEmVermelho(__p[0].placas)"), 0);
     });
     t("plaquetas: o que e o mesmo dado escrito de outro jeito nao aparece como diferente", ()=>{
       const A = placas(nuvemNova()), M = (c, a, b)=> A.r("iaPlacaMesmo(" + [c, a, b].map(x=> JSON.stringify(x)).join() + ")");
