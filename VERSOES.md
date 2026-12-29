@@ -64,7 +64,7 @@ antigo, feche e abra o app novamente.
 
 ---
 
-## 28/12/2026 20:44
+## 28/12/2026 21:58
 
 **"Enviar para o Claude" sem precisar do computador.** O cartão ganhou a escolha
 "Onde o Claude trabalha": no computador (como era) ou na nuvem.
@@ -81,6 +81,8 @@ antigo, feche e abra o app novamente.
 - Internet que cai no meio não perde nem repete pedido. O que já subiu é
   atendido, e há um botão para chamar o Claude de novo.
 - A sincronização, a importação e o caminho pelo computador não mudaram.
+- Os testes agora rodam inteiros em qualquer lugar: as Linhas de Vida do ensaio são
+  inventadas (`fixture_migracao_exemplo.json`), sem dado de cliente.
 
 ## 28/12/2026 11:56
 

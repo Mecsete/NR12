@@ -7650,6 +7650,10 @@ chk("o motor de sincronizacao nao mudou uma virgula",
 chk("importar continua pela mesma porta, com ponto de restauracao antes", _so_funcao(novo, "iaFilaImportarItens") == _so_funcao(orig, "iaFilaImportarItens"))
 chk("a escolha tem explicacao e exemplo na tela", all(x in _so_funcao(novo, "iaFilaCardHtml") for x in ["Onde o Claude trabalha", "App.iaNuvemAbrir()", "<b>Exemplo:</b> em viagem", "Only select repositories"]))
 
+_ex269 = open(os.path.join(os.path.dirname(os.path.abspath(caminho_novo)) or ".", "fixture_migracao_exemplo.json"), encoding="utf-8").read()
+chk("o arquivo de exemplo dos ensaios so tem linha inventada e nenhuma foto de verdade",
+    "INVENTADAS" in _ex269[:200] and "data:image" not in _ex269 and set(re.findall(r'"nome":"([^"]*)"', _ex269)) == {"Linha de exemplo %d" % i for i in range(1, 19)} and all(x.startswith("idbfoto:exemplo-") for x in re.findall(r'idbfoto:[^"]*', _ex269)))
+
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)
 

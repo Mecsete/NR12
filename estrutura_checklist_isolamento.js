@@ -2994,8 +2994,10 @@ async function testarUsabilidade(){
   T(ap1 === 1 && ap2 === 0 && roda("STATE.checklists.projetos[0].setores[0].linhas[0].modeloId") === "MN" && roda("STATE.checklists.projetos[0].setores[0].linhas[1].modeloId") === "MV", "aplicar migra so a linha com modelo novo e e idempotente (segunda vez nao faz nada)");
   roda("STATE.checklists.projetos = " + J(estadoAntes.lista) + ";");
   // ---- migracao com os dados reais (15 linhas) e os 3 checklists novos
-  // dados reais (fora do repositório, têm dados de cliente): refazer com node C:/Users/luiza/work/fixtures/monta_fixture_migracao.js
-  const fx = JSON.parse(require("fs").readFileSync("C:/Users/luiza/work/fixtures/fixture_migracao.json", "utf8"));
+  // 28/12/2026: linhas INVENTADAS, no repositório, para o ensaio rodar igual em qualquer lugar (inclusive na nuvem).
+  // No computador do escritório, APR_FIXTURE_REAL aponta para as linhas reais, que têm dado de cliente e nunca entram no repositório.
+  const fx = JSON.parse(require("fs").readFileSync(process.env.APR_FIXTURE_REAL || require("path").join(__dirname, "fixture_migracao_exemplo.json"), "utf8"));
+  fx.linhas.forEach(l=>{ if(typeof l.modeloSnapshot === "number") l.modeloSnapshot = JSON.parse(J(fx.modelosAntigos[l.modeloSnapshot])); });
   const NREAL = fx.linhas.length;
   const planoReal = roda("chkMigPlano(chkMigTabela(" + J(fx.perg) + "), chkMigTabela(" + J(fx.mot) + "))");
   const modelosReal = {};
@@ -3023,7 +3025,7 @@ async function testarUsabilidade(){
     T(J(l.versaoAnterior.itens) === J(o.itens) && J(l.versaoAnterior.modeloSnapshot) === J(o.modeloSnapshot), "versaoAnterior identica ao original (linha " + o.nome + ")");
     const fotosOrig = o.itens.reduce((a, it)=> a + (it.fotos || []).length, 0);
     const fotosNova = l.itens.reduce((a, it)=> a + (it.fotos || []).length, 0) + Object.keys(l.fotosSecao || {}).reduce((a, k)=> a + l.fotosSecao[k].length, 0);
-    T(fotosNova <= fotosOrig && fotosNova + l.migracao.fotosSoHistorico === fotosOrig || fotosNova === fotosOrig - (l.migracao.fotosSoHistorico || 0), "nenhuma foto some sem ir para o historico (linha " + o.nome + "): " + fotosOrig + " -> " + fotosNova);
+    T(fotosNova + simuReal[i].rel.fotosSoHistorico === fotosOrig, "nenhuma foto some sem ir para o historico (linha " + o.nome + "): " + fotosOrig + " -> " + fotosNova);
   });
   T(roda("chkMigracaoAplicar(STATE, " + J(planoReal) + ", " + J(modelosReal) + ")") === 0, "segunda aplicacao nao faz nada");
   console.log("MIGRACAO REAL (" + NREAL + " linhas): " + J(tot) + " revisar=" + simuReal.reduce((a, s)=> a + s.rel.revisar.length, 0) + " fundidasAtende=" + simuReal.reduce((a, s)=> a + s.rel.fundidasAtende.length, 0));
@@ -4275,6 +4277,7 @@ async function testarAtualizacaoModelos(){
 
   // --- dados reais: as 3 planilhas novas, os modelos e as 20 linhas da nuvem
   const fs = require("fs"), arq = "C:/Users/luiza/AppData/Local/Temp/claude/C--Users-luiza-OneDrive-Claude-Cowork-Linhas-de-Vida/00ba249f-feb7-426a-9d32-43e5edc9a144/scratchpad/atu_real.json";
+  if(!fs.existsSync(arq)) console.log("PULADO: atualizacao dos modelos com dados reais (o arquivo temporario nao existe mais)");
   if(fs.existsSync(arq)){
     const R = JSON.parse(fs.readFileSync(arq, "utf8"));
     const lin = R.linhas.map(l => { const o = Object.assign({}, l); delete o.__setor; delete o.__proj; return o; });
