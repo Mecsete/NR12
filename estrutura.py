@@ -188,6 +188,8 @@ _ENTREGA_2312 = _ENTREGA_2312 | _ENTREGA_CEL
 _E271 = set() if "const HRN_GPD_LESOES" in orig else {"plrSeveridade", "plrSeveridadeFronteira", "plrMedidaDoRisco", "blocoPLrHtml", "laudoAjudaHtml", "laudoBlocoHRN", "marcarHrnDecididoNaEdicao",
     "basePlanilhaPromptExportado", "baseIAListasValores", "baseIACamposDaLinha", "baseIAValorGPD", "importarHrnDaPlanilha", "baseIAMensagemHrn", "iaPlacaLevantar", "iaFilaEnviarPlacas",
     "iaNuvemConfirmar", "iaFilaEnviarNR12", "iaFilaCardHtml", "iaFilaPreviaHtml", "formRiscoSHtml", "screenSimplesLaudoItem", "screenSimplesConfigIA", "abrirModalEntidade", "laudoAbaRevisao", "laudoHrnNotasHtml"}
+# 30/12/2026: o pedido de Linhas de Vida passa a levar as fotos (zip com pedido.txt + fotos/) — só esta função muda
+_E3012 = set() if "function lclRevisaoFotosLinha(" in orig else {"iaFilaEnviarLinhas"}
 def _igual2312(nome):
     return nome in _ENTREGA_2312 or _corpoDe(novo, nome) == _corpoDe(orig, nome)
 def _corpoDe(txt, nome):
@@ -7496,7 +7498,7 @@ chk("a fila escreve so na pasta IA, irma de Backup, e nao apaga nada na nuvem",
 chk("nada do que se sabe da fila entra no STATE nem no backup",
     "STATE.iaFila" not in novo and "STATE.ui.iaFila" not in novo and "localStorage.setItem(IA_FILA_LOCAL" in _f259)
 chk("a resposta entra pelas portas de sempre, com ponto de restauracao antes, e so depois o pedido encerra",
-    "importarPlanilhaIADeVerdade(x.file, true)" in _f259 and "lclRevisaoGuardarPendente(l, r.itens, r.notas)" in _f259
+    "importarPlanilhaIADeVerdade(x.file, true)" in _f259 and ("lclRevisaoGuardarPendente(l, r.itens, r.notas)" in _f259 or "lclRevisaoGuardarPendente(l, r.itens, r.notas, r.carac)" in _f259)
     and "laudoSet(" not in _f259 and "lclRevisaoAplicarItens" not in _f259
     and _f259.index("salvarPontoDeRestauracao(") < _f259.index("importarPlanilhaIADeVerdade(x.file, true)") < _f259.index('iaFilaMarcar(x.id, "importado")'))
 chk("a importacao pela planilha a mao continua criando o proprio ponto",
@@ -7578,7 +7580,7 @@ print("\n=== 264. FOTOS DOS PEDIDOS ENVIADOS PELO CELULAR (27/12/2026) ===")
 chk("a pista da foto usa barra entre as pastas e o celular distingue 'ainda nao baixei' de 'sem foto'",
     'Array.isArray(a.pasta) ? a.pasta.join("/")' in _so_funcao(novo, "iaFilaPistasFotos") and _so_funcao(novo, "iaFilaFotosLeves").count("onedriveItemIncompletoDeFotos(") == 2)
 chk("o envio do pedido, a volta da resposta e a regra das fotos do app nao mudaram",
-    all(_so_funcao(novo, f) and (f in _E271 or _sem269(_so_funcao(novo, f)) == _sem269(_so_funcao(orig, f))) for f in ["iaFilaEnviarNR12", "iaFilaEnviarLinhas", "iaFilaGravarPedido", "iaFilaLerFoto", "onedriveItemIncompletoDeFotos", "baseIAFotosDosGrupos"]))
+    all(_so_funcao(novo, f) and (f in _E271 or f in _E3012 or _sem269(_so_funcao(novo, f)) == _sem269(_so_funcao(orig, f))) for f in ["iaFilaEnviarNR12", "iaFilaEnviarLinhas", "iaFilaGravarPedido", "iaFilaLerFoto", "onedriveItemIncompletoDeFotos", "baseIAFotosDosGrupos"]))
 
 print("\n=== 265. FOTOS POR AREA, A PEDIDO (27/12/2026) ===")
 _f265 = {f: _so_funcao(novo, f) for f in ["fotoPorBaixar", "fotosFaltamNaLista", "fotosAlvosPorArea", "fotosAreaMedirAgora", "fotosAreaBaixarAgora", "fotosAreaResultadoTexto", "fotosAreaBotaoHtml", "fotosAreaHtml", "fotosAreaRedesenhar"]}
@@ -7681,6 +7683,18 @@ chk("as instrucoes de leitura pedem a parcial com ?", all(x in novo for x in ['P
 chk("o visualizador de fotos do laudo continua como estava",
     all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["lvZoomMontar", "lvZoomIniciar", "lvZoomDesenhar", "lvZoomLimitar", "lvZoomEm", "laudoViewerHtml", "ativarZoomLightbox"]))
 chk("a escolha das outras fotos tem explicacao e exemplo", "__iaPlacaOutrasAjuda" in _so_funcao(novo, "iaPlacaCartaoHtml") and "<b>Exemplo:</b> a plaqueta foi fotografada em duas partes" in novo)
+
+print("\n=== 272. REVISAO DAS LINHAS DE VIDA: EDICAO, FOTOS PARA O CLAUDE E CARACTERISTICAS (30/12/2026) ===")
+_env3012 = _so_funcao(novo, "iaFilaEnviarLinhas")
+chk("o pedido de Linhas de Vida grava pela mesma porta, um pedido por pacote, e so vira zip quando ha foto",
+    _env3012.count("await iaFilaGravarPedido(") == 1 and "lclRevisaoFotosLinha(" in _env3012 and 'fotos.length ? "zip" : "txt"' in _env3012
+    and "lclPacotesRevisao(" in _env3012 and "laudoSet(" not in _env3012 and "lclRevisaoAplicarItens" not in _env3012)
+_fot3012 = _so_funcao(novo, "lclRevisaoFotosLinha")
+chk("as fotos do pedido sao lidas e reduzidas, nunca gravadas de volta",
+    "iaFilaLerFoto(" in _fot3012 and "baseIAMiniatura(" in _fot3012 and all(x not in _fot3012 for x in ["marcarAlterado", "atualizadoEm", ".foto =", "fotosSecao["]))
+_car3012 = _so_funcao(novo, "lclRevisaoLerCarac")
+chk("caracteristica proposta pelo Claude nao marca nada sozinha: so entra na pendencia",
+    "linha.carac[" not in _car3012 and "marcarAlterado" not in _car3012 and "carac: kc" in _so_funcao(novo, "lclRevisaoGuardarPendente"))
 
 print("\n=== 271. PLr EM ABERTO, HRN PELA IA, LESOES E PLAQUETAS JUNTO (30/12/2026) ===")
 _nomes271 = sorted(set(re.findall(r"^(?:async )?function (\w+)\(", novo, re.M)) & set(re.findall(r"^(?:async )?function (\w+)\(", orig, re.M)))
