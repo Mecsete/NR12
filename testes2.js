@@ -18240,6 +18240,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function baseIANomeArquivo(){ return "base.xlsx"; } function gerarBytesBaseIAXlsx(gs){ return dataUrlToBytes(JSON.stringify(gs.map(g=> g.linhas))); }
         function buildZip(fs){ return dataUrlToBytes(JSON.stringify(fs.map(f=> f.name))); }
         function getIAConfig(){ return { iaReavaliarAplicados:false }; }
+        async function lclRevisaoFotosLinha(){ return { porSec:{}, vista:"", arquivos:[], bytes:0, faltam:0 }; }
         function lclRevisaoMaxPacote(){ return 1000; } function lclPacotesRevisao(sel){ const r = []; for(let i = 0; i < sel.length; i += 2) r.push({ linhas:sel.slice(i, i + 2) }); return r; }
         function lclArquivoRevisao(ls){ return "ARQ " + ls.map(x=> x.linha.id).join(","); }
         function lclRevisaoInterpretar(t, linhas){ const o = JSON.parse(t), out = { porLinha:{}, invalidos:0 }; Object.keys(o).forEach(id=>{ if(linhas.some(l=> l.id === id)) out.porLinha[id] = { itens:o[id], notas:"" }; else out.invalidos++; }); return out; }

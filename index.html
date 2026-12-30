@@ -1494,6 +1494,43 @@ del.rev-sai{color:#c62828;text-decoration:line-through;}
 .cv-grid{display:grid;grid-template-columns:1fr;gap:12px;align-items:start}
 @media (min-width:1000px){.cv-grid{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}.cv-campo{position:sticky;top:calc(var(--lcl-topo,72px) + var(--cv-topo,150px) + 16px);max-height:calc(100vh - var(--lcl-topo,72px) - var(--cv-topo,150px) - 90px);overflow:auto}.cv-atalhos{display:block}}
 .cv-tit{font-weight:800;font-size:14px;margin-bottom:8px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.chk-mod-prior-mot.p-rec,.chk-mod-prior.p-rec{color:#2E7D62}
+.cv-topo-sec{flex:2;min-width:0;font-size:16px;font-weight:800;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid var(--line);padding-left:10px}
+@media (max-width:640px){.cv-topo-row{flex-wrap:wrap}.cv-topo-sec{flex-basis:100%;order:5;border-left:none;padding-left:0;font-size:14px}}
+.cv-nota-sec{color:#B3261E;font-weight:700;background:#FDECEA;border-radius:3px;padding:0 2px}
+.cv-nada{margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#2E7D32;background:#EAF6EC;border-radius:10px;padding:8px 12px}
+.cv-mudou{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:#8A4B00;background:#FFF4DC;border:1px solid #F1D39A;border-radius:9px;padding:7px 10px;margin-bottom:8px}
+.cv-mudou span{flex:1;min-width:200px}
+.cv-edit{margin-top:10px}
+.cv-dica-carac{font-size:12.5px;color:var(--ink-dim);margin:2px 0 10px}
+.cv-carac-l{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--surface,#fff)}
+.cv-carac-g{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.cv-carac-g span{font-size:12px;color:var(--ink-dim)}
+.cv-carac-v{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:13.5px}
+.cv-carac-de{color:var(--ink-dim)}
+.cv-carac-seta{color:var(--ink-dim)}
+.cv-carac-para{color:#1B6B3A}
+.cv-carac-j{font-size:12.5px;line-height:1.45;margin-top:6px;background:#FFF8E6;border-radius:7px;padding:6px 8px}
+.cv-carac-b{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cv-carac-feitas{margin-top:10px;font-size:12.5px;line-height:1.6;border-top:1px dashed var(--line);padding-top:8px}
+@media (min-width:1000px){.cv-grid.ed{grid-template-columns:minmax(0,6fr) minmax(0,6fr)}}
+.cv-edit-t{font-weight:800;font-size:13px;margin-bottom:6px}
+.cv-edit .chk-item-card{margin-bottom:8px}
+.modal-card.cv-fv{max-width:min(1100px,calc(100vw - 24px));width:calc(100vw - 24px);max-height:96vh;overflow:auto;padding:12px}
+.cv-fv-cab{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.cv-fv-cab select{flex:1;min-width:0}
+.cv-fv-cab span{font-size:12.5px;color:var(--ink-dim)}
+.cv-fv-img{position:relative;background:#14162b;border-radius:10px;display:flex;align-items:center;justify-content:center;min-height:200px}
+.cv-fv-img img{display:block;max-width:100%;max-height:66vh;object-fit:contain}
+.cv-fv-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:none;background:rgba(255,255,255,.88);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
+.cv-fv-nav.e{left:8px}.cv-fv-nav.d{right:8px}
+.cv-fv-leg{font-size:12.5px;margin:8px 2px;color:var(--ink-dim)}
+.cv-fv-acoes{display:flex;gap:6px;flex-wrap:wrap}
+.cv-fv-copiar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:8px 10px;background:#EEF4FF;border-radius:9px;font-size:12.5px}
+.cv-fv-copiar select{flex:1;min-width:200px}
+.cv-crop{position:relative;overflow:hidden;margin:0 auto;background:#14162b;border-radius:8px;cursor:grab;touch-action:none}
+.cv-fv-zoom{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:12.5px}
+.cv-fv-zoom input{flex:1}
 .cv-foto{position:relative;background:#14162b;border-radius:10px;overflow:hidden}
 .cv-foto img{display:block;width:100%;max-height:340px;object-fit:contain;cursor:zoom-in}
 .cv-foto span{position:absolute;left:8px;bottom:8px;background:rgba(20,22,43,.8);color:#fff;font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:6px}
@@ -14088,6 +14125,7 @@ function novoChkLinha(modelo){
     conclusaoTexto: "",
     criadoEm: Date.now(),
     atualizadoEm: Date.now(),
+    ...(modelo.textosV3 >= 1 ? { textosV3: 1 } : {}),
     ...(Array.isArray(modelo.caracteristicas) && modelo.caracteristicas.length ? { caracDefs: clonarCompartilhandoFotos(modelo.caracteristicas), carac: {}, textosVersao: modelo.textosVersao || 0 } : {}),
   };
 }
@@ -14109,6 +14147,22 @@ function getCurrentChkProjeto(){ return STATE.checklists.projetos.find(p=>p.id==
 function getCurrentChkSetor(){ const p=getCurrentChkProjeto(); return p && p.setores.find(s=>s.id===STATE.ui.chkSetorId); }
 function getCurrentChkLinha(){ const s=getCurrentChkSetor(); return s && s.linhas.find(l=>l.id===STATE.ui.chkLinhaId); }
 function chkItemExec(linha, itemId){ return linha.itens.find(i=>i.itemId===itemId); }
+/* RECOMENDAÇÃO (30/12/2026): motivo com prioridade "rec" (ex.: oxidação superficial, sem perda de seção) não reprova o item.
+   A resposta de campo continua como o inspetor marcou; só o LAUDO lê assim: item que só tem motivos de recomendação conta como
+   ATENDE, e os motivos de recomendação saem da lista de não conformidades e vão para "recomendacoes". */
+function chkMotivoRec(itemModelo, motivo){
+  const mp = ((itemModelo && itemModelo.motivosPadrao) || []).find(x=> x.motivo === motivo);
+  return !!mp && mp.prioridade === "rec";
+}
+function lclExec(linha, itemModelo){
+  const ie = itemModelo ? chkItemExec(linha, itemModelo.id) : null;
+  if(!ie || ie.conforme !== "naoAtende") return ie;
+  const sel = ie.motivosSelecionados || [];
+  const rec = sel.filter(m=> chkMotivoRec(itemModelo, m));
+  if(!rec.length) return ie;
+  const resto = sel.filter(m=> rec.indexOf(m) < 0);
+  return Object.assign({}, ie, { conforme: resto.length ? "naoAtende" : "atende", motivosSelecionados: resto, recomendacoes: rec });
+}
 function chkContarStatus(linha){
   const out = { atende:0, naoAtende:0, na:0, pendente:0, total:linha.itens.length };
   linha.itens.forEach(i=>{ if(i.conforme===null) out.pendente++; else out[i.conforme]++; });
@@ -14153,16 +14207,17 @@ function chkPendenciasItem(itemModelo, itemExec){
   return faltas;
 }
 /* Prioridade do item e tipo da linha (decididos com o engenheiro). */
-const CHK_PRIORIDADES = [["critica","Crítica"],["alta","Alta"],["media","Média"],["boa","Boa prática"]];
+const CHK_PRIORIDADES = [["critica","Crítica"],["alta","Alta"],["media","Média"],["boa","Boa prática"],["rec","Recomendação"]];
 const CHK_PRIORIDADE_SECAO_PADRAO = { "Documentação":"alta", "Ancoragem Estrutural":"critica", "Esticador":"alta", "Olhal":"critica", "Sapatilha":"alta", "Cabo de Aço":"critica", "Grampos":"critica", "Viga":"critica", "Trólei":"alta" };
 const CHK_TIPOS_LINHA = [["horizontal_flexivel","Horizontal flexível (cabo de aço)"],["horizontal_rigida","Horizontal rígida (trilho ou viga)"],["vertical","Vertical"],["ancoragem","Ponto de ancoragem"]];
-function chkPrioridadeValida(v){ return v === "critica" || v === "alta" || v === "media" || v === "boa"; }
+function chkPrioridadeValida(v){ return v === "critica" || v === "alta" || v === "media" || v === "boa" || v === "rec"; }
 function chkPrioridadeItem(itemModelo){ return itemModelo && chkPrioridadeValida(itemModelo.prioridade) ? itemModelo.prioridade : "media"; }
 function chkPrioridadeRotulo(v){ const x = CHK_PRIORIDADES.find(p=>p[0] === v); return x ? x[1] : "Média"; }
 /* "Crítica", "critica", " ALTA " → "critica"/"alta"; texto que não reconhece → "". */
 function chkPrioridadeDeTexto(txt){
   const t = String(txt || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   if(t === "boa pratica" || t === "boa") return "boa";
+  if(t === "recomendacao" || t === "rec") return "rec";
   return t === "critica" || t === "alta" || t === "media" ? t : "";
 }
 /* Tipo da linha: o que foi congelado nela; senão o do modelo; senão (modelo
@@ -14226,14 +14281,14 @@ function chkFotosDaSecao(secaoModelo, linha){
   const objetos = []; // as mesmas fotos, como objetos {foto, motivo...}, na mesma ordem de `fotos`
   // Ordem da numeração: primeiro as fotos dos itens que NÃO são "não atende" (a faixa do topo da seção),
   // depois as dos itens que não atendem (ao lado do texto das pendências). nOk = quantas são do primeiro grupo.
-  const ehNc = (it)=>{ const e = chkItemExec(linha, it.id); return !!e && e.conforme === "naoAtende"; };
+  const ehNc = (it)=>{ const e = lclExec(linha, it); return !!e && e.conforme === "naoAtende"; };
   const itensOrdem = (secaoModelo.itens||[]).filter(it=> !ehNc(it)).concat((secaoModelo.itens||[]).filter(ehNc));
   // fotos da seção (gerais, sem ligar a item): linha.fotosSecao[idDaSecao]; entram primeiro e contam como fotos "de conformidade"
   ((linha.fotosSecao || {})[secaoModelo.id] || []).forEach(f=>{ fotos.push(f.foto); objetos.push(f); });
   let nOk = fotos.length;
   itensOrdem.forEach(it=>{
-    const ie = chkItemExec(linha, it.id);
-    const sel = (ie && ie.motivosSelecionados) || [];
+    const ie = lclExec(linha, it);
+    const sel = ((ie && ie.motivosSelecionados) || []).concat((ie && ie.recomendacoes) || []);
     // Numera na ordem dos motivos marcados (as fotos de um motivo ficam em sequência, como na tela de
     // campo); as sem motivo — ou de motivo desmarcado — vêm depois, na ordem em que foram tiradas.
     const todas = (ie && ie.fotos) || [];
@@ -14261,9 +14316,17 @@ function chkFotosDaSecao(secaoModelo, linha){
 function chkNarrativaSecao(secaoModelo, linha, pref){
   const { fotos, porMotivo, nOk } = chkFotosDaSecao(secaoModelo, linha);
   const trecho = (it)=>{
-    const ie = chkItemExec(linha, it.id) || {conforme:null, motivosSelecionados:[]};
+    const ie = lclExec(linha, it) || {conforme:null, motivosSelecionados:[]};
     const nota = String(ie.observacao || "").trim();
     const notaHtml = nota ? ` Nota do inspetor: ${escapeHtml(nota)}` : "";
+    // recomendações (oxidação superficial e similares): o texto do motivo, com as fotos dele, sem destaque de não conformidade
+    const recTxt = (ie.recomendacoes || []).map(m=>{
+      const mp = (it.motivosPadrao||[]).find(x=> x.motivo === m);
+      if(!mp || !mp.texto) return "";
+      const cit = chkCitarFotos((porMotivo[it.id] || {})[m] || [], pref);
+      return escapeHtml(chkCondTexto(mp.texto, linha)) + (cit ? ` (${cit})` : "");
+    }).filter(Boolean).join(" ");
+    const recHtml = recTxt ? " " + recTxt : "";
     if(ie.conforme === "naoAtende"){
       const pm = porMotivo[it.id] || {};
       const segs = (ie.motivosSelecionados||[]).map(m=>{
@@ -14282,13 +14345,13 @@ function chkNarrativaSecao(secaoModelo, linha, pref){
         const detalhes = [String(it.normativo || "").trim() ? escapeHtml(String(it.normativo).trim()) : "", solta].filter(Boolean).join("; ");
         return { agg: `${si + 1}.${ii + 1}${detalhes ? ` (${detalhes})` : ""}${nota ? ` — nota do inspetor: ${escapeHtml(nota)}` : ""}` };
       }
-      return `<mark class="nc">${segs.join(" ")}${solta ? ` (${solta})` : ""}${notaHtml}</mark>`;
+      return `<mark class="nc">${segs.join(" ")}${solta ? ` (${solta})` : ""}${notaHtml}</mark>${recHtml}`;
     }
     const textos = chkTextoLaudoItem(it, ie, linha);
-    if(!textos.length) return "";
-    return escapeHtml(textos.join(" ")) + notaHtml;
+    if(!textos.length && !recTxt) return "";
+    return (textos.length ? escapeHtml(textos.join(" ")) : "") + recHtml + notaHtml;
   };
-  const ehNc = (it)=>{ const e = chkItemExec(linha, it.id); return !!e && e.conforme === "naoAtende"; };
+  const ehNc = (it)=>{ const e = lclExec(linha, it); return !!e && e.conforme === "naoAtende"; };
   const itens = secaoModelo.itens || [];
   // o que está conforme vem primeiro, num parágrafo só, citando em faixa as fotos do topo da seção; depois as pendências
   const okTxt = itens.filter(it=> !ehNc(it)).map(trecho).filter(Boolean).join(" ");
@@ -14302,11 +14365,20 @@ function chkNarrativaSecao(secaoModelo, linha, pref){
   // ações recomendadas dos motivos escolhidos (texto da coluna "Ação Recomendada" do modelo), sem repetir a mesma ação
   const acoes = [], jaTem = new Set();
   itens.filter(ehNc).forEach(it=>{
-    const ie = chkItemExec(linha, it.id) || {};
+    const ie = lclExec(linha, it) || {};
     (ie.motivosSelecionados || []).forEach(m=>{
       const mp = (it.motivosPadrao || []).find(x=> x.motivo === m);
       const t = mp && String(chkCondTexto(mp.acao || "", linha)).trim();
       if(t && !jaTem.has(t)){ jaTem.add(t); acoes.push({ txt: t, prio: (mp.prioridade && chkPrioridadeValida(mp.prioridade)) ? mp.prioridade : chkPrioridadeItem(it) }); }
+    });
+  });
+  // ações das recomendações: depois das não conformidades, com o selo "Recomendação"
+  itens.forEach(it=>{
+    const ie = lclExec(linha, it) || {};
+    (ie.recomendacoes || []).forEach(m=>{
+      const mp = (it.motivosPadrao || []).find(x=> x.motivo === m);
+      const t = mp && String(chkCondTexto(mp.acao || "", linha)).trim();
+      if(t && !jaTem.has(t)){ jaTem.add(t); acoes.push({ txt: t, prio: "rec" }); }
     });
   });
   return { html: [conforme, pend].filter(Boolean).join(" "), conforme, pend, fotos, nOk, acoes };
@@ -14320,7 +14392,7 @@ function chkChecklistLinhaRows(linha){
   (linha.modeloSnapshot||[]).forEach((s,si)=>{
     if((linha.secoesNA||[]).includes(s.id)) return;
     (s.itens||[]).forEach((it,ii)=>{
-      const ie = chkItemExec(linha, it.id);
+      const ie = lclExec(linha, it);
       const status = ie ? ie.conforme : null;
       if(status === "na") return;
       rows.push({ numero:`${si+1}.${ii+1}`, normativo: it.normativo||"", pergunta: it.descricao, status });
@@ -19058,7 +19130,7 @@ function chkBotaoMenu(tipo, id){
    Os mesmos atalhos do cartão: validar a revisão do Claude, laudo (computador) e o menu de opções da linha. */
 function chkPainelLinhaHtml(proj, s, l){
   const st = chkStatusLinha(l), pct = chkProgresso(l);
-  const nRev = l.revisaoPendente ? (l.revisaoPendente.itens || []).length : 0;
+  const nRev = lclRevPendN(l);
   const escritorio = !chkEhCampo();
   const nome = l.nome && l.nome !== s.nome ? l.nome : (l.nome || l.modeloNome || "Linha de vida");
   const num = Number.isInteger(l.docSeq) && String(proj.numeroDocumento || "").trim() ? chkNumeroDocLinha(proj, l) : "";
@@ -19423,7 +19495,7 @@ function screenChkModeloForm(){
     <textarea class="chk-mod-pergunta chk-auto" rows="${Math.max(2, Math.ceil((it.descricao || "").length / 60))}" aria-label="Pergunta" placeholder="Escreva a pergunta que o inspetor vai responder" oninput="chkAutoAltura(this);App.chkSetItemField('${sid}','${iid}','descricao',this.value);chkModeloPreviaPergunta('${iid}',this.value)">${escapeHtml(it.descricao)}</textarea>
     <div class="chk-mod-meta">
       <label class="chk-mod-meta-it">Norma <input type="text" class="chk-mod-norma" placeholder="adicionar" value="${escapeHtml(it.normativo)}" oninput="App.chkSetItemField('${sid}','${iid}','normativo',this.value)"></label>
-      <label class="chk-mod-meta-it" title="Define o parecer do laudo (item crítico que não atende deixa a linha inapta) e a ordem do quadro de ações">Prioridade <select class="chk-mod-prior p-${prior}" onchange="App.chkSetItemField('${sid}','${iid}','prioridade',this.value);render()">${CHK_PRIORIDADES.map(pr=>`<option value="${pr[0]}" ${prior===pr[0]?'selected':''}>${pr[1]}</option>`).join("")}</select></label>
+      <label class="chk-mod-meta-it" title="Define o parecer do laudo (item crítico que não atende deixa a linha inapta) e a ordem do quadro de ações">Prioridade <select class="chk-mod-prior p-${prior}" onchange="App.chkSetItemField('${sid}','${iid}','prioridade',this.value);render()">${CHK_PRIORIDADES.filter(pr=> pr[0] !== "rec").map(pr=>`<option value="${pr[0]}" ${prior===pr[0]?'selected':''}>${pr[1]}</option>`).join("")}</select></label>
       <button class="chk-mod-remover" onclick="App.chkRemoverItem('${sid}','${iid}')">Remover item</button>
     </div>
     <div class="chk-fl">
@@ -19989,7 +20061,7 @@ function screenChkLinhas(){
           <span class="stat-pill chk-status-pill st-${st}">${statusLabel}</span>
           ${st==="andamento" ? `<span class="stat-pill">${pct}% preenchido</span>` : ""}
           ${c.pendente>0 ? `<span class="stat-pill alert pend">${ic('warn')} ${c.pendente} ${c.pendente===1?'pendência':'pendências'} para responder</span>` : ""}
-          ${l.revisaoPendente && (l.revisaoPendente.itens || []).length ? `<button class="stat-pill chk-rev-pill" onclick="event.stopPropagation();App.chkRevValidarLinha('${l.id}')" title="O Claude revisou os textos desta linha; falta você conferir antes e depois. Nada mudou no laudo.">${ic('edit')} Revisão do Claude: validar (${l.revisaoPendente.itens.length})</button>` : ""}
+          ${lclRevPendN(l) ? `<button class="stat-pill chk-rev-pill" onclick="event.stopPropagation();App.chkRevValidarLinha('${l.id}')" title="O Claude revisou os textos desta linha; falta você conferir antes e depois. Nada mudou no laudo.">${ic('edit')} Revisão do Claude: validar (${l.revisaoPendente.itens.length})</button>` : ""}
           ${l.responsavelId && chkNomeInspetor(l.responsavelId) ? `<span class="stat-pill ${chkDonoDaLinhaOutro(l) ? 'chk-nao-enviada' : ''}" title="Inspetor responsável por esta linha">Responsável: ${escapeHtml(chkNomeInspetor(l.responsavelId))}</span>` : ""}
           ${chkFotosPendentesIds(l).size ? `<button class="stat-pill chk-nuvem-pill" onclick="event.stopPropagation();App.chkBaixarFotosPendentes()" title="Estas fotos ainda estão só na nuvem; toque para baixar">${ic('download')} ${chkFotosPendentesIds(l).size} ${chkFotosPendentesIds(l).size === 1 ? 'foto na nuvem' : 'fotos na nuvem'}: baixar</button>` : ""}
           ${naoEnviadas.has(l.id) ? `<span class="stat-pill chk-nao-enviada" title="Esta linha tem alteração que ainda não subiu para a nuvem; os outros aparelhos só enxergam depois que subir. Mantenha o app aberto.">${ic('upload')} não enviada à nuvem</span>` : ""}
@@ -21488,7 +21560,7 @@ const LCL_PARECERES = {
   inconclusivo: { rot:"NÃO CONCLUSIVO", cls:"av", frase:"Não foi possível concluir o parecer: há itens sem resposta. Complete a avaliação para emitir o parecer final." },
   inapta:    { rot:"INAPTA", cls:"no", frase:"A linha de vida não deve ser utilizada até a regularização das não conformidades críticas descritas neste relatório." },
 };
-const LCL_PRI_COR = { critica:"#D9534F", alta:"#E9812B", media:"#E7A93B", boa:"#5B9BD5" };
+const LCL_PRI_COR = { critica:"#D9534F", alta:"#E9812B", media:"#E7A93B", boa:"#5B9BD5", rec:"#3A9B7A" };
 /* Texto-base da Metodologia: um só para os 3 tipos de linha. {{variáveis}} são
    trocadas na montagem. Marcação: "## " subtítulo, "- " item de lista, "a | b" linha
    de tabela (a 1ª é o cabeçalho), "[figura N]" no lugar da figura N, linha em branco separa parágrafos. */
@@ -21638,7 +21710,7 @@ function lclPrioridade(linha, item){
 }
 /* Prioridade de um item que não atende: a mais alta entre as prioridades dos motivos ESCOLHIDOS (cada motivo pode ter a sua);
    motivo sem prioridade, ou nenhum motivo escolhido, vale a prioridade do item. */
-const CHK_PRIORIDADE_PESO = { critica:0, alta:1, media:2, boa:3 };
+const CHK_PRIORIDADE_PESO = { critica:0, alta:1, media:2, boa:3, rec:4 };
 function lclPrioridadeNc(linha, item, ie){
   const base = lclPrioridade(linha, item);
   const escolhidos = (ie && ie.motivosSelecionados) || [];
@@ -21654,6 +21726,24 @@ function lclAcaoMotivo(linha, item, motivo){
   const de = (it)=>{ const mp = ((it && it.motivosPadrao) || []).find(x=> x.motivo === motivo); return mp && typeof mp.acao === "string" ? mp.acao.trim() : ""; };
   return chkCondTexto(de(item) || de(lclItemModeloAtual(linha, item && item.id)) || ("Regularizar: " + motivo), linha);
 }
+/* Recomendações da linha (motivos de prioridade "rec" marcados), na ordem do checklist: [{num, secao, secaoId, descricao, motivos, acoes, imagem}]. */
+function lclRecomendacoes(linha){
+  const out = [];
+  (linha.modeloSnapshot || []).forEach((s, si)=>{
+    if((linha.secoesNA || []).includes(s.id)) return;
+    (s.itens || []).forEach((it, ii)=>{
+      const ie = lclExec(linha, it);
+      const rec = (ie && ie.recomendacoes) || [];
+      if(!rec.length) return;
+      const acoes = [];
+      rec.forEach(m=>{ const a = lclAcaoMotivo(linha, it, m); if(!acoes.includes(a)) acoes.push(a); });
+      const fotos = ie.fotos || [];
+      const f = fotos.find(x=> rec.includes(x.motivo)) || (ie.conforme === "atende" ? fotos[0] : null);
+      out.push({ num:`${si+1}.${ii+1}`, secao:s.titulo || "Seção", secaoId:s.id, descricao:it.descricao || "", motivos:rec.slice(), acoes, imagem: f ? f.foto : "" });
+    });
+  });
+  return out;
+}
 /* Um registro por item que não atende (seção que não se aplica fica de fora), na
    ordem crítica → alta → média e, dentro da prioridade, na ordem do checklist. */
 function lclNaoConformidades(linha){
@@ -21661,7 +21751,7 @@ function lclNaoConformidades(linha){
   (linha.modeloSnapshot || []).forEach((s, si)=>{
     if((linha.secoesNA || []).includes(s.id)) return;
     (s.itens || []).forEach((it, ii)=>{
-      const ie = chkItemExec(linha, it.id);
+      const ie = lclExec(linha, it);
       if(!ie || ie.conforme !== "naoAtende") return;
       const motivos = (ie.motivosSelecionados || []).slice();
       const acoes = [];
@@ -21976,6 +22066,8 @@ const LCL_PROMPT_REVISAO_PADRAO = [
   "- mudar números, itens de norma (ex.: item 5.1.1 do Anexo II da NR-35) nem as citações de fotos, como (Foto 3.1.1) ou (Fotos 3.4.1 a 3.4.6), que ficam junto da frase a que se referem.",
   "Se algo parecer inconsistente, faltar informação ou contrariar as características da linha, NÃO resolva por conta própria: registre em NOTAS.",
   "",
+  "OXIDAÇÃO SUPERFICIAL NÃO REPROVA: oxidação superficial, sem perda de seção, não é não conformidade. Ela aparece no laudo como recomendação de manutenção (remover a oxidação e recompor a proteção, ou substituir, e observar). Nunca escreva que o item não atende por oxidação superficial.",
+  "",
   "COMO ESCREVER (cara de laudo):",
   "- Português do Brasil formal, terceira pessoa, voz objetiva e impessoal (\"foi constatado\", \"não foi apresentado\", \"recomenda-se\"). Sem opinião, sem coloquialismo.",
   "- Um parágrafo por assunto, com frases curtas. Primeiro o que está conforme, depois as não conformidades agrupadas por assunto. Não repita a mesma ideia: se a ausência do projeto já foi dita, não diga depois que o projeto não traz o cálculo.",
@@ -21986,6 +22078,13 @@ const LCL_PROMPT_REVISAO_PADRAO = [
   "- Sem negrito, itálico, marcadores, listas ou títulos dentro dos textos. Separe parágrafos com uma linha em branco.",
   "",
   "RASTREABILIDADE (obrigatória): para cada texto alterado, indique de onde veio cada parágrafo, para o engenheiro conferir rápido. Use o bloco [[FONTES]] do formato da resposta: para cada parágrafo diga em quais partes do pacote você se baseou (ex.: \"Item 1.1, motivo 'Projeto da estrutura não apresentado'\", \"TEXTO ATUAL da seção\", \"Característica: Tipo de fixação da ancoragem\", \"Ação recomendada\", \"Resultado do checklist\") e o que mudou na redação (ex.: \"juntei duas frases sobre o projeto\").",
+].join("\n");
+/* Regras que valem mesmo com o prompt editado (30/12/2026): o app acrescenta sozinho, junto do formato. */
+const LCL_PROMPT_REVISAO_REGRAS = [
+  "REGRAS FIXAS (valem sempre, mesmo que o prompt acima diga outra coisa):",
+  "- OXIDAÇÃO SUPERFICIAL NÃO REPROVA. Oxidação superficial, sem perda de seção, não é não conformidade: no laudo ela é recomendação de manutenção (remover a oxidação e recompor a proteção anticorrosiva, ou substituir o componente, e manter em observação nas próximas inspeções). Nunca escreva que um item não atende por oxidação superficial nem a coloque entre as não conformidades. Só oxidação com perda de seção, corrosão profunda ou pites são não conformidade, e isso é decisão do inspetor. Se o inspetor marcou não atende só por oxidação e a foto mostra oxidação apenas superficial, registre em NOTAS citando a foto.",
+  "- FOTOS. Quando o pedido trouxer a pasta fotos/, cada seção lista os seus arquivos; o nome do arquivo termina no número da foto no laudo (ex.: ..._3.3.2.jpg é a Foto 3.3.2). Abra as fotos da seção antes de revisar o texto. Use-as para confirmar o que o texto diz e para personalizar a redação (material, tipo de fixação, terminais, apoios), sem inventar medidas, marcas ou quantidades que a foto não mostre com clareza. Se a foto contradizer a resposta do inspetor, não mude o texto: registre em NOTAS, citando a foto.",
+  "- CARACTERÍSTICAS PELAS FOTOS. Se houver características não informadas e as fotos mostrarem com clareza qual opção se aplica, proponha a marcação no bloco [[CARAC]], usando só os ids da lista OPÇÕES DAS CARACTERÍSTICAS, e diga em qual foto viu. Na dúvida, não proponha e explique em NOTAS. Não proponha troca do que o inspetor já marcou; se discordar, registre em NOTAS. Nos textos, troque as formulações genéricas (como \"viga, pilar, laje ou terça\") pelo que você propôs: o engenheiro aceita ou recusa cada proposta na validação.",
 ].join("\n");
 /* Instruções técnicas do formato da resposta: o app acrescenta sozinho, para que editar o prompt nunca quebre a leitura da resposta. */
 const LCL_PROMPT_REVISAO_FORMATO = [
@@ -22006,6 +22105,9 @@ const LCL_PROMPT_REVISAO_FORMATO = [
   "[[NOTAS linha=ID_DA_LINHA]]",
   "observações para o engenheiro: inconsistências, informações que faltam (opcional)",
   "[[/NOTAS]]",
+  "[[CARAC linha=ID_DA_LINHA]]",
+  "id_do_grupo: id_da_opcao (várias separadas por vírgula, só se o grupo aceitar mais de uma) | o que a foto mostra e em qual foto (opcional, uma linha por grupo)",
+  "[[/CARAC]]",
 ].join("\n");
 /* Configuração da revisão, guardada com os textos-base do laudo (STATE.checklists.textos.revisao): vale em todos os aparelhos. */
 function lclRevisaoConfig(){
@@ -22066,18 +22168,28 @@ function lclBlocoRevisaoLinha(x, proj){
   if(carac.total){
     p.push(`CARACTERÍSTICAS DA LINHA (marcadas pelo inspetor): ${marcas.length ? marcas.join("; ") : "nenhuma"}`);
     const faltam = (linha.caracDefs || []).filter(g=> !g.derivada && !((linha.carac || {})[g.id] || []).length).map(g=> g.rotulo);
-    if(faltam.length) p.push(`Características não informadas (não presumir): ${faltam.join("; ")}`);
+    if(faltam.length) p.push(`Características não informadas (não presumir; proponha pelo bloco [[CARAC]] só o que as fotos mostram): ${faltam.join("; ")}`);
+    p.push(`OPÇÕES DAS CARACTERÍSTICAS (ids para o bloco [[CARAC linha=${linha.id}]]; [x] = marcado pelo inspetor):`);
+    (linha.caracDefs || []).filter(g=> !g.derivada).forEach(g=>{
+      const sel = (linha.carac || {})[g.id] || [];
+      p.push(`- ${g.id} · ${g.rotulo}${g.secao ? " (seção " + g.secao + ")" : ""}, ${g.multi ? "pode mais de uma" : "uma opção"}: ${(g.opcoes || []).map(o=> (sel.includes(o.id) ? "[x] " : "[ ] ") + o.id + " = " + o.rotulo).join("; ")}`);
+    });
   }
+  const fotosPed = x.fotos || null;
+  if(fotosPed && fotosPed.vista) p.push(`Foto da vista geral da linha: fotos/${fotosPed.vista}`);
   const rotSt = { atende:"ATENDE", naoAtende:"NÃO ATENDE", na:"NÃO SE APLICA" };
   const itensDe = (secId)=> {
     const sec = (linha.modeloSnapshot || []).find(s=> s.id === secId); if(!sec) return [];
     return (sec.itens || []).map((it, ii)=> {
-      const ex = chkItemExec(linha, it.id) || {};
+      const ex = lclExec(linha, it) || {};
       const nota = String(ex.observacao || "").trim();
-      return `Item ${lclNumItem(linha, sec, ii)} [${rotSt[ex.conforme] || "SEM RESPOSTA"}] ${String(it.descricao || "").slice(0, 110)}${(ex.motivosSelecionados || []).length ? " | motivos: " + ex.motivosSelecionados.join("; ") : ""}${nota ? " | nota do inspetor: " + nota : ""}`;
+      const rec = (ex.recomendacoes || []).length ? " | recomendação de manutenção (não é não conformidade): " + ex.recomendacoes.join("; ") : "";
+      return `Item ${lclNumItem(linha, sec, ii)} [${rotSt[ex.conforme] || "SEM RESPOSTA"}] ${String(it.descricao || "").slice(0, 110)}${(ex.motivosSelecionados || []).length ? " | motivos: " + ex.motivosSelecionados.join("; ") : ""}${rec}${nota ? " | nota do inspetor: " + nota : ""}`;
     });
   };
-  lclRevisaoItens(linha).forEach(it=>{
+  const so = Array.isArray(x.soSecoes) && x.soSecoes.length ? x.soSecoes : null;
+  if(so) p.push("PEDIDO DE NOVA REVISÃO SÓ DO QUE ESTÁ ABAIXO: o engenheiro mudou respostas, fotos ou características depois da revisão anterior. Devolva apenas estas seções.");
+  lclRevisaoItens(linha).filter(it=> !so || so.includes(it.id)).forEach(it=>{
     if(it.tipo === "conclusao"){
       p.push("", `##### CONCLUSÃO (devolver com [[CONCLUSAO linha=${linha.id}]])`, "TEXTO ATUAL:", it.atual);
     }else{
@@ -22085,6 +22197,8 @@ function lclBlocoRevisaoLinha(x, proj){
       if(it.contexto) p.push("Como deve estar (referência, não é para alterar):", it.contexto);
       const itens = itensDe(it.id);
       if(itens.length) p.push("Itens do Checklist desta seção (referência, não alterar; número = o do capítulo Checklist do laudo):", ...itens.map(x=> "- " + x));
+      const fs = fotosPed && fotosPed.porSec ? (fotosPed.porSec[it.id] || []) : [];
+      if(fs.length) p.push("Fotos desta seção (pasta fotos/): " + fs.join(", "));
       p.push("TEXTO ATUAL (montado do checklist):", it.atual);
       if(it.acoes.length) p.push("Ações recomendadas (só contexto, não é para alterar):", ...it.acoes.map(a=> "- " + a));
     }
@@ -22092,7 +22206,7 @@ function lclBlocoRevisaoLinha(x, proj){
   return p.join("\n");
 }
 function lclCabecalhoRevisao(proj){
-  return [lclPromptRevisao(), "", LCL_PROMPT_REVISAO_FORMATO, "", "==== DADOS DO PROJETO ====", `Cliente: ${(proj && proj.empresa) || ""}`, "", "==== LINHAS E TEXTOS PARA REVISAR ===="].join("\n");
+  return [lclPromptRevisao(), "", LCL_PROMPT_REVISAO_REGRAS, "", LCL_PROMPT_REVISAO_FORMATO, "", "==== DADOS DO PROJETO ====", `Cliente: ${(proj && proj.empresa) || ""}`, "", "==== LINHAS E TEXTOS PARA REVISAR ===="].join("\n");
 }
 /* Pacote com uma ou mais linhas: [{ linha, setor }] */
 function lclPacoteRevisao(linhas, proj){
@@ -22179,6 +22293,13 @@ function lclRevisaoInterpretar(resposta, linhas){
   }
   const reC = /\[\[CONCLUSAO([^\]]*)\]\]([\s\S]*?)\[\[\/CONCLUSAO\]\]/g;
   while((m = reC.exec(t))){ const a = attrs(m[1]); examina("conclusao", alvoDe(a), "conclusao", m[2]); }
+  const reK = /\[\[CARAC([^\]]*)\]\]([\s\S]*?)\[\[\/CARAC\]\]/g;
+  while((m = reK.exec(t))){
+    const a = attrs(m[1]), alvo = alvoDe(a), d = alvo && dados[alvo];
+    if(!d){ out.invalidos++; continue; }
+    const props = lclRevisaoLerCarac(d.linha, m[2]);
+    if(props.length) noLinha(alvo).carac = props;
+  }
   const reN = /\[\[NOTAS([^\]]*)\]\]([\s\S]*?)\[\[\/NOTAS\]\]/g;
   while((m = reN.exec(t))){
     const a = attrs(m[1]), alvo = alvoDe(a), txt = m[2].trim();
@@ -22188,6 +22309,29 @@ function lclRevisaoInterpretar(resposta, linhas){
   }
   return out;
 }
+/* Características propostas pelo Claude no bloco [[CARAC]]: "grupo: opção[, opção] | o que viu". Só grupos e opções
+   que existem na linha; grupo de uma opção fica com a primeira; o que já está marcado igual não entra. */
+function lclRevisaoLerCarac(linha, corpo){
+  const defs = (linha.caracDefs || []).filter(g=> !g.derivada), out = [];
+  String(corpo || "").split("\n").forEach(ln=>{
+    const mm = ln.match(/^\s*[-•*]?\s*([\w-]+)\s*:\s*([^|]*)(?:\|(.*))?$/); if(!mm) return;
+    const g = defs.find(x=> x.id === mm[1]); if(!g || out.some(x=> x.g === g.id)) return;
+    let ops = mm[2].split(/[,;+]/).map(v=> v.trim()).filter(o=> (g.opcoes || []).some(x=> x.id === o));
+    ops = Array.from(new Set(ops));
+    if(!g.multi) ops = ops.slice(0, 1);
+    else if(ops.some(o=> ((g.opcoes || []).find(x=> x.id === o) || {}).exclusiva)) ops = [ops.find(o=> ((g.opcoes || []).find(x=> x.id === o) || {}).exclusiva)];
+    if(!ops.length) return;
+    const atual = (linha.carac || {})[g.id] || [];
+    if(atual.length === ops.length && ops.every(o=> atual.includes(o))) return;
+    out.push({ g: g.id, ops, just: String(mm[3] || "").trim().slice(0, 400) });
+  });
+  return out;
+}
+/* Quantas decisões a linha tem aguardando: textos + 1 se houver características propostas */
+function lclRevPendN(l){
+  const p = l && l.revisaoPendente;
+  return p ? (p.itens || []).length + ((p.carac || []).length ? 1 : 0) : 0;
+}
 /* ---- histórico, pendência e aplicação (nada é apagado: cada troca guarda o texto de antes) ---- */
 function lclRevisaoRegistrar(linha, tipo, mudancas){
   if(!mudancas.length) return null;
@@ -22196,14 +22340,15 @@ function lclRevisaoRegistrar(linha, tipo, mudancas){
   linha.revisoes.push(r);
   return r.id;
 }
-function lclRevisaoGuardarPendente(linha, itens, notas){
+function lclRevisaoGuardarPendente(linha, itens, notas, carac){
   const novos = itens.filter(x=> !x.igual).map(x=> ({ tipo: x.tipo, id: x.id, num: x.num, titulo: x.titulo, antes: x.antes, depois: x.depois, avisos: x.avisos || [], fontes: x.fontes || "", editadoPorVoce: !!x.editadoPorVoce }));
   const ant = linha.revisaoPendente;
   const mantidos = ant ? ant.itens.filter(x=> !novos.some(n=> n.id === x.id)) : [];
   const trocados = ant ? ant.itens.filter(x=> novos.some(n=> n.id === x.id)) : [];
   if(trocados.length) lclRevisaoRegistrar(linha, "descartada", trocados.map(x=> ({ tipo: x.tipo, id: x.id, titulo: x.titulo, antesRaw: null, depoisRaw: x.depois })));
   const todos = mantidos.concat(novos);
-  if(todos.length) linha.revisaoPendente = { id: uid(), em: agoraSync(), itens: todos, notas: [ant && ant.notas, notas].filter(Boolean).join("\n") };
+  const kc = Array.isArray(carac) && carac.length ? carac : ((ant && ant.carac) || []);
+  if(todos.length || kc.length) linha.revisaoPendente = Object.assign({ id: uid(), em: agoraSync(), itens: todos, notas: [ant && ant.notas, notas].filter(Boolean).join("\n") }, kc.length ? { carac: kc } : {});
   else delete linha.revisaoPendente;
   linha.atualizadoEm = agoraSync();
   return novos.length;
@@ -22211,7 +22356,7 @@ function lclRevisaoGuardarPendente(linha, itens, notas){
 function lclRevisaoTirarDoPendente(linha, ids){
   const p = linha.revisaoPendente; if(!p) return;
   p.itens = p.itens.filter(x=> !ids.includes(x.id));
-  if(!p.itens.length) delete linha.revisaoPendente;
+  if(!p.itens.length && !(p.carac || []).length) delete linha.revisaoPendente;
 }
 /* Grava os textos aceitos [{tipo,id,titulo,depois}] e registra no histórico. Devolve o id da revisão. */
 function lclRevisaoAplicarItens(linha, aceitos){
@@ -22236,6 +22381,7 @@ function lclRevisaoAplicarItens(linha, aceitos){
 function lclRevisaoDescartarPendente(linha, ids){
   const p = linha.revisaoPendente; if(!p) return 0;
   const alvo = p.itens.filter(x=> !ids || ids.includes(x.id));
+  if(!ids) delete p.carac;
   lclRevisaoRegistrar(linha, "descartada", alvo.map(x=> ({ tipo: x.tipo, id: x.id, titulo: x.titulo, antesRaw: null, depoisRaw: x.depois })));
   lclRevisaoTirarDoPendente(linha, alvo.map(x=> x.id));
   linha.atualizadoEm = agoraSync();
@@ -22266,7 +22412,7 @@ function lclRevisaoDesfazer(linha, revId){
 /* Linhas com revisão aguardando validação: { linhas, secoes } */
 function lclRevisaoContagem(linhas){
   let n = 0, s = 0;
-  (linhas || []).forEach(l=>{ if(l && l.revisaoPendente && (l.revisaoPendente.itens || []).length){ n++; s += l.revisaoPendente.itens.length; } });
+  (linhas || []).forEach(l=>{ const k = lclRevPendN(l); if(k){ n++; s += k; } });
   return { linhas: n, secoes: s };
 }
 let __lclRevisao = { alvo: null, resultado: null };
@@ -22332,19 +22478,31 @@ function lclRevisaoResultadoHtml(r, opc){
    e voltar depois; "Desfazer" devolve o texto de antes e a sugestão volta a aguardar decisão.
    __chkVal guarda só a navegação da tela: ordem das seções de cada linha, o que foi decidido nesta visita, o cartão
    escolhido e o rascunho de cada seção (chave = idDaLinha|idDaSeção). */
-let __chkVal = { ordem: {}, info: {}, decid: {}, fonte: {}, rascunho: {}, editando: null, fotoIdx: 0, filtro: "pend" };
+let __chkVal = { ordem: {}, info: {}, decid: {}, fonte: {}, rascunho: {}, editando: null, fotoIdx: 0, filtro: "pend", editarCampo: false, notasAbertas: false };
 let __chkValOrigem = null;
 const CHK_VAL_FILTROS = [["pend", "A decidir"], ["aviso", "Com aviso"], ["feitos", "Decididos"], ["todos", "Todos"]];
 function chkValChave(l, id){ return l.id + "|" + id; }
 function chkValLinha(){ return STATE.ui.chkValLinhaId ? chkAcharLinhaPorId(STATE, STATE.ui.chkValLinhaId) : null; }
-function chkValPendente(l, id){ return ((l && l.revisaoPendente && l.revisaoPendente.itens) || []).find(x=> x.id === id) || null; }
+function chkValPendente(l, id){
+  if(id === "carac"){ const c = (l && l.revisaoPendente && l.revisaoPendente.carac) || []; return c.length ? { tipo: "carac", id: "carac", carac: c } : null; }
+  return ((l && l.revisaoPendente && l.revisaoPendente.itens) || []).find(x=> x.id === id) || null;
+}
 /* Ordem das seções da revisão de uma linha (a da tela do laudo, conclusão no fim). Quem já estava na lista continua,
    mesmo depois de decidido; uma revisão nova importada depois entra no fim. */
 function chkValPreparar(l){
-  const pos = (x)=> x.tipo === "conclusao" ? 9999 : Math.max(0, (l.modeloSnapshot || []).findIndex(s=> s.id === x.id));
+  const pos = (x)=> x.tipo === "carac" ? -1 : x.tipo === "conclusao" ? 9999 : Math.max(0, (l.modeloSnapshot || []).findIndex(s=> s.id === x.id));
   const pend = ((l.revisaoPendente && l.revisaoPendente.itens) || []).slice().sort((a, b)=> pos(a) - pos(b));
   const ordem = __chkVal.ordem[l.id] || [];
   const info = __chkVal.info[l.id] || {};
+  // 30/12/2026: todas as seções da linha e a conclusão, com ou sem sugestão do Claude, para revisar e editar o que veio do campo
+  (l.modeloSnapshot || []).forEach(sc=>{
+    if(!ordem.includes(sc.id)) ordem.push(sc.id);
+    info[sc.id] = Object.assign({}, info[sc.id] || {}, { tipo: "secao", id: sc.id, num: lclNumeroSecao(l, sc.id), titulo: sc.titulo || "Seção" });
+  });
+  if(!ordem.includes("conclusao")) ordem.push("conclusao");
+  if(!info.conclusao) info.conclusao = { tipo: "conclusao", id: "conclusao", num: "", titulo: "Conclusão" };
+  if(chkValPendente(l, "carac") && !ordem.includes("carac")) ordem.push("carac");
+  if(ordem.includes("carac")) info.carac = { tipo: "carac", id: "carac", num: "", titulo: "Características da linha" };
   pend.forEach(x=>{
     if(!ordem.includes(x.id)) ordem.push(x.id);
     info[x.id] = { tipo: x.tipo, id: x.id, num: x.num, titulo: x.titulo, depois: x.depois };
@@ -22365,7 +22523,7 @@ function chkValTextoAtual(l, id){
   return it ? it.atual : "";
 }
 function chkValAvisos(l, id){
-  const x = chkValPendente(l, id); if(!x) return [];
+  const x = chkValPendente(l, id); if(!x || x.tipo === "carac") return [];
   return lclRevisaoAvisosDoTexto(chkValTextoAtual(l, id), x.depois);
 }
 function chkValVisiveis(l){
@@ -22380,12 +22538,118 @@ function chkValVisiveis(l){
 }
 /* Linhas do projeto com revisão para validar (ou já visitadas nesta tela, para poder voltar a elas) */
 function chkValLinhasNav(proj){
-  return (proj ? chkRevLinhasDoProjeto(proj) : []).filter(x=> (x.linha.revisaoPendente && (x.linha.revisaoPendente.itens || []).length) || __chkVal.ordem[x.linha.id]);
+  return (proj ? chkRevLinhasDoProjeto(proj) : []).filter(x=> (lclRevPendN(x.linha)) || __chkVal.ordem[x.linha.id]);
 }
 function chkValSecaoAtual(l){
   const ordem = chkValPreparar(l), vis = chkValVisiveis(l);
   if(STATE.ui.chkValSecId && ordem.includes(STATE.ui.chkValSecId)) return STATE.ui.chkValSecId;
   return vis[0] || ordem.find(id=> chkValEstado(l, id) === "pend") || ordem[0] || null;
+}
+/* Notas do Claude: todas aparecem; as frases que falam da seção da tela ficam em vermelho (número da seção, título,
+   fotos "3.4.x" e itens do checklist desta seção citados como "item 2.3"). Devolve { html, n }. */
+function chkValNotasHtml(l, id, info, notas){
+  const sem = (x)=> String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const esc = (x)=> String(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let testa;
+  if(!info || !id) testa = ()=> false;
+  else if(info.tipo === "conclusao") testa = (f)=> /conclus|parecer/.test(sem(f));
+  else{
+    const tit = sem(info.titulo).trim();
+    const reNum = info.num ? new RegExp("(?:^|[^\\d.])" + esc(info.num) + "(?!\\d)") : null;
+    const sec = (l.modeloSnapshot || []).find(x=> x.id === id);
+    const reItens = sec ? (sec.itens || []).map((it, ii)=> new RegExp("\\bite(?:m|ns)\\b[^.\\n]{0,40}?(?:^|[^\\d.])" + esc(lclNumItem(l, sec, ii)) + "(?!\\d)")) : [];
+    testa = (f)=>{ const t = sem(f); return (tit.length > 3 && t.indexOf(tit) >= 0) || (!!reNum && reNum.test(f)) || reItens.some(r=> r.test(t)); };
+  }
+  let n = 0;
+  const html = String(notas || "").split(/\n+/).filter(x=> x.trim()).map(linha=>
+    linha.split(/(?<=[.;!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9"(])/).map(fr=>{ if(testa(fr)){ n++; return `<span class="cv-nota-sec">${escapeHtml(fr)}</span>`; } return escapeHtml(fr); }).join(" ")
+  ).join("<br>");
+  return { html, n };
+}
+/* Cartão das características que o Claude propôs olhando as fotos: hoje → proposta, o que ele viu, Aceitar / Recusar */
+function chkValCaracHtml(l){
+  const p = chkValPendente(l, "carac"), d = __chkVal.decid[chkValChave(l, "carac")];
+  const rot = (g, ids)=> (ids || []).map(o=> ((g.opcoes || []).find(x=> x.id === o) || {}).rotulo || o).join(" + ");
+  const defs = l.caracDefs || [];
+  const secDe = (g)=> (l.modeloSnapshot || []).find(sc=> String(sc.titulo || "").trim() === String(g.secao || "").trim());
+  const verFotos = (g)=>{ const sc = secDe(g); return sc ? `<button class="btn btn-ghost btn-sm" onclick="App.chkValCaracFotos('${sc.id}')">${ic('gallery')} Fotos de ${escapeHtml((lclNumeroSecao(l, sc.id) || "") + " " + (sc.titulo || ""))}</button>` : ""; };
+  const feitas = d && d.hist && d.hist.length ? `<div class="cv-carac-feitas">${d.hist.map(h=>{ const g = defs.find(x=> x.id === h.c.g) || { rotulo: h.c.g, opcoes: [] }; return `<div>${h.aceito ? ic('check') + " Aceita" : "Recusada"}: <b>${escapeHtml(g.rotulo)}</b> = ${escapeHtml(rot(g, h.c.ops))}</div>`; }).join("")}<button class="btn btn-secondary btn-sm" style="margin-top:6px" onclick="App.chkValDesfazer()">${ic('back')} Desfazer estas decisões</button></div>` : "";
+  if(!p) return `<div class="card card-pad" style="margin-top:10px"><div class="cv-tit">Características da linha</div><div class="cv-decidido" style="color:var(--ink-dim)">Nenhuma característica aguardando decisão.</div>${feitas}</div>`;
+  const linhas = p.carac.map(c=>{
+    const g = defs.find(x=> x.id === c.g); if(!g) return "";
+    const atual = (l.carac || {})[g.id] || [];
+    return `<div class="cv-carac-l">
+      <div class="cv-carac-g"><b>${escapeHtml(g.rotulo)}</b>${g.secao ? `<span>seção ${escapeHtml(g.secao)}</span>` : ""}</div>
+      <div class="cv-carac-v"><span class="cv-carac-de">Hoje: ${atual.length ? escapeHtml(rot(g, atual)) : "não informada"}</span><span class="cv-carac-seta">→</span><b class="cv-carac-para">${escapeHtml(rot(g, c.ops))}</b></div>
+      ${c.just ? `<div class="cv-carac-j">${escapeHtml(c.just)}</div>` : ""}
+      <div class="cv-carac-b"><button class="btn btn-primary btn-sm" onclick="App.chkValCaracUma('${g.id}',true)">${ic('check')} Aceitar</button><button class="btn btn-secondary btn-sm" onclick="App.chkValCaracUma('${g.id}',false)">Recusar</button>${verFotos(g)}</div>
+    </div>`;
+  }).join("");
+  return `<div class="card card-pad" style="margin-top:10px"><div class="cv-tit">O Claude propôs estas características olhando as fotos ${laudoBadge("pend")}</div>
+    <div class="cv-dica-carac">Aceitar marca a característica na linha, como se fosse marcada em campo: os textos automáticos passam a citar o que foi aceito. As sugestões de texto do Claude já foram escritas com estas propostas.</div>
+    ${linhas}
+    <div class="laudo-aplicar-barra"><button class="btn btn-primary" onclick="App.chkValCaracTodas(true)">${ic('check')} Aceitar todas</button><button class="btn btn-secondary" onclick="App.chkValCaracTodas(false)">Recusar todas</button></div>
+    ${feitas}
+  </div>`;
+}
+/* Fotos da seção com o dono de cada uma (fotos gerais da seção ou o item, e o motivo), na ordem e com o número do laudo */
+function chkValFotoLista(l, secId){
+  const sec = (l.modeloSnapshot || []).find(x=> x.id === secId);
+  if(!sec) return l.fotoAmpla ? [{ src: l.fotoAmpla, rot: "Vista geral", obj: null, dono: null }] : [];
+  const num = lclNumeroSecao(l, secId), donos = new Map();
+  const gerais = (l.fotosSecao || {})[secId] || [];
+  gerais.forEach(f=> donos.set(f, { lista: gerais, itemId: "", txt: "Foto geral da seção" }));
+  (sec.itens || []).forEach((it, ii)=>{
+    const ie = chkItemExec(l, it.id);
+    ((ie && ie.fotos) || []).forEach(f=> donos.set(f, { lista: ie.fotos, itemId: it.id, txt: lclNumItem(l, sec, ii) + " · " + String(it.descricao || "").slice(0, 90) + (f.motivo ? " — " + f.motivo : "") }));
+  });
+  return chkFotosDaSecao(sec, l).objetos.map((o, i)=> ({ src: o.foto, rot: "Foto " + (num ? num + "." : "") + (i + 1), obj: o, dono: donos.get(o) || null }));
+}
+/* Visualizador de fotos da validação: navegar nas fotos da seção (e de outras seções), girar, recortar na mesma
+   proporção, duplicar, excluir e copiar a foto de outra seção para a seção da tela. */
+let __cvFoto = null;   // { sec, i, trab (cópia em edição de foto de outra seção), crop }
+function chkValFotoTelaHtml(){
+  const l = chkValLinha(), st = __cvFoto; if(!l || !st) return "";
+  const atual = STATE.ui.chkValSecId, outra = st.sec !== atual;
+  const lista = chkValFotoLista(l, st.sec), n = lista.length;
+  st.i = Math.min(Math.max(0, st.i || 0), Math.max(0, n - 1));
+  const f = lista[st.i];
+  const secAtual = (l.modeloSnapshot || []).find(x=> x.id === atual);
+  const opcSec = (l.modeloSnapshot || []).map(x=> `<option value="${x.id}" ${x.id === st.sec ? "selected" : ""}>${escapeHtml((lclNumeroSecao(l, x.id) || "N/A") + "  " + (x.titulo || "Seção"))}${x.id === atual ? " (seção da tela)" : ""}</option>`).join("");
+  const c = st.crop;
+  if(c){
+    return `<div class="cv-fv-cab"><b>Recortar</b><span>O recorte sai na mesma proporção da foto. Arraste para mover e use o zoom.</span></div>
+      <div class="cv-crop" id="cvCrop" style="width:min(100%, calc(62vh * ${c.w} / ${c.h}));aspect-ratio:${c.w} / ${c.h}" onpointerdown="App.chkValCropPan(event,'d')" onpointermove="App.chkValCropPan(event,'m')" onpointerup="App.chkValCropPan(event,'u')" onpointercancel="App.chkValCropPan(event,'u')" onwheel="App.chkValCropRoda(event)"><img id="cvCropImg" src="${c.src}" alt="" draggable="false" style="${chkValCropEstilo(c)}"></div>
+      <div class="cv-fv-zoom"><span>Zoom</span><input type="range" id="cvCropZoom" min="100" max="${Math.round(c.zMax * 100)}" value="${Math.round(c.z * 100)}" oninput="App.chkValCropZoom(this.value)"><b id="cvCropZoomTxt">${lvZoomTexto(c.z)}</b></div>
+      <div class="modal-actions"><button class="btn btn-secondary" onclick="App.chkValCropCancelar()">Cancelar</button><button class="btn btn-primary" onclick="App.chkValCropSalvar()">${ic('check')} ${outra ? "Usar este recorte" : "Salvar recorte como foto nova"}</button></div>`;
+  }
+  const img = st.trab ? `<img src="${st.trab}" alt="">` : f ? `<img data-imgref="${imgReg(f.src)}" alt="">` : `<div class="cv-semfoto" style="color:#ccd;padding:40px 0;text-align:center">Sem foto nesta seção.</div>`;
+  const podeEditar = !!(f && f.dono) && !outra;
+  const destinos = outra && secAtual ? lclFotosDestinos(l, atual) : [];
+  return `<div class="cv-fv-cab"><select onchange="App.chkValFotoSecao(this.value)" aria-label="Fotos de qual seção">${opcSec}</select><button class="icon-btn" onclick="App.chkValFotoFechar()" title="Fechar (Esc)" aria-label="Fechar">${ic('close')}</button></div>
+    <div class="cv-fv-img">${n > 1 ? `<button class="cv-fv-nav e" onclick="App.chkValFotoPasso(-1)" title="Foto anterior (seta ←)" aria-label="Foto anterior">${ic('back')}</button>` : ""}${img}${n > 1 ? `<button class="cv-fv-nav d" onclick="App.chkValFotoPasso(1)" title="Próxima foto (seta →)" aria-label="Próxima foto">${ic('chevR')}</button>` : ""}</div>
+    <div class="cv-fv-leg">${f ? `<b>${escapeHtml(f.rot)}</b> · ${st.i + 1} de ${n}${f.dono ? " · " + escapeHtml(f.dono.txt) : ""}` : ""}${st.trab ? ` · <span style="color:#B26A00;font-weight:800">cópia editada (a original não muda)</span>` : ""}</div>
+    ${f ? `<div class="cv-fv-acoes">
+      <button class="btn btn-secondary btn-sm" onclick="App.chkValFotoGirar(-90)" ${podeEditar || outra ? "" : "disabled"} title="Girar 90° à esquerda">↺ Girar</button>
+      <button class="btn btn-secondary btn-sm" onclick="App.chkValFotoGirar(90)" ${podeEditar || outra ? "" : "disabled"} title="Girar 90° à direita">↻ Girar</button>
+      <button class="btn btn-secondary btn-sm" onclick="App.chkValFotoRecortar()" ${podeEditar || outra ? "" : "disabled"} title="Recortar na mesma proporção da foto">${ic('crop') || ""} Recortar</button>
+      ${podeEditar ? `<button class="btn btn-secondary btn-sm" onclick="App.chkValFotoDuplicar()" title="Duplicar a foto (a cópia entra logo depois)">Duplicar</button>
+      <button class="btn btn-ghost btn-sm" style="color:#B3261E" onclick="App.chkValFotoExcluir()" title="Excluir a foto do checklist e do laudo">${ic('trash')} Excluir</button>` : ""}
+    </div>` : ""}
+    ${outra && f ? (destinos.length ? `<div class="cv-fv-copiar"><span>Copiar para <b>${escapeHtml(((secAtual && lclNumeroSecao(l, atual)) || "") + " " + ((secAtual && secAtual.titulo) || ""))}</b> em</span><select id="cvFotoDestino">${destinos.map(d=> `<option value="${escapeHtml(d.valor)}">${escapeHtml(d.rotulo)}</option>`).join("")}</select><button class="btn btn-primary btn-sm" onclick="App.chkValFotoCopiar()">${ic('check')} Copiar para esta seção</button></div>` : `<div class="cv-fv-copiar"><span>Para copiar uma foto, abra o visualizador numa seção do corpo do laudo.</span></div>`) : ""}`;
+}
+function chkValCropEstilo(c){
+  return `position:absolute;width:${(c.z * 100).toFixed(3)}%;height:${(c.z * 100).toFixed(3)}%;left:${(-c.u * c.z * 100).toFixed(3)}%;top:${(-c.v * c.z * 100).toFixed(3)}%;max-width:none;user-select:none;pointer-events:none`;
+}
+function chkValFotoRedesenhar(){
+  const html = chkValFotoTelaHtml();
+  if(!html){ __cvFoto = null; return; }
+  abrirOverlay(`<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.chkValFotoFechar()"><div class="modal-card cv-fv" id="cvFotoTela">${html}</div></div>`);
+}
+/* Foto já neste aparelho, como data URL (girar e recortar precisam dos bytes); null se ainda não baixou. */
+async function chkValFotoBytes(src){
+  const v = await iaFilaLerFoto(src);
+  return typeof v === "string" && /^data:image\//.test(v) ? v : null;
 }
 /* Fotos da seção na ordem e com o número que o laudo usa ("Foto 3.4.2") */
 function chkValFotos(l, id){
@@ -22398,7 +22662,7 @@ function chkValFotos(l, id){
 function chkValCampoHtml(l, id, info){
   const fotos = chkValFotos(l, id);
   const k = Math.min(Math.max(0, __chkVal.fotoIdx || 0), Math.max(0, fotos.length - 1));
-  const galeria = fotos.length ? `<div class="cv-foto"><img data-imgref="${imgReg(fotos[k].src)}" onclick="App.verFotoReg(this)" title="Abrir em tela cheia"><span>${escapeHtml(fotos[k].rot)}${fotos.length > 1 ? " · " + (k + 1) + " de " + fotos.length : ""}</span></div>
+  const galeria = fotos.length ? `<div class="cv-foto"><img data-imgref="${imgReg(fotos[k].src)}" onclick="App.chkValFotoAbrir(${k})" title="Abrir: navegar, girar, recortar, duplicar e copiar"><span>${escapeHtml(fotos[k].rot)}${fotos.length > 1 ? " · " + (k + 1) + " de " + fotos.length : ""}</span></div>
       ${fotos.length > 1 ? `<div class="cv-tira">${fotos.map((f, i)=> `<button class="${i === k ? "ativa" : ""}" onclick="App.chkValFoto(${i})" title="${escapeHtml(f.rot)}"><img data-mini data-imgref="${imgReg(f.src)}"><em>${escapeHtml(f.rot.replace("Foto ", ""))}</em></button>`).join("")}</div>` : ""}`
     : `<div class="cv-semfoto">Sem foto nesta seção.</div>`;
   let respostas = "";
@@ -22418,7 +22682,31 @@ function chkValCampoHtml(l, id, info){
         ${mot.length ? `<div class="cv-mot">${mot.map(m=> escapeHtml(m)).join("; ")}</div>` : ""}${nota ? `<div class="cv-nota"><b>Nota do inspetor:</b> ${escapeHtml(nota)}</div>` : ""}</div></div>`;
     }).join("") || `<div class="cv-semfoto">Sem perguntas nesta seção.</div>`;
   }
-  return `<div class="card card-pad cv-campo"><div class="cv-tit">Em campo</div>${galeria}<div class="cv-respostas">${respostas}</div></div>`;
+  const ed = !!__chkVal.editarCampo;
+  const botao = `<button class="btn btn-sm ${ed ? "btn-primary" : "btn-secondary"}" onclick="App.chkValEditarCampo()" title="Mudar respostas, motivos, notas, fotos e características desta seção, como em campo">${ed ? ic('check') + " Concluir edição" : ic('edit') + " Editar respostas"}</button>`;
+  const copiar = info.tipo !== "conclusao" ? `<button class="btn btn-ghost btn-sm" onclick="App.chkValFotoAbrirOutra()" title="Ver as fotos de outras seções e copiar para esta">${ic('gallery')} Foto de outra seção</button>` : "";
+  return `<div class="card card-pad cv-campo"><div class="cv-tit">Em campo ${botao}</div>${galeria}${copiar ? `<div style="margin-top:6px">${copiar}</div>` : ""}${ed ? chkValEdicaoHtml(l, id, info) : `<div class="cv-respostas">${respostas}</div>`}</div>`;
+}
+/* Edição da seção na validação: os mesmos cartões do preenchimento em campo (respostas, motivos, notas, fotos), a chave
+   "esta seção não aplica" e as características da linha que pertencem a esta seção. Na conclusão: o parecer. */
+function chkValEdicaoHtml(l, id, info){
+  if(info.tipo === "conclusao"){
+    const cfg = lclCfg(l), auto = lclParecerAuto(l);
+    return `<div class="cv-edit"><div class="cv-edit-t">Parecer do laudo</div><div class="chk-carac-ops">
+      <button type="button" class="chk-chip ${!cfg.parecer ? "on" : ""}" onclick="App.lclSetParecer('')">Automático${auto && LCL_PARECERES[auto] ? " (" + escapeHtml(LCL_PARECERES[auto].rot) + ")" : ""}</button>
+      ${Object.keys(LCL_PARECERES).map(k=> `<button type="button" class="chk-chip ${cfg.parecer === k ? "on" : ""}" onclick="App.lclSetParecer('${k}')">${escapeHtml(LCL_PARECERES[k].rot)}</button>`).join("")}
+    </div></div>`;
+  }
+  const si = (l.modeloSnapshot || []).findIndex(x=> x.id === id), sec = (l.modeloSnapshot || [])[si];
+  if(!sec) return "";
+  const isNA = (l.secoesNA || []).includes(sec.id), carac = l.carac || {};
+  const grupos = (l.caracDefs || []).filter(g=> !g.derivada && String(g.secao || "").trim() === String(sec.titulo || "").trim());
+  const caracHtml = grupos.length ? `<div class="chk-carac" style="margin:8px 0"><div class="chk-carac-t">Características da linha nesta seção</div>${grupos.map(g=> `<div class="chk-carac-g"><span>${escapeHtml(g.rotulo)}${g.multi ? ' <small>(pode marcar mais de uma)</small>' : ''}</span><div class="chk-carac-ops">${(g.opcoes || []).map(o=> `<button type="button" class="chk-chip ${(carac[g.id] || []).includes(o.id) ? 'on' : ''}" aria-pressed="${(carac[g.id] || []).includes(o.id)}" onclick="App.chkSetCarac('${g.id}','${o.id}')">${escapeHtml(o.rotulo)}</button>`).join("")}</div></div>`).join("")}</div>` : "";
+  return `<div class="cv-edit">
+    <div class="chk-secao-head" style="margin:8px 0"><button class="chk-switch ${isNA ? 'off' : 'on'}" onclick="App.chkToggleSecaoNA('${sec.id}')">${isNA ? ic('check') + ' Aplicar seção' : 'Esta seção não aplica'}</button></div>
+    ${caracHtml}
+    ${isNA ? `<div class="cv-semfoto">Seção marcada como "não se aplica".</div>` : chkFotosSecaoHtml(l, sec) + (sec.itens || []).map((it, ii)=> chkRenderItem(l, it, si, ii)).join("")}
+  </div>`;
 }
 /* Diferença palavra a palavra entre o texto atual e a sugestão (maior subsequência comum). Devolve o HTML dos dois
    lados: no atual, o que saiu fica riscado; na sugestão, o que entrou fica marcado. Texto grande demais = sem destaque. */
@@ -22455,6 +22743,17 @@ function chkValTextosHtml(l, id, info){
   const atual = chkValTextoAtual(l, id);
   const editando = __chkVal.editando === chave;
   const rasc = __chkVal.rascunho[chave];
+  const tipoTxt = info.tipo === "conclusao" ? "conclusao" : "secao";
+  const editadoTxt = tipoTxt === "conclusao" ? String(l.conclusaoTexto || "").trim() !== "" : lclTextoEditado(l, id) !== null;
+  const botoesTexto = `<button class="btn btn-secondary btn-sm" onclick="App.lclEditarTexto('${tipoTxt}','${tipoTxt === "conclusao" ? "" : id}')">${ic('edit')} Editar texto</button>${editadoTxt ? `<button class="btn btn-ghost btn-sm" onclick="App.chkValTextoAuto()" title="O texto volta a ser montado do checklist">Voltar ao automático</button>` : ""}<button class="btn btn-ghost btn-sm" onclick="App.chkValPedirRevisao()" title="Manda só esta seção para o Claude revisar de novo, com as respostas e as fotos de agora">${ic('refresh') || ""} Pedir revisão ao Claude</button>`;
+  if(st !== "pend" && !__chkVal.decid[chave]){
+    const sec = (l.modeloSnapshot || []).find(x=> x.id === id), na = sec && (l.secoesNA || []).includes(sec.id);
+    return `<div class="card card-pad cv-textos"><div class="cv-tit">Texto do laudo <span class="stat-pill">${editadoTxt ? "editado" : "automático"}</span></div>
+      <div class="cv-decidido" style="color:var(--ink-dim)">${na ? "Seção marcada como não se aplica: ela não entra no corpo do laudo." : "Sem sugestão do Claude para esta seção."}</div>
+      ${na ? "" : `<div class="laudo-opcao sel" style="cursor:default"><div class="laudo-opcao-cab"><span class="laudo-opcao-rot"><i></i>Vale no laudo</span></div><div class="laudo-opcao-txt">${escapeHtml(atual) || "<i>(sem texto: nenhum item respondido)</i>"}</div></div>
+      <div class="laudo-aplicar-barra">${botoesTexto}</div>`}
+    </div>`;
+  }
   if(st !== "pend"){
     const d = __chkVal.decid[chave];
     const rot = st === "no" ? "Mantido o texto que já estava no laudo" : st === "edit" ? "Aplicado o seu texto editado" : st === "ok" ? "Aplicada a sugestão da IA" : "Esta seção já não aguarda decisão";
@@ -22462,8 +22761,11 @@ function chkValTextosHtml(l, id, info){
       <div class="cv-decidido">${ic('check')} ${rot}</div>
       <div class="laudo-opcao sel" style="cursor:default"><div class="laudo-opcao-cab"><span class="laudo-opcao-rot"><i></i>Vale no laudo</span></div><div class="laudo-opcao-txt">${escapeHtml(atual)}</div></div>
       ${d ? `<div class="laudo-aplicar-barra"><button class="btn btn-secondary btn-sm" onclick="App.chkValDesfazer()">${ic('back')} Desfazer a decisão</button><span style="font-size:12px;color:var(--ink-dim)">O texto de antes volta e a sugestão volta a aguardar.</span></div>` : ""}
+      <div class="laudo-aplicar-barra">${botoesTexto}</div>
     </div>`;
   }
+  const confPend = lclRevisaoPendenteParaConferir(l).itens.find(z=> z.id === id);
+  const avisoMudou = confPend && confPend.mudouDesde ? `<div class="cv-mudou">${ic('warn')} <span>O texto do laudo mudou depois desta sugestão (resposta, foto ou característica alterada). A sugestão foi escrita sobre o texto antigo.</span><button class="btn btn-secondary btn-sm" onclick="App.chkValPedirRevisao()">Pedir nova revisão</button></div>` : "";
   const fonte = editando ? "edit" : (__chkVal.fonte[chave] || (rasc ? "edit" : "ia"));
   const avisos = chkValAvisos(l, id);
   const dif = __chkValDif && x ? chkValDiferencas(atual, x.depois) : null;
@@ -22489,6 +22791,7 @@ function chkValTextosHtml(l, id, info){
     ? `<button class="btn btn-primary btn-sm" onclick="App.chkValManter()">${ic('check')} Manter o texto atual</button>`
     : editando ? "" : `<button class="btn btn-primary btn-sm" onclick="App.chkValAplicar()">${ic('check')} Aplicar</button><button class="btn btn-ghost btn-sm" onclick="App.chkValManter()">${ic('close')} Manter o atual</button>`;
   return `<div class="card card-pad cv-textos"><div class="cv-tit">Qual texto vai para o laudo ${laudoBadge("pend")}</div>
+    ${avisoMudou}
     <label class="cv-dif"><input type="checkbox" ${__chkValDif ? "checked" : ""} onchange="App.chkValDif(this.checked)"> Destacar o que a IA mudou (<span class="cv-del">saiu</span> <span class="cv-ins">entrou</span>)</label>
     <div class="laudo-opcoes cv-opcoes">${cartao("atual", info.tipo === "conclusao" ? "Conclusão atual do laudo" : "Texto atual do laudo", atual)}${cartao("ia", "Sugestão da IA", x ? x.depois : "")}${edit}</div>
     ${x && x.fontes ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700">De onde o Claude tirou cada parágrafo</summary><div class="cv-fontes">${escapeHtml(x.fontes)}</div></details>` : ""}
@@ -22504,24 +22807,29 @@ function screenChkValidar(){
   const linhas = chkValLinhasNav(proj), pos = linhas.findIndex(x=> x.linha.id === l.id);
   const setor = pos >= 0 ? linhas[pos].setor : "";
   const nPend = ordem.filter(s=> chkValEstado(l, s) === "pend").length;
-  const outraPend = linhas.some(x=> x.linha.id !== l.id && x.linha.revisaoPendente && (x.linha.revisaoPendente.itens || []).length);
+  const outraPend = linhas.some(x=> x.linha.id !== l.id && lclRevPendN(x.linha));
   const lote = lclRevisaoLoteSemAviso([l]);
   const vis = chkValVisiveis(l);
   const corSt = (st)=> st === "pend" ? "pend" : st || "";
   const chips = ordem.map(s=>{
     const inf = __chkVal.info[l.id][s] || {}, st = chkValEstado(l, s);
-    const rot = inf.tipo === "conclusao" ? "Concl." : (inf.num || "?");
+    const rot = inf.tipo === "carac" ? "Carac." : inf.tipo === "conclusao" ? "Concl." : (inf.num || "N/A");
     const aviso = st === "pend" && chkValAvisos(l, s).length;
     return `<button class="cv-chip${s === id ? " atual" : ""}${vis.includes(s) ? "" : " fora"}" style="background:${LAUDO_ST_FUNDO[corSt(st)]};color:${LAUDO_ST_COR[corSt(st)]}" onclick="App.chkValIr('${s}')" title="${escapeHtml((inf.tipo === "conclusao" ? "Conclusão" : (inf.num || "") + " " + (inf.titulo || "")) + " — " + LAUDO_ST_ROTULO[corSt(st)])}">${escapeHtml(rot)}${aviso ? "!" : ""}</button>`;
   }).join("");
   const info = (id && __chkVal.info[l.id][id]) || {};
   const vazio = !id;
   const notas = l.revisaoPendente && l.revisaoPendente.notas;
+  // os botões de edição (os mesmos do campo) trabalham na "linha atual": aponta para a linha da validação
+  if(STATE.ui.chkLinhaId !== l.id && proj){ (proj.setores || []).forEach(sx=>{ if((sx.linhas || []).some(x=> x.id === l.id)){ STATE.ui.chkSetorId = sx.id; STATE.ui.chkLinhaId = l.id; } }); }
+  const secRot = !id ? "" : info.tipo === "carac" ? "Características propostas pelo Claude" : info.tipo === "conclusao" ? "Conclusão" : ((info.num ? info.num + "  " : "") + (info.titulo || ""));
+  const notasR = notas ? chkValNotasHtml(l, id, info, notas) : null;
   return `
   <div class="cv-topo">
     <div class="cv-topo-row">
       ${l.fotoAmpla ? `<img data-mini class="cv-th" data-imgref="${imgReg(l.fotoAmpla)}" onclick="App.verFotoReg(this)" title="Vista geral">` : ""}
       <div class="cv-topo-txt"><span>${escapeHtml(setor)}</span><b>${escapeHtml(l.nome || "Linha")}</b></div>
+      ${secRot ? `<div class="cv-topo-sec" title="Seção na tela">${escapeHtml(secRot)}</div>` : ""}
       <span class="stat-pill${nPend ? " alert pend" : ""}">${nPend ? nPend + (nPend === 1 ? " a decidir" : " a decidir") : "tudo decidido"}</span>
       ${linhas.length > 1 ? `<div class="laudo-topo-nav"><button ${pos <= 0 ? "disabled" : ""} onclick="App.chkValLinhaPasso(-1)" title="Linha anterior" aria-label="Linha anterior">${ic('back')}</button><span>${pos + 1}/${linhas.length}</span><button ${pos >= linhas.length - 1 ? "disabled" : ""} onclick="App.chkValLinhaPasso(1)" title="Próxima linha" aria-label="Próxima linha">${ic('arrowR')}</button></div>` : ""}
     </div>
@@ -22532,11 +22840,12 @@ function screenChkValidar(){
       ${lote.textos ? `<button class="btn btn-secondary btn-sm" onclick="App.chkValLoteLinha()" title="Aplicar nesta linha as sugestões que passaram nas conferências do app">${ic('check')} Aplicar os ${lote.textos} sem aviso</button>` : ""}
     </div>
   </div>
-  ${notas ? `<details class="card card-pad" style="margin-top:10px"><summary style="cursor:pointer;font-weight:800;font-size:13px">Notas do Claude sobre esta linha</summary><div class="cv-fontes">${escapeHtml(notas)}</div></details>` : ""}
+  ${notas ? `<details class="card card-pad" style="margin-top:10px"${__chkVal.notasAbertas ? " open" : ""} ontoggle="__chkVal.notasAbertas=this.open"><summary style="cursor:pointer;font-weight:800;font-size:13px">Notas do Claude sobre esta linha${notasR.n ? ` · <span style="color:#B3261E">${notasR.n} ${notasR.n === 1 ? "trecho" : "trechos"} sobre esta seção, em vermelho</span>` : ""}</summary><div class="cv-fontes">${notasR.html}</div></details>` : ""}
+  ${!vazio && !nPend ? `<div class="cv-nada">${ic('check')} Nada a decidir nesta linha. Você ainda pode editar qualquer seção: escolha no topo.${outraPend ? ` <button class="btn btn-primary btn-sm" onclick="App.chkValProximo()">${ic('arrowR')} Próxima linha com revisão</button>` : ""}</div>` : ""}
   ${vazio ? `<div class="card card-pad" style="margin-top:10px;text-align:center"><b>Nada a decidir nesta linha.</b>${outraPend ? `<div style="margin-top:8px"><button class="btn btn-primary" onclick="App.chkValProximo()">${ic('arrowR')} Ir para a próxima linha com revisão</button></div>` : ""}</div>` : `
   <div class="cv-cab"><b>${escapeHtml(info.tipo === "conclusao" ? "Conclusão" : (info.num || "") + "  " + (info.titulo || ""))}</b>
     <div class="laudo-topo-nav"><button ${vis.indexOf(id) <= 0 ? "disabled" : ""} onclick="App.chkValPasso(-1)" title="Seção anterior (seta ←)" aria-label="Seção anterior">${ic('back')}</button><span>${vis.indexOf(id) >= 0 ? vis.indexOf(id) + 1 + "/" + vis.length : "–"}</span><button ${vis.indexOf(id) < 0 || vis.indexOf(id) >= vis.length - 1 ? "disabled" : ""} onclick="App.chkValPasso(1)" title="Próxima seção (seta →)" aria-label="Próxima seção">${ic('arrowR')}</button></div></div>
-  <div class="cv-grid">${chkValCampoHtml(l, id, info)}${chkValTextosHtml(l, id, info)}</div>`}
+  ${info.tipo === "carac" ? chkValCaracHtml(l) : `<div class="cv-grid${__chkVal.editarCampo ? " ed" : ""}">${chkValCampoHtml(l, id, info)}${chkValTextosHtml(l, id, info)}</div>`}`}
   <div class="laudo-atalhos cv-atalhos">Atalhos no computador: <kbd>←</kbd> <kbd>→</kbd> seção anterior/próxima · <kbd>P</kbd> próximo pendente · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> aplica o cartão escolhido.</div>`;
 }
 /* Itens guardados como pendência, com o "antes" de agora (e aviso se o texto mudou desde a resposta do Claude). */
@@ -22553,7 +22862,7 @@ function lclArquivoRevisao(linhas, proj){
     "Este arquivo tem " + linhas.length + (linhas.length === 1 ? " laudo" : " laudos") + " de linha de vida do mesmo projeto. Revise TODOS, um laudo por vez, seguindo o prompt e o formato abaixo.",
     "Devolva a resposta inteira em UM arquivo de texto (.txt) só com os blocos do formato, para ser importado no app. Se precisar dividir, divida entre laudos, nunca no meio de uma seção.",
     "Antes de entregar, confira em cada texto: as citações de foto, os números e os itens de norma continuam todos lá; nenhuma conformidade, motivo ou ação mudou."
-  ].join("\n");
+  ].concat(linhas.some(x=> x.fotos && x.fotos.arquivos && x.fotos.arquivos.length) ? ["As fotos estão na pasta fotos/ que veio junto deste arquivo. O nome de cada foto termina no número dela no laudo."] : []).join("\n");
   return aviso + "\n\n" + lclPacoteRevisao(linhas, proj);
 }
 function lclArquivoRevisaoNome(proj){
@@ -22629,13 +22938,13 @@ function screenChkRevisao(){
   const arvore = setores.map(s=> {
     const todosMarcados = s.linhas.every(x=> sel.has(x.linha.id));
     return `<div class="card card-pad" style="margin-top:8px"><label style="display:flex;gap:8px;align-items:center;font-weight:800"><input type="checkbox" ${todosMarcados ? "checked" : ""} onchange="App.chkRevToggleSetor('${s.id}')"> ${escapeHtml(s.nome || "Setor")} <span class="stat-pill">${s.linhas.length} ${s.linhas.length === 1 ? "linha" : "linhas"}</span></label>
-      ${s.linhas.map(x=> { const l = x.linha, np = l.revisaoPendente ? (l.revisaoPendente.itens || []).length : 0, na = (l.revisoes || []).filter(r=> r.tipo === "aplicada" && !r.desfeita).length;
+      ${s.linhas.map(x=> { const l = x.linha, np = lclRevPendN(l), na = (l.revisoes || []).filter(r=> r.tipo === "aplicada" && !r.desfeita).length;
         return `<label style="display:flex;gap:8px;align-items:center;margin:6px 0 0 22px;font-size:13.5px"><input type="checkbox" ${sel.has(l.id) ? "checked" : ""} onchange="App.chkRevToggle('${l.id}')"> ${escapeHtml(l.nome || "Linha")} ${np ? `<span class="stat-pill alert pend">${np} para validar</span>` : ""}${na ? `<span class="stat-pill">${na} revisão aplicada</span>` : ""}</label>`; }).join("")}</div>`;
   }).join("");
   const pacotes = __chkRev.pacotes || [];
   const pacotesHtml = chkRevPacotesHtml();
   const cont = lclRevisaoContagem(todas.map(x=> x.linha));
-  const validar = todas.filter(x=> x.linha.revisaoPendente && (x.linha.revisaoPendente.itens || []).length);
+  const validar = todas.filter(x=> lclRevPendN(x.linha));
   const validarHtml = validar.length ? `<div class="section-title" id="chkRevValidarSec">Aguardando validação (${cont.linhas} ${cont.linhas === 1 ? "linha" : "linhas"}, ${cont.secoes} ${cont.secoes === 1 ? "texto" : "textos"})</div>${validar.map(x=> `<div class="card card-pad" style="margin-top:8px;display:flex;align-items:center;gap:10px"><span style="flex:1"><b>${escapeHtml(x.linha.nome || "Linha")}</b> <span class="stat-pill">${escapeHtml(x.setor)}</span> <span class="stat-pill alert pend">${x.linha.revisaoPendente.itens.length} ${x.linha.revisaoPendente.itens.length === 1 ? "texto" : "textos"}</span></span><button class="btn btn-primary" onclick="App.chkRevValidarLinha('${x.linha.id}')">Validar</button></div>`).join("")}` : "";
   const lote = lclRevisaoLoteSemAviso(validar.map(x=> x.linha));
   const loteHtml = validar.length ? `<div class="card card-pad chk-rev-lote"><div style="flex:1;min-width:220px"><b>${lote.textos ? lote.textos + (lote.textos === 1 ? " texto sem aviso" : " textos sem aviso") + " em " + lote.linhas.length + (lote.linhas.length === 1 ? " linha" : " linhas") : "Nenhum texto passa sem aviso"}</b><div style="font-size:12.5px;color:var(--ink-dim)">Sem aviso = citações de foto, números e itens de norma preservados e tamanho parecido com o de antes.${lote.comAviso ? " " + lote.comAviso + (lote.comAviso === 1 ? " texto tem aviso e fica para você conferir um por um." : " textos têm aviso e ficam para você conferir um por um.") : ""}</div></div>${lote.textos ? `<button class="btn btn-primary" onclick="App.chkRevAplicarLote()">Aplicar os ${lote.textos} sem aviso</button>` : ""}</div>` : "";
@@ -22673,7 +22982,8 @@ function lclTextoParaHtml(texto){
 /* Texto automático da conclusão (simples), usado quando não há conclusão escrita pelo engenheiro. */
 function lclConclusaoAuto(linha){
   const res = lclResultado(linha), pk = lclParecer(linha), par = pk ? LCL_PARECERES[pk] : null;
-  return `Foram avaliados ${res.avaliados} itens da linha de vida ${linha.nome || ""}: ${res.ok} atendem e ${res.nok} não atendem${res.na ? `; ${res.na} não se aplicam` : ""}.${res.pend ? ` Ficaram ${res.pend} ${res.pend === 1 ? "item" : "itens"} sem resposta (${lclSemResposta(linha).map(x=> x.secao + ": " + x.n).join("; ")}).` : ""}${par ? " " + par.frase : ""}`;
+  const nRec = lclRecomendacoes(linha).length;
+  return `Foram avaliados ${res.avaliados} itens da linha de vida ${linha.nome || ""}: ${res.ok} atendem e ${res.nok} não atendem${res.na ? `; ${res.na} não se aplicam` : ""}.${nRec ? ` ${nRec === 1 ? "Há 1 recomendação de manutenção, que não altera o resultado." : "Há " + nRec + " recomendações de manutenção, que não alteram o resultado."}` : ""}${res.pend ? ` Ficaram ${res.pend} ${res.pend === 1 ? "item" : "itens"} sem resposta (${lclSemResposta(linha).map(x=> x.secao + ": " + x.n).join("; ")}).` : ""}${par ? " " + par.frase : ""}`;
 }
 function lclBlocosConclusao(d, cap, assinaturaSrc, redu){
   redu = redu || (()=> "");
@@ -22690,7 +23000,7 @@ function lclBlocosConclusao(d, cap, assinaturaSrc, redu){
   ncs.forEach(x=>{ contagem[x.prioridade]++; });
   const maior = Math.max(1, contagem.critica, contagem.alta, contagem.media, contagem.boa);
   const barras = ncs.length
-    ? CHK_PRIORIDADES.map(([k, rot])=>`<div class="lcl-pb"><span>${lclEsc(rot)}</span><div class="tr"><i style="width:${contagem[k] / maior * 100}%;background:${LCL_PRI_COR[k]}"></i></div><b>${contagem[k]}</b></div>`).join("")
+    ? CHK_PRIORIDADES.filter(p=> p[0] !== "rec").map(([k, rot])=>`<div class="lcl-pb"><span>${lclEsc(rot)}</span><div class="tr"><i style="width:${contagem[k] / maior * 100}%;background:${LCL_PRI_COR[k]}"></i></div><b>${contagem[k]}</b></div>`).join("")
     : `<div class="lcl-pb-vazio">Nenhuma ação recomendada.</div>`;
   const prox = lclProximaInspecao(proj);
   const hojeExt = chkDataExtenso(hoje());
@@ -22709,6 +23019,15 @@ function lclBlocosConclusao(d, cap, assinaturaSrc, redu){
     });
     blocos[blocos.length - 1].grudaNoProximo = true;
     blocos.push({ html: lclPrioLegenda() });
+  }
+  const recs = lclRecomendacoes(l);
+  if(recs.length){
+    const comFotoR = recs.some(x=> redu(x.imagem)), clsR = comFotoR ? "lcl-ncr" : "lcl-ncr sem-im";
+    blocos.push({ grudaNoProximo:true, html:`<div class="lcl-h3">Recomendações</div><p class="lcl-par" style="margin:0 0 6px">Condições que não constituem não conformidade e não alteram o parecer, mas devem ser tratadas ou acompanhadas.</p><div class="${clsR} h"><span>${comFotoR ? "Imagem" : "Tipo"}</span><span>Item</span><span>Recomendação</span></div>` });
+    recs.forEach(x=>{
+      const foto = redu(x.imagem);
+      blocos.push({ html:`<div class="${clsR}"><div class="pic">${comFotoR ? `<div class="im${foto ? "" : " vazio"}">${foto ? `<img src="${foto}" alt="">` : `<span>Sem registro fotográfico</span>`}</div>` : ""}<div class="pr">${lclPrioChip("rec")}</div></div><div class="it"><b>${lclEsc(x.num)} ${lclEsc(x.secao)}</b><small>${lclEsc(x.motivos.join("; "))}</small></div><div class="ac">${x.acoes.map(a=> lclEsc(a)).join("<br>")}</div></div>` });
+    });
   }
   blocos.push({ html:`${prox ? `<p class="lcl-par"><b>Próxima inspeção até: ${lclEsc(prox)}</b> (intervalo máximo de 12 meses).</p>` : ""}
     ${proj.art ? `<p class="lcl-par" style="margin-top:14px">Relatório documentado perante o CREA na ART nº <b>${lclEsc(proj.art)}</b></p>` : ""}
@@ -22828,7 +23147,7 @@ function lclResultado(linha){
   (linha.modeloSnapshot || []).forEach(s=>{
     const secNA = (linha.secoesNA || []).includes(s.id);
     (s.itens || []).forEach(it=>{
-      const ie = chkItemExec(linha, it.id);
+      const ie = lclExec(linha, it);
       const st = secNA ? "na" : (ie ? ie.conforme : null);
       if(st === "atende") ok++; else if(st === "naoAtende") nok++; else if(st === "na") na++; else pend++;
     });
@@ -23052,7 +23371,7 @@ function lclBlocosChecklist(d, cap, capCorpo){
     const secNA = (l.secoesNA || []).includes(s.id);
     let ok = 0, nok = 0, na = 0;
     const linhas = (s.itens || []).map((it, ii)=>{
-      const ie = chkItemExec(l, it.id);
+      const ie = lclExec(l, it);
       const st = secNA ? "na" : (ie && ie.conforme ? ie.conforme : "pend");
       const cls = st === "atende" ? "ok" : st === "naoAtende" ? "nok" : st === "na" ? "na" : "pend";
       if(cls === "ok") ok++; else if(cls === "nok") nok++; else if(cls === "na") na++;
@@ -23077,7 +23396,7 @@ function lclBlocosChecklist(d, cap, capCorpo){
    calculada da resposta da primeira pergunta (projeto não apresentado). */
 const CHK_TEXTOS_V2_ATIVO = true;
 const CHK_CARAC_DEFS = {"horizontal_rigida":[{"id":"ancor_material","rotulo":"Material da estrutura de apoio","secao":"Ancoragem Estrutural","multi":true,"opcoes":[{"id":"concreto","rotulo":"Concreto"},{"id":"aco","rotulo":"Aço"}],"ajuda":""},{"id":"ancor_fixacao","rotulo":"Tipo de fixação da ancoragem","secao":"Ancoragem Estrutural","multi":true,"opcoes":[{"id":"chumbador_q","rotulo":"Chumbador químico","lista":"chumbador químico","listaPl":"chumbadores químicos"},{"id":"chumbador_m","rotulo":"Chumbador mecânico","lista":"chumbador mecânico","listaPl":"chumbadores mecânicos"},{"id":"parafuso","rotulo":"Parafuso","lista":"parafuso","listaPl":"parafusos"},{"id":"solda","rotulo":"Solda","naLista":false}],"ajuda":""},{"id":"apoios","rotulo":"Apoios intermediários","secao":"Viga / Trilho","multi":false,"opcoes":[{"id":"apoios_sim","rotulo":"Com apoios intermediários"},{"id":"apoios_nao","rotulo":"Sem apoios (vão único)"}],"ajuda":""},{"id":"emendas","rotulo":"Emendas na viga","secao":"Viga / Trilho","multi":false,"opcoes":[{"id":"emendas_sim","rotulo":"Com emendas"},{"id":"emendas_nao","rotulo":"Peça única"}],"ajuda":""},{"id":"projeto","rotulo":"Projeto","secao":"Geral","derivada":true,"multi":false,"opcoes":[{"id":"projeto_ausente","rotulo":"Projeto não apresentado"}],"ausenteSe":{"item":"@primeiro","motivos":["Projeto da estrutura não apresentado"]}}],"horizontal_flexivel":[{"id":"ancor_material","rotulo":"Material da estrutura de apoio","secao":"Ancoragem Estrutural","multi":true,"opcoes":[{"id":"concreto","rotulo":"Concreto"},{"id":"aco","rotulo":"Aço"}],"ajuda":""},{"id":"ancor_fixacao","rotulo":"Tipo de fixação da ancoragem","secao":"Ancoragem Estrutural","multi":true,"opcoes":[{"id":"chumbador_q","rotulo":"Chumbador químico","lista":"chumbador químico","listaPl":"chumbadores químicos"},{"id":"chumbador_m","rotulo":"Chumbador mecânico","lista":"chumbador mecânico","listaPl":"chumbadores mecânicos"},{"id":"parafuso","rotulo":"Parafuso","lista":"parafuso","listaPl":"parafusos"},{"id":"solda","rotulo":"Solda","naLista":false}],"ajuda":""},{"id":"apoios","rotulo":"Apoios intermediários","secao":"Linha","multi":false,"opcoes":[{"id":"apoios_sim","rotulo":"Com apoios intermediários"},{"id":"apoios_nao","rotulo":"Sem apoios (vão único)"}],"ajuda":""},{"id":"absorvedor","rotulo":"Absorvedor de energia","secao":"Linha","multi":false,"opcoes":[{"id":"absorvedor_sim","rotulo":"Com absorvedor"},{"id":"absorvedor_nao","rotulo":"Sem absorvedor"}],"ajuda":""},{"id":"terminal","rotulo":"Terminais prensados","secao":"Sapatilha, Terminais e Acessórios","multi":false,"opcoes":[{"id":"terminal_sim","rotulo":"Possui terminais prensados"},{"id":"terminal_nao","rotulo":"Não possui"}],"ajuda":""},{"id":"projeto","rotulo":"Projeto","secao":"Geral","derivada":true,"multi":false,"opcoes":[{"id":"projeto_ausente","rotulo":"Projeto não apresentado"}],"ausenteSe":{"item":"@primeiro","motivos":["Projeto da estrutura não apresentado"]}}],"vertical":[{"id":"ancor_material","rotulo":"Material da estrutura de apoio","secao":"Ancoragem Estrutural","multi":true,"opcoes":[{"id":"concreto","rotulo":"Concreto"},{"id":"aco","rotulo":"Aço"}],"ajuda":""},{"id":"ancor_fixacao","rotulo":"Tipo de fixação da ancoragem","secao":"Ancoragem Estrutural","multi":true,"opcoes":[{"id":"chumbador_q","rotulo":"Chumbador químico","lista":"chumbador químico","listaPl":"chumbadores químicos"},{"id":"chumbador_m","rotulo":"Chumbador mecânico","lista":"chumbador mecânico","listaPl":"chumbadores mecânicos"},{"id":"parafuso","rotulo":"Parafuso","lista":"parafuso","listaPl":"parafusos"},{"id":"solda","rotulo":"Solda","naLista":false}],"ajuda":""},{"id":"terminal","rotulo":"Terminais prensados","secao":"Sapatilha, Terminais e Acessórios","multi":false,"opcoes":[{"id":"terminal_sim","rotulo":"Possui terminais prensados"},{"id":"terminal_nao","rotulo":"Não possui"}],"ajuda":""},{"id":"projeto","rotulo":"Projeto","secao":"Geral","derivada":true,"multi":false,"opcoes":[{"id":"projeto_ausente","rotulo":"Projeto não apresentado"}],"ausenteSe":{"item":"@primeiro","motivos":["Projeto da estrutura não apresentado"]}}]};
-const CHK_TEXTOS_V2_TROCAS = [["sem oxidação com perda de seção, sem fissuras ou desagregação no concreto, sem trincas ou falhas nos cordões de solda e sem deformação ou desalinhamento","sem oxidação com perda de seção{{concreto|, sem fissuras ou desagregação no concreto}}{{solda|, sem trincas ou falhas nos cordões de solda}} e sem deformação ou desalinhamento"],["A estrutura deve estar íntegra, sem deformação, oxidação com perda de seção, fissuras no concreto ou trincas de solda.","A estrutura deve estar íntegra, sem deformação nem oxidação com perda de seção{{concreto|, sem fissuras no concreto}}{{solda|, sem trincas de solda}}."],["Os chumbadores e parafusos de fixação têm tipo, diâmetro e embutimento conforme o projeto, estão firmes e sem folga, com torque de aperto conferido e marcado com testemunho, e a distância às bordas e o espaçamento entre chumbadores atendem ao projeto e ao fabricante.","{{chumbador_q,chumbador_m,parafuso|Os {{@@ancor_fixacao|chumbadores e parafusos}} de fixação têm tipo{{chumbador_q,chumbador_m|, diâmetro e embutimento|| e diâmetro}} {{!projeto_ausente|conforme o projeto||compatíveis com a carga prevista}}, estão firmes e sem folga, com torque de aperto conferido e marcado com testemunho, e a distância às bordas e o espaçamento entre as fixações atendem {{!projeto_ausente|ao projeto e ao fabricante||ao fabricante}}.}}"],["Chumbadores e parafusos devem corresponder ao projeto em tipo, diâmetro e embutimento, estar firmes, com torque conferido e marcado, e respeitar as distâncias de borda e entre fixações.","{{chumbador_q,chumbador_m,parafuso|As fixações ({{@@ancor_fixacao|chumbadores e parafusos}}) devem corresponder {{!projeto_ausente|ao projeto||à carga prevista}} em tipo e diâmetro{{chumbador_q,chumbador_m| e embutimento||}}, estar firmes, com torque conferido e marcado, e respeitar as distâncias de borda e entre fixações.}}"],["O perfil e o material da viga ou trilho correspondem ao projeto, a viga está na posição prevista, os apoios intermediários estão no espaçamento do projeto, sem folga ou deslocamento, e a viga não se desvia","{{!projeto_ausente|O perfil e o material da viga ou trilho correspondem ao projeto, a viga está na posição prevista||A viga ou trilho está na posição esperada, não havendo projeto para conferir perfil e material}}{{apoios_sim&!projeto_ausente|, os apoios intermediários estão no espaçamento do projeto, sem folga ou deslocamento}}{{apoios_sim&projeto_ausente|, os apoios intermediários estão sem folga ou deslocamento}}, e a viga não se desvia"],["está bem soldada ou parafusada na estrutura, as emendas e juntas estão alinhadas, sem degrau que trave o trolley, e há batentes","está bem soldada ou parafusada na estrutura{{emendas_sim|, as emendas e juntas estão alinhadas, sem degrau que trave o trolley}}, e há batentes"],["A viga ou trilho deve corresponder ao perfil, material, posição e inclinação (até 15º) do projeto, estar reta, sem oxidação ou deformação e bem fixada à estrutura, com apoios no espaçamento do projeto, emendas alinhadas e sem degrau, e batentes","A viga ou trilho deve {{!projeto_ausente|corresponder ao perfil, material, posição e inclinação (até 15º) do projeto, estar reta||estar na posição prevista, com inclinação de até 15º, e reta}}, sem oxidação ou deformação e bem fixada à estrutura{{apoios_sim&!projeto_ausente|, com apoios no espaçamento do projeto}}{{apoios_sim&projeto_ausente|, com apoios firmes}}{{emendas_sim|, emendas alinhadas e sem degrau}}, e batentes"],["força máxima aplicável do projeto","força máxima aplicável{{!projeto_ausente| do projeto}}"],["é maior ou igual à exigida em projeto, não há","é {{!projeto_ausente|maior ou igual à exigida em projeto||suficiente para o EPI utilizado}}, não há"],["deve ser igual ou maior que a exigida em projeto","deve ser {{!projeto_ausente|igual ou maior que a exigida em projeto||suficiente para o EPI utilizado}}"],["As ancoragens de extremidade estão conforme o projeto, íntegras e sem folga; os apoios intermediários estão íntegros e permitem a passagem do conector sem desconexão; e o absorvedor de energia previsto em projeto ou pelo fabricante está presente, íntegro e sem sinal de acionamento.","As ancoragens de extremidade estão {{!projeto_ausente|conforme o projeto, ||}}íntegras e sem folga{{apoios_sim|; os apoios intermediários estão íntegros e permitem a passagem do conector sem desconexão}}{{absorvedor_sim|; e o absorvedor de energia previsto em projeto ou pelo fabricante está presente, íntegro e sem sinal de acionamento}}."],["; os terminais prensados (quando existirem) estão íntegros e com prensagem conforme o fabricante; e as manilhas","{{terminal_sim|; os terminais prensados estão íntegros e com prensagem conforme o fabricante}}; e as manilhas"]];
+const CHK_TEXTOS_V2_TROCAS = [["sem oxidação com perda de seção, sem fissuras ou desagregação no concreto, sem trincas ou falhas nos cordões de solda e sem deformação ou desalinhamento","sem oxidação com perda de seção{{concreto|, sem fissuras ou desagregação no concreto}}{{solda|, sem trincas ou falhas nos cordões de solda}} e sem deformação ou desalinhamento"],["A estrutura deve estar íntegra, sem deformação, oxidação com perda de seção, fissuras no concreto ou trincas de solda.","A estrutura deve estar íntegra, sem deformação nem oxidação com perda de seção{{concreto|, sem fissuras no concreto}}{{solda|, sem trincas de solda}}."],["Os chumbadores e parafusos de fixação têm tipo, diâmetro e embutimento conforme o projeto, estão firmes e sem folga, com torque de aperto conferido e marcado com testemunho, e a distância às bordas e o espaçamento entre chumbadores atendem ao projeto e ao fabricante.","{{chumbador_q,chumbador_m,parafuso|Os {{@@ancor_fixacao|chumbadores e parafusos}} de fixação têm tipo{{chumbador_q,chumbador_m|, diâmetro e embutimento|| e diâmetro}} {{!projeto_ausente|conforme o projeto||compatíveis com a carga prevista}}, estão firmes e sem folga, com torque de aperto conferido e marcado com testemunho, e a distância às bordas e o espaçamento entre as fixações atendem {{!projeto_ausente|ao projeto e ao fabricante||ao fabricante}}.}}"],["Chumbadores e parafusos devem corresponder ao projeto em tipo, diâmetro e embutimento, estar firmes, com torque conferido e marcado, e respeitar as distâncias de borda e entre fixações.","{{chumbador_q,chumbador_m,parafuso|As fixações ({{@@ancor_fixacao|chumbadores e parafusos}}) devem corresponder {{!projeto_ausente|ao projeto||à carga prevista}} em tipo e diâmetro{{chumbador_q,chumbador_m| e embutimento||}}, estar firmes, com torque conferido e marcado, e respeitar as distâncias de borda e entre fixações.}}"],["O perfil e o material da viga ou trilho correspondem ao projeto, a viga está na posição prevista, os apoios intermediários estão no espaçamento do projeto, sem folga ou deslocamento, e a viga não se desvia","{{!projeto_ausente|O perfil e o material da viga ou trilho correspondem ao projeto, a viga está na posição prevista||A viga ou trilho está na posição esperada, não havendo projeto para conferir perfil e material}}{{apoios_sim&!projeto_ausente|, os apoios intermediários estão no espaçamento do projeto, sem folga ou deslocamento}}{{apoios_sim&projeto_ausente|, os apoios intermediários estão sem folga ou deslocamento}}, e a viga não se desvia"],["está bem soldada ou parafusada na estrutura, as emendas e juntas estão alinhadas, sem degrau que trave o trolley, e há batentes","está bem soldada ou parafusada na estrutura{{emendas_sim|, as emendas e juntas estão alinhadas, sem degrau que trave o trolley}}, e há batentes"],["A viga ou trilho deve corresponder ao perfil, material, posição e inclinação (até 15º) do projeto, estar reta, sem oxidação ou deformação e bem fixada à estrutura, com apoios no espaçamento do projeto, emendas alinhadas e sem degrau, e batentes","A viga ou trilho deve {{!projeto_ausente|corresponder ao perfil, material, posição e inclinação (até 15º) do projeto, estar reta||estar na posição prevista, com inclinação de até 15º, e reta}}, sem oxidação ou deformação e bem fixada à estrutura{{apoios_sim&!projeto_ausente|, com apoios no espaçamento do projeto}}{{apoios_sim&projeto_ausente|, com apoios firmes}}{{emendas_sim|, emendas alinhadas e sem degrau}}, e batentes"],["força máxima aplicável do projeto","força máxima aplicável{{!projeto_ausente| do projeto}}"],["é maior ou igual à exigida em projeto, não há","é {{!projeto_ausente|maior ou igual à exigida em projeto||suficiente para o EPI utilizado}}, não há"],["deve ser igual ou maior que a exigida em projeto","deve ser {{!projeto_ausente|igual ou maior que a exigida em projeto||suficiente para o EPI utilizado}}"],["As ancoragens de extremidade estão conforme o projeto, íntegras e sem folga; os apoios intermediários estão íntegros e permitem a passagem do conector sem desconexão; e o absorvedor de energia previsto em projeto ou pelo fabricante está presente, íntegro e sem sinal de acionamento.","As ancoragens de extremidade estão {{!projeto_ausente|conforme o projeto, ||}}íntegras e sem folga{{apoios_sim|; os apoios intermediários estão íntegros e permitem a passagem do conector sem desconexão}}{{absorvedor_sim|; e o absorvedor de energia previsto em projeto ou pelo fabricante está presente, íntegro e sem sinal de acionamento}}."],["; os terminais prensados (quando existirem) estão íntegros e com prensagem conforme o fabricante; e as manilhas","{{terminal_sim|; os terminais prensados estão íntegros e com prensagem conforme o fabricante}}; e as manilhas"],["Os chumbadores e parafusos de fixação têm tipo, diâmetro e embutimento conforme o projeto, estão firmes e sem folga, e a distância às bordas e o espaçamento entre chumbadores atendem ao projeto e ao fabricante.","{{chumbador_q,chumbador_m,parafuso|Os {{@@ancor_fixacao|chumbadores e parafusos}} de fixação têm tipo{{chumbador_q,chumbador_m|, diâmetro e embutimento|| e diâmetro}} {{!projeto_ausente|conforme o projeto||compatíveis com a carga prevista}}, estão firmes e sem folga, e a distância às bordas e o espaçamento entre as fixações atendem {{!projeto_ausente|ao projeto e ao fabricante||ao fabricante}}.}}"]];
 function chkCaracContexto(l){
   const defs = (l && l.caracDefs) || [], carac = (l && l.carac) || {};
   const ctx = { sel: new Set(), grupoSel: new Set(), optGrupo: {}, porGrupo: {} };
@@ -23163,6 +23482,8 @@ function chkTextosV2AplicarSecoes(secoes){
 /* Atualiza os modelos mg_* e as linhas feitas com eles (só os textos e as definições; respostas, motivos e fotos ficam). Uma vez por modelo/linha. */
 function chkTextosV2Aplicar(estado){
   const c = estado.checklists, out = { modelos: 0, linhas: 0 };
+  // versão 3 (30/12/2026) depois da 2, na mesma rodada e com o mesmo ponto de restauração
+  const depois3 = ()=>{ const r3 = (typeof chkTextosV3Aplicar === "function") ? chkTextosV3Aplicar(estado) : { modelos:0, linhas:0 }; out.modelos = Math.max(out.modelos, r3.modelos); out.linhas = Math.max(out.linhas, r3.linhas); return out; };
   (c.modelos || []).forEach(m=>{
     const tp = chkTextosV2TipoDe(m.id);
     if(!tp || m.textosVersao >= 2) return;
@@ -23180,13 +23501,104 @@ function chkTextosV2Aplicar(estado){
     l.textosVersao = 2; l.atualizadoEm = agoraSync();
     out.linhas++;
   })));
-  return out;
+  return depois3();
 }
 function chkTextosV2Pendente(estado){
   const c = estado && estado.checklists;
   if(!c) return false;
+  if(typeof chkTextosV3Pendente === "function" && chkTextosV3Pendente(estado)) return true;
   if((c.modelos || []).some(m=> chkTextosV2TipoDe(m.id) && !(m.textosVersao >= 2))) return true;
   return (c.projetos || []).some(p=> (p.setores || []).some(s=> (s.linhas || []).some(l=> chkTextosV2TipoDe(l.modeloId) && !(l.textosVersao >= 2))));
+}
+/* ---- Textos versão 3 (30/12/2026), automáticos como a versão 2 ----
+   - sai a sigla RRT (fica só ART);
+   - sai "com torque de aperto conferido e marcado com testemunho" (a inspeção não confere torque);
+   - linha vertical: a ancoragem inferior existe sempre (sai o "quando prevista em projeto");
+   - oxidação superficial vira RECOMENDAÇÃO (não reprova o item) e o "atende" passa a dizer "sem oxidação com perda de seção".
+   Vale para os modelos, as cópias congeladas das linhas e as planilhas que entram pelo "Atualizar modelos" (planilha antiga
+   chega igual ao app). Respostas e fotos ficam; só o rótulo de motivo renomeado é trocado nas marcações e nas fotos. */
+const CHK_TEXTOS_V3_TROCAS = [["ARTs/RRTs", "ARTs"], ["ART/RRT", "ART"], ["ART / RRT", "ART"], ["RRT/ART", "ART"], ["ART ou RRT", "ART"], ["/RRT", ""], [" ou RRT", ""], [" e RRT", ""],
+  [", com torque de aperto conferido e marcado com testemunho", ""],
+  ["estão firmes, com torque conferido e marcado, e com distâncias", "estão firmes e sem folga, e com distâncias"],
+  ["em quantidade, espaçamento, posição e torque conforme o projeto", "em quantidade, espaçamento e posição conforme o projeto"],
+  ["As ancoragens (superior e, quando prevista, inferior) e os limitadores", "As ancoragens superior e inferior e os limitadores"],
+  ["A ancoragem superior e, quando prevista em projeto, a inferior estão conforme o projeto", "As ancoragens superior e inferior estão conforme o projeto"],
+  ["(1) ancoragem superior e inferior (se prevista) iguais ao projeto", "(1) ancoragens superior e inferior iguais ao projeto"],
+  ["ter ancoragem superior (e inferior, quando prevista) conforme o projeto", "ter ancoragens superior e inferior conforme o projeto"],
+  ["A ancoragem inferior prevista em projeto para a linha vertical não está instalada", "A ancoragem inferior da linha vertical não está instalada"]];
+const CHK_TEXTOS_V3_MOTIVOS = [["Ancoragem inferior prevista em projeto ausente", "Ancoragem inferior ausente"]];
+const CHK_TEXTOS_V3_ACAO = { rec:"Recomenda-se remover a oxidação e recompor a proteção anticorrosiva (pintura ou galvanização), ou substituir o componente, e manter em observação nas próximas inspeções.", cabo:"Recomenda-se limpar e lubrificar o cabo conforme o fabricante, ou substituí-lo, e manter em observação nas próximas inspeções." };
+function chkTextosV3Texto(t){
+  if(typeof t !== "string" || !t) return t;
+  let r = t;
+  CHK_TEXTOS_V3_TROCAS.forEach(par=>{ if(r.indexOf(par[0]) >= 0) r = r.split(par[0]).join(par[1]); });
+  return r;
+}
+function chkTextosV3SemOxidacao(t){
+  return typeof t === "string" ? t.replace(/\b(sem|ou|nem) oxidação(?! com perda| superficial)/g, "$1 oxidação com perda de seção") : t;
+}
+function chkTextosV3MotivoRec(rotulo){ return /oxida[çc][ãa]o superficial/i.test(String(rotulo || "")); }
+function chkTextosV3Rotulo(m){ const par = CHK_TEXTOS_V3_MOTIVOS.find(p=> p[0] === m); return par ? par[1] : m; }
+/* Aplica nas seções (modelo, cópia da linha ou planilha). Devolve quantos campos mudaram. */
+function chkTextosV3AplicarSecoes(secoes){
+  let n = 0;
+  const set = (obj, k, v)=>{ if(obj[k] !== v){ obj[k] = v; n++; } };
+  (secoes || []).forEach(sec=>{
+    if(typeof sec.contexto === "string") set(sec, "contexto", chkTextosV3SemOxidacao(chkTextosV3Texto(sec.contexto)));
+    (sec.itens || []).forEach(it=>{
+      if(typeof it.descricao === "string") set(it, "descricao", chkTextosV3Texto(it.descricao));
+      if(typeof it.textoAtende === "string") set(it, "textoAtende", chkTextosV3SemOxidacao(chkTextosV3Texto(it.textoAtende)));
+      if(it.info && typeof it.info === "object" && typeof it.info.texto === "string") set(it.info, "texto", chkTextosV3Texto(it.info.texto));
+      (it.motivosPadrao || []).forEach(mp=>{
+        if(!mp || typeof mp !== "object") return;
+        if(typeof mp.motivo === "string") set(mp, "motivo", chkTextosV3Rotulo(chkTextosV3Texto(mp.motivo)));
+        if(typeof mp.texto === "string") set(mp, "texto", chkTextosV3Texto(mp.texto));
+        if(typeof mp.acao === "string") set(mp, "acao", chkTextosV3Texto(mp.acao));
+        if(chkTextosV3MotivoRec(mp.motivo) && mp.prioridade !== "rec"){
+          set(mp, "prioridade", "rec");
+          set(mp, "acao", /cabo/i.test(String(mp.texto || "")) && /fios/i.test(String(mp.texto || "")) ? CHK_TEXTOS_V3_ACAO.cabo : CHK_TEXTOS_V3_ACAO.rec);
+        }
+      });
+    });
+  });
+  return n;
+}
+/* Rótulo trocado: as marcações e as fotos da linha acompanham. */
+function chkTextosV3RenomearNaLinha(l){
+  const mapa = {};
+  (l.modeloSnapshot || []).forEach(sec=> (sec.itens || []).forEach(it=>{ mapa[it.id] = it; }));
+  (l.itens || []).forEach(ie=>{
+    if(!ie || !mapa[ie.itemId]) return;
+    if(Array.isArray(ie.motivosSelecionados)) ie.motivosSelecionados = ie.motivosSelecionados.map(m=> typeof m === "string" ? chkTextosV3Rotulo(chkTextosV3Texto(m)) : m);
+    (ie.fotos || []).forEach(f=>{ if(f && typeof f.motivo === "string" && f.motivo) f.motivo = chkTextosV3Rotulo(chkTextosV3Texto(f.motivo)); });
+  });
+}
+function chkTextosV3Aplicar(estado){
+  const c = estado.checklists, out = { modelos: 0, linhas: 0 };
+  (c.modelos || []).forEach(m=>{
+    if(m.textosV3 >= 1) return;
+    chkTextosV3AplicarSecoes(m.secoes);
+    m.textosV3 = 1; m.atualizadoEm = agoraSync();
+    out.modelos++;
+  });
+  (c.projetos || []).forEach(p=> (p.setores || []).forEach(s=> (s.linhas || []).forEach(l=>{
+    if(l.textosV3 >= 1) return;
+    chkTextosV3AplicarSecoes(l.modeloSnapshot);
+    chkTextosV3RenomearNaLinha(l);
+    // textos escritos no laudo (editados à mão ou pela revisão) também perdem o RRT e o torque
+    if(l.laudo && l.laudo.textos && typeof l.laudo.textos === "object") Object.keys(l.laudo.textos).forEach(k=>{ l.laudo.textos[k] = chkTextosV3Texto(l.laudo.textos[k]); });
+    if(typeof l.conclusaoTexto === "string") l.conclusaoTexto = chkTextosV3Texto(l.conclusaoTexto);
+    if(l.revisaoPendente && Array.isArray(l.revisaoPendente.itens)) l.revisaoPendente.itens.forEach(x=>{ if(x){ x.depois = chkTextosV3Texto(x.depois); x.antes = chkTextosV3Texto(x.antes); } });
+    l.textosV3 = 1; l.atualizadoEm = agoraSync();
+    out.linhas++;
+  })));
+  return out;
+}
+function chkTextosV3Pendente(estado){
+  const c = estado && estado.checklists;
+  if(!c) return false;
+  if((c.modelos || []).some(m=> !(m.textosV3 >= 1))) return true;
+  return (c.projetos || []).some(p=> (p.setores || []).some(s=> (s.linhas || []).some(l=> !(l.textosV3 >= 1))));
 }
 /* =========================================================================
    ATUALIZAR MODELOS (E AS LINHAS FEITAS COM ELES) PELA PLANILHA
@@ -23242,6 +23654,7 @@ function chkAtuDist(secoes){
 function chkAtuMontarSecoes(modelo, secoesPl, rel, v2){
   const pl = clonarCompartilhandoFotos(secoesPl || []);
   if(v2) chkTextosV2AplicarSecoes(pl);   // modelos com personalização por característica mantêm os trechos {{...}}
+  chkTextosV3AplicarSecoes(pl);          // planilha antiga chega com os textos da versão 3 (sem RRT, sem torque, recomendação)
   const base = clonarCompartilhandoFotos(modelo.secoes || []);
   const usadasSec = new Set(), out = [];
   const ch = (obj, k, v, campo, contar)=>{ if(obj[k] !== v){ if(contar) rel.campos[campo] = (rel.campos[campo] || 0) + 1; obj[k] = v; } };
@@ -23403,9 +23816,9 @@ function chkAtuAfinidade(modelo, secoesPl){
   }));
   return total ? casam / total : 0;
 }
-const CHK_ATU_ROT_PRIO = { critica:"Crítica", alta:"Alta", media:"Média", boa:"Boa prática", "(vazio)":"(vazio)" };
+const CHK_ATU_ROT_PRIO = { critica:"Crítica", alta:"Alta", media:"Média", boa:"Boa prática", rec:"Recomendação", "(vazio)":"(vazio)" };
 function chkAtuDistTexto(d){
-  return ["critica", "alta", "media", "boa", "(vazio)"].filter(k=> d && d[k]).map(k=> CHK_ATU_ROT_PRIO[k] + " " + d[k]).join(", ") || "-";
+  return ["critica", "alta", "media", "boa", "rec", "(vazio)"].filter(k=> d && d[k]).map(k=> CHK_ATU_ROT_PRIO[k] + " " + d[k]).join(", ") || "-";
 }
 function chkAtuTrocasTexto(o){
   const k = Object.keys(o || {});
@@ -23705,6 +24118,7 @@ const LCL_PRI_ICONE = {
   alta:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16v.01"/>',
   media:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
   boa:'<circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11.2 11.5h1v5"/>',
+  rec:'<circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.8"/>',
 };
 function lclPrioChip(prio){
   const k = LCL_PRI_COR[prio] ? prio : "media";
@@ -23712,8 +24126,8 @@ function lclPrioChip(prio){
 }
 /* Legenda das prioridades: uma linha pequena e cinza, logo abaixo de cada quadro de ação recomendada e do quadro de não conformidades. */
 function lclPrioLegenda(){
-  const d = { critica:"torna a linha inapta até a correção", alta:"corrigir com urgência", media:"corrigir no prazo programado", boa:"recomendação, não impede o uso" };
-  return `<div class="lcl-pri-leg"><b>Prioridade</b>${["critica", "alta", "media", "boa"].map(k=> `<span><i style="background:${LCL_PRI_COR[k]}"></i>${lclEsc(chkPrioridadeRotulo(k))}: ${d[k]}</span>`).join("")}</div>`;
+  const d = { critica:"torna a linha inapta até a correção", alta:"corrigir com urgência", media:"corrigir no prazo programado", boa:"recomendação, não impede o uso", rec:"não é não conformidade: tratar, substituir ou observar" };
+  return `<div class="lcl-pri-leg"><b>Prioridade</b>${["critica", "alta", "media", "boa", "rec"].map(k=> `<span><i style="background:${LCL_PRI_COR[k]}"></i>${lclEsc(chkPrioridadeRotulo(k))}: ${d[k]}</span>`).join("")}</div>`;
 }
 /* ---------- corpo do laudo: uma seção por página, com as fotos ---------- */
 function lclBlocosCorpo(d, cap, redu){
@@ -23747,7 +24161,8 @@ function lclBlocosCorpo(d, cap, redu){
       : "";
     const editar = { tipo:"secao", id:sub.id, editado: editado !== null };
     const fotosEd = fotos.length ? { id:sub.id, n:fotos.length } : null;
-    const blocoA = { quebrarAntes: i === 0, ancora: sub.ancora, editar, fotosEd, html: `${cabeca}${textoConforme}${vazio}` };
+    const soRec = !textoPend0 && acoesHtml ? acoesHtml : "";
+    const blocoA = { quebrarAntes: i === 0, ancora: sub.ancora, editar, fotosEd, html: `${cabeca}${textoConforme}${vazio}${soRec}` };
     if(i === 0) blocoA.ancoraExtra = cap.ancora;
     blocos.push(blocoA);
     if(textoPend){
@@ -34565,6 +34980,18 @@ window.addEventListener("keydown", (e)=>{
 /* Visualizador de fotos da linha (03/12/2026): no computador, as setas trocam
    de foto e o Esc fecha. O atalho acima (setas = linha anterior/próxima) já
    fica calado enquanto o visualizador está aberto — os dois não brigam. */
+/* Visualizador de fotos da validação: setas trocam a foto, Esc fecha (ou cancela o recorte) */
+window.addEventListener("keydown", (e)=>{
+  try{
+    if(!__cvFoto || !document.getElementById("cvFotoTela")) return;
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target && e.target.tagName;
+    if(tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") { if(e.key !== "Escape") return; }
+    if(__cvFoto.crop){ if(e.key === "Escape"){ e.preventDefault(); App.chkValCropCancelar(); } return; }
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){ e.preventDefault(); App.chkValFotoPasso(e.key === "ArrowRight" ? 1 : -1); }
+    else if(e.key === "Escape"){ e.preventDefault(); App.chkValFotoFechar(); }
+  }catch(err){}
+});
 /* Atalhos da tela de validação da revisão (Linhas de vida) */
 window.addEventListener("keydown", (e)=>{
   try{
@@ -38856,19 +39283,63 @@ async function iaFilaEnviarNR12(aoAndar){
   return { n:lotes.length, bytes:bytes };
 }
 /* ---- Linhas de Vida: um pedido por pacote (o tamanho é o de Configurações › Revisão com IA) ---- */
+/* Fotos de uma linha para o pedido do Claude (30/12/2026): reduzidas (800 px), com o número do laudo no nome.
+   Devolve { porSec: {idDaSeção: [nomes]}, vista, arquivos: [{name, data}], bytes, faltam }. */
+async function lclRevisaoFotosLinha(linha, soSecoes){
+  const out = { porSec: {}, vista: "", arquivos: [], bytes: 0, faltam: 0 };
+  const add = async (ref, nome)=>{
+    const d = await iaFilaLerFoto(ref);
+    if(typeof d !== "string" || !/^data:image\//.test(d)){ out.faltam++; return false; }
+    const mini = (await baseIAMiniatura(d)) || d, b = dataUrlToBytes(mini);
+    out.arquivos.push({ name: "fotos/" + nome, data: b }); out.bytes += b.length;
+    return true;
+  };
+  if(linha.fotoAmpla && await add(linha.fotoAmpla, linha.id + "_vista.jpg")) out.vista = linha.id + "_vista.jpg";
+  for(const sec of (linha.modeloSnapshot || [])){
+    if((linha.secoesNA || []).includes(sec.id)) continue;
+    if(soSecoes && soSecoes.length && !soSecoes.includes(sec.id)) continue;
+    const num = lclNumeroSecao(linha, sec.id), objs = chkFotosDaSecao(sec, linha).objetos;
+    for(let i = 0; i < objs.length; i++){
+      const nome = linha.id + "_" + (num ? num + "." : "") + (i + 1) + ".jpg";
+      if(await add(objs[i].foto, nome)) (out.porSec[sec.id] = out.porSec[sec.id] || []).push(nome);
+    }
+  }
+  return out;
+}
 async function iaFilaEnviarLinhas(proj, sel, aoAndar){
   if(!sel.length) throw new Error("Marque ao menos uma linha");
-  const pacotes = lclPacotesRevisao(sel, proj, lclRevisaoMaxPacote()), quando = new Date();
+  const quando = new Date(), comFotos = [];
+  let bytesF = 0, faltam = 0;
+  for(let k = 0; k < sel.length; k++){
+    if(aoAndar) aoAndar("Preparando as fotos " + (k + 1) + " de " + sel.length + "…");
+    const f = await lclRevisaoFotosLinha(sel[k].linha, sel[k].soSecoes);
+    bytesF += f.bytes; faltam += f.faltam;
+    comFotos.push(Object.assign({}, sel[k], { fotos: f }));
+  }
+  if(bytesF && !ehComputadorDeMesa() && !confirm("Enviar cerca de " + fmtBytes(bytesF) + " de fotos junto dos textos, para o Claude olhar?" + (faltam ? "\n\n" + faltam + (faltam === 1 ? " foto não está" : " fotos não estão") + " neste aparelho e não " + (faltam === 1 ? "vai" : "vão") + "." : ""))) return { n:0, bytes:0, cancelado:true };
+  /* Cada pedido fica abaixo do limite de tamanho da fila: as linhas são agrupadas pelo peso das fotos e depois pelo tamanho do texto */
+  const grupos = [];
+  let g = null, gb = 0;
+  comFotos.forEach(x=>{
+    if(!g || (g.length && x.fotos.bytes && gb + x.fotos.bytes > IA_NUVEM_MAX_BYTES)){ g = []; gb = 0; grupos.push(g); }
+    g.push(x); gb += x.fotos.bytes;
+  });
+  const pacotes = [];
+  grupos.forEach(gr=> lclPacotesRevisao(gr, proj, lclRevisaoMaxPacote()).forEach(pk=> pacotes.push(pk)));
   let bytes = 0;
   for(let i = 0; i < pacotes.length; i++){
     const ls = pacotes[i].linhas;
     if(aoAndar) aoAndar("Enviando " + (i + 1) + " de " + pacotes.length + "…");
-    const blob = new Blob([lclArquivoRevisao(ls, proj)], { type:"text/plain;charset=utf-8" });
+    const txt = lclArquivoRevisao(ls, proj), fotos = [];
+    ls.forEach(x=> (x.fotos && x.fotos.arquivos || []).forEach(a=> fotos.push(a)));
+    const blob = fotos.length
+      ? new Blob([buildZip([{ name:"pedido.txt", data:strToBytes(txt) }].concat(fotos))], { type:"application/zip" })
+      : new Blob([txt], { type:"text/plain;charset=utf-8" });
     await iaFilaGravarPedido({
       v:1, id:iaFilaNovoId(quando, i + 1), modulo:"linhas", criadoEm:quando.getTime(), build:APP_BUILD, aparelho:ehComputadorDeMesa() ? "computador" : "celular",
       titulo:ls.length === 1 ? (ls[0].linha.nome || "Linha") : ls.length + " linhas (" + (ls[0].linha.nome || "Linha") + " a " + (ls[ls.length - 1].linha.nome || "Linha") + ")",
-      projeto:String(proj.empresa || "").trim(), projetoId:proj.id, linhas:ls.map(x=> x.linha.id), parte:i + 1, partes:pacotes.length, itens:ls.length,
-    }, blob, "txt");
+      projeto:String(proj.empresa || "").trim(), projetoId:proj.id, linhas:ls.map(x=> x.linha.id), parte:i + 1, partes:pacotes.length, itens:ls.length, fotosNoPacote:fotos.length,
+    }, blob, fotos.length ? "zip" : "txt");
     bytes += blob.size;
   }
   return { n:pacotes.length, bytes:bytes };
@@ -39254,12 +39725,12 @@ function iaFilaGuardarLinhas(texto, ped, simular){
   const lidas = lclRevisaoInterpretar(texto, linhas), out = { textos:0, linhas:0, comAviso:0, invalidos:lidas.invalidos || 0, notas:[] };
   Object.keys(lidas.porLinha).forEach(id=>{
     const l = linhas.find(x=> x.id === id); if(!l) return;
-    const r = lidas.porLinha[id], novos = (r.itens || []).filter(x=> !x.igual);
+    const r = lidas.porLinha[id], novos = (r.itens || []).filter(x=> !x.igual), kc = (r.carac || []).length;
     if(r.notas) out.notas.push((l.nome || "Linha") + ": " + r.notas);
-    if(!novos.length) return;
-    out.textos += novos.length; out.linhas++;
+    if(!novos.length && !kc) return;
+    out.textos += novos.length; out.carac = (out.carac || 0) + kc; out.linhas++;
     out.comAviso += novos.filter(x=> (x.avisos || []).length).length;
-    if(!simular) lclRevisaoGuardarPendente(l, r.itens, r.notas);
+    if(!simular) lclRevisaoGuardarPendente(l, r.itens, r.notas, r.carac);
   });
   return out;
 }
@@ -39282,7 +39753,7 @@ async function iaFilaMontarPrevia(ids){
         x.texto = new TextDecoder("utf-8").decode(buf);
         const r = iaFilaGuardarLinhas(x.texto, ped, true);
         if(r.erro) x.erro = r.erro;
-        else{ x.n = r.textos; x.msg = r.textos ? r.textos + (r.textos === 1 ? " texto" : " textos") + " em " + r.linhas + (r.linhas === 1 ? " linha" : " linhas") + " para validar" + (r.comAviso ? ", " + r.comAviso + " com aviso" : "") : "Nenhuma mudança sugerida"; }
+        else{ x.n = r.textos + (r.carac || 0); x.msg = x.n ? (r.textos ? r.textos + (r.textos === 1 ? " texto" : " textos") : "Nenhum texto") + (r.carac ? " e " + r.carac + (r.carac === 1 ? " característica proposta" : " características propostas") : "") + " em " + r.linhas + (r.linhas === 1 ? " linha" : " linhas") + " para validar" + (r.comAviso ? ", " + r.comAviso + " com aviso" : "") : "Nenhuma mudança sugerida"; }
       }else if(ped.modulo === "plaqueta"){
         const r = iaPlacaMontar(JSON.parse(new TextDecoder("utf-8").decode(buf)), ped);
         if(r.erro) x.erro = r.erro;
@@ -39984,7 +40455,8 @@ Devolver agora?`)) return;
     finally{ __iaFila.ocupado = ""; render(); }
   },
   async iaFilaEnviar(modulo){
-    const linhas = modulo === "linhas", proj = linhas ? getCurrentChkProjeto() : null, sel = linhas && proj ? chkRevSelecionadas(proj) : [];
+    const selEscolhida = arguments[1];   // Linhas de vida: só estas linhas/seções (pedido de nova revisão feito na validação)
+    const linhas = modulo === "linhas", proj = linhas ? getCurrentChkProjeto() : null, sel = linhas && proj ? (Array.isArray(selEscolhida) ? selEscolhida : chkRevSelecionadas(proj)) : [];
     if(linhas && !proj) return;
     /* Pedido repetido gasta o limite do plano à toa: pergunta antes. */
     const abertos = iaFilaAbertos(modulo), ids = linhas ? sel.map(x=> x.linha.id) : getAreasSelecionadasExport();
@@ -44602,7 +45074,7 @@ Devolver agora?`)) return;
   },
   lclRevisarGuardar(){
     const l = lclRevisaoAlvo(), r = __lclRevisao.resultado; if(!l || !r) return;
-    const n = lclRevisaoGuardarPendente(l, r.itens, r.notas);
+    const n = lclRevisaoGuardarPendente(l, r.itens, r.notas, r.carac) + ((r.carac || []).length ? 1 : 0);
     if(!n){ toast("Nada a guardar: os textos não mudaram", false); return; }
     App.lclRevisarDepois(n + (n === 1 ? " texto guardado" : " textos guardados") + " para validar depois (nada mudou no laudo).");
   },
@@ -44636,6 +45108,134 @@ Devolver agora?`)) return;
     const v = chkValVisiveis(l), i = v.indexOf(STATE.ui.chkValSecId), alvo = v[i + d];
     if(alvo) App.chkValIr(alvo);
   },
+  chkValEditarCampo(){ __chkVal.editarCampo = !__chkVal.editarCampo; STATE.ui.chkItemAberto = null; render(); },
+  chkValTextoAuto(){
+    const l = chkValLinha(), id = STATE.ui.chkValSecId; if(!l || !id) return;
+    if(!confirm("Voltar ao texto automático? O texto escrito à mão sai e o laudo volta a ser montado do checklist.")) return;
+    if(id === "conclusao") l.conclusaoTexto = "";
+    else if(l.laudo && l.laudo.textos) delete l.laudo.textos[id];
+    l.atualizadoEm = agoraSync(); marcarAlterado();
+    __lclPaginas = []; __lclHtml = ""; __lclParaLinha = null;
+    render();
+  },
+  /* Manda só a seção da tela para o Claude revisar de novo (com as respostas, as fotos e as características de agora). */
+  chkValPedirRevisao(){
+    const l = chkValLinha(), proj = getCurrentChkProjeto(), id = STATE.ui.chkValSecId; if(!l || !proj || !id) return;
+    const x = chkRevLinhasDoProjeto(proj).find(z=> z.linha.id === l.id) || { linha: l, setor: "" };
+    App.iaFilaEnviar("linhas", [Object.assign({}, x, { soSecoes: [id] })]);
+  },
+  chkValFotoAbrir(i){ __cvFoto = { sec: STATE.ui.chkValSecId, i: i || 0, trab: null, crop: null }; chkValFotoRedesenhar(); },
+  chkValFotoAbrirOutra(){
+    const l = chkValLinha(); if(!l) return;
+    const atual = STATE.ui.chkValSecId, outra = (l.modeloSnapshot || []).find(x=> x.id !== atual && chkValFotoLista(l, x.id).length);
+    __cvFoto = { sec: outra ? outra.id : atual, i: 0, trab: null, crop: null }; chkValFotoRedesenhar();
+  },
+  chkValFotoFechar(){ __cvFoto = null; App.fecharModal(); render(); },
+  chkValFotoPasso(d){
+    const l = chkValLinha(), st = __cvFoto; if(!l || !st) return;
+    const n = chkValFotoLista(l, st.sec).length; if(n < 2) return;
+    st.i = (st.i + d + n) % n; st.trab = null; st.crop = null; chkValFotoRedesenhar();
+  },
+  chkValFotoSecao(secId){ const st = __cvFoto; if(!st) return; st.sec = secId; st.i = 0; st.trab = null; st.crop = null; chkValFotoRedesenhar(); },
+  chkValFotoAtual(){
+    const l = chkValLinha(), st = __cvFoto; if(!l || !st) return null;
+    const f = chkValFotoLista(l, st.sec)[st.i];
+    return f ? { l, st, f, outra: st.sec !== STATE.ui.chkValSecId } : null;
+  },
+  chkValFotoMudou(l){
+    l.atualizadoEm = agoraSync(); marcarAlterado();
+    __lclPaginas = []; __lclHtml = ""; __lclParaLinha = null;
+    render(); chkValFotoRedesenhar();
+  },
+  async chkValFotoGirar(graus){
+    const a = App.chkValFotoAtual(); if(!a) return;
+    const src = a.st.trab || await chkValFotoBytes(a.f.src);
+    if(!src){ toast("Esta foto ainda não está neste aparelho: sincronize e tente de novo", false); return; }
+    let novo; try{ novo = await rotacionarDataUrl(src, graus); }catch(e){ toast("Não foi possível girar esta foto", false); return; }
+    if(a.outra){ a.st.trab = novo; chkValFotoRedesenhar(); return; }
+    if(!a.f.dono) return;
+    const k = a.f.dono.lista.indexOf(a.f.obj); if(k < 0) return;
+    const girada = Object.assign({}, a.f.obj); girada.foto = novo;
+    a.f.dono.lista[k] = girada;
+    App.chkValFotoMudou(a.l);
+  },
+  async chkValFotoRecortar(){
+    const a = App.chkValFotoAtual(); if(!a) return;
+    const src = a.st.trab || await chkValFotoBytes(a.f.src);
+    if(!src){ toast("Esta foto ainda não está neste aparelho: sincronize e tente de novo", false); return; }
+    try{
+      const dim = await new Promise((ok, falha)=>{ const im = new Image(); im.onload = ()=> ok({ w: im.naturalWidth || im.width, h: im.naturalHeight || im.height }); im.onerror = ()=> falha(new Error("imagem inválida")); im.src = src; });
+      const zMax = lvRecorteZoomMax(dim.w, dim.h);
+      if(!dim.w || !dim.h || zMax <= 1){ toast("Esta foto é pequena demais para recortar", false); return; }
+      a.st.crop = { src, w: dim.w, h: dim.h, z: 1, u: 0, v: 0, zMax };
+      chkValFotoRedesenhar();
+    }catch(e){ toast("Não foi possível recortar esta foto", false); }
+  },
+  chkValCropAplicarEstilo(){
+    const c = __cvFoto && __cvFoto.crop; if(!c) return;
+    const im = document.getElementById("cvCropImg"); if(im) im.setAttribute("style", chkValCropEstilo(c));
+    const r = document.getElementById("cvCropZoom"); if(r && document.activeElement !== r) r.value = Math.round(c.z * 100);
+    const t = document.getElementById("cvCropZoomTxt"); if(t) t.textContent = lvZoomTexto(c.z);
+  },
+  chkValCropZoom(v){ const c = __cvFoto && __cvFoto.crop; if(!c) return; lvRecorteZoomEm(c, (Number(v) || 100) / 100, 0.5, 0.5); App.chkValCropAplicarEstilo(); },
+  chkValCropRoda(ev){
+    const c = __cvFoto && __cvFoto.crop; if(!c) return;
+    ev.preventDefault();
+    const q = ev.currentTarget.getBoundingClientRect();
+    lvRecorteZoomEm(c, c.z * (lvRodaDelta(ev) < 0 ? 1.12 : 1 / 1.12), (ev.clientX - q.left) / q.width, (ev.clientY - q.top) / q.height);
+    App.chkValCropAplicarEstilo();
+  },
+  chkValCropPan(ev, tipo){
+    const c = __cvFoto && __cvFoto.crop; if(!c) return;
+    if(tipo === "d"){ c.arr = { x: ev.clientX, y: ev.clientY, u: c.u, v: c.v }; try{ ev.currentTarget.setPointerCapture(ev.pointerId); }catch(e){} return; }
+    if(tipo === "u"){ c.arr = null; return; }
+    if(!c.arr) return;
+    const q = ev.currentTarget.getBoundingClientRect();
+    c.u = c.arr.u - (ev.clientX - c.arr.x) / (q.width * c.z);
+    c.v = c.arr.v - (ev.clientY - c.arr.y) / (q.height * c.z);
+    lvRecorteLimitar(c); App.chkValCropAplicarEstilo();
+  },
+  chkValCropCancelar(){ if(__cvFoto) __cvFoto.crop = null; chkValFotoRedesenhar(); },
+  async chkValCropSalvar(){
+    const a = App.chkValFotoAtual(); const c = a && a.st.crop; if(!c) return;
+    if(c.z < 1.02){ toast("Aproxime com o zoom antes de salvar: sem zoom o recorte sairia igual à foto", false); return; }
+    let novo; try{ novo = await recortarDataUrl(c.src, lvRecorteRegiao(c), 1920); }catch(e){ toast("Não foi possível salvar o recorte", false); return; }
+    a.st.crop = null;
+    if(a.outra){ a.st.trab = novo; chkValFotoRedesenhar(); return; }
+    if(!a.f.dono) return;
+    const k = a.f.dono.lista.indexOf(a.f.obj); if(k < 0) return;
+    const nova = Object.assign({}, a.f.obj); nova.foto = novo;
+    a.f.dono.lista.splice(k + 1, 0, nova);
+    const j = chkValFotoLista(a.l, a.st.sec).findIndex(x=> x.obj === nova); if(j >= 0) a.st.i = j;
+    App.chkValFotoMudou(a.l);
+    toast("Recorte salvo como foto nova, logo depois da original. Se não quiser as duas, exclua a original.");
+  },
+  chkValFotoDuplicar(){
+    const a = App.chkValFotoAtual(); if(!a || a.outra || !a.f.dono) return;
+    const k = a.f.dono.lista.indexOf(a.f.obj); if(k < 0) return;
+    const nova = Object.assign({}, a.f.obj, { tags: Array.isArray(a.f.obj.tags) ? a.f.obj.tags.slice() : [] });
+    a.f.dono.lista.splice(k + 1, 0, nova);
+    const j = chkValFotoLista(a.l, a.st.sec).findIndex(x=> x.obj === nova); if(j >= 0) a.st.i = j;
+    App.chkValFotoMudou(a.l);
+  },
+  chkValFotoExcluir(){
+    const a = App.chkValFotoAtual(); if(!a || a.outra || !a.f.dono) return;
+    if(!confirm("Excluir esta foto? Ela sai do checklist e do laudo, e não dá para desfazer.")) return;
+    const k = a.f.dono.lista.indexOf(a.f.obj); if(k < 0) return;
+    a.f.dono.lista.splice(k, 1);
+    App.chkValFotoMudou(a.l);
+  },
+  async chkValFotoCopiar(){
+    const a = App.chkValFotoAtual(); if(!a || !a.outra) return;
+    const sel = document.getElementById("cvFotoDestino"), destino = sel ? sel.value : "s";
+    const data = a.st.trab || await chkValFotoBytes(a.f.src);
+    if(!data){ toast("Esta foto ainda não está neste aparelho: sincronize e tente de novo", false); return; }
+    const n = lclInserirFotos(a.l, STATE.ui.chkValSecId, destino, [data]);
+    if(!n){ toast("Não foi possível copiar para esse lugar", false); return; }
+    a.st.trab = null;
+    App.chkValFotoMudou(a.l);
+    toast("Foto copiada para a seção da tela. A original continua onde estava.");
+  },
   chkValLinhaPasso(d){
     const linhas = chkValLinhasNav(getCurrentChkProjeto()), i = linhas.findIndex(x=> x.linha.id === STATE.ui.chkValLinhaId), alvo = linhas[i + d];
     if(!alvo) return;
@@ -44649,7 +45249,7 @@ Devolver agora?`)) return;
     const nesta = ordem.slice(i + 1).concat(ordem.slice(0, Math.max(0, i))).find(s=> chkValEstado(l, s) === "pend");
     if(nesta){ App.chkValIr(nesta); return; }
     const linhas = chkValLinhasNav(getCurrentChkProjeto()), p = linhas.findIndex(x=> x.linha.id === l.id);
-    const outra = linhas.slice(p + 1).concat(linhas.slice(0, Math.max(0, p))).find(x=> x.linha.id !== l.id && x.linha.revisaoPendente && (x.linha.revisaoPendente.itens || []).length);
+    const outra = linhas.slice(p + 1).concat(linhas.slice(0, Math.max(0, p))).find(x=> x.linha.id !== l.id && lclRevPendN(x.linha));
     if(!outra){ toast("Tudo decidido: não há mais revisão aguardando", true); render(); return; }
     STATE.ui.chkValLinhaId = outra.linha.id; STATE.ui.chkValSecId = null; __chkVal.fotoIdx = 0; __chkVal.editando = null;
     if(__chkVal.filtro === "feitos") __chkVal.filtro = "pend";
@@ -44679,8 +45279,38 @@ Devolver agora?`)) return;
     toast(msg);
     App.chkValProximo();
   },
+  chkValCaracFotos(secId){ __cvFoto = { sec: secId, i: 0, trab: null, crop: null }; chkValFotoRedesenhar(); },
+  /* Aceita ou recusa uma característica proposta pelo Claude. A decisão fica guardada nesta visita para poder desfazer. */
+  chkValCaracUma(gId, aceitar, emLote){
+    const l = chkValLinha(), p = l && l.revisaoPendente; if(!p || !p.carac) return;
+    const c = p.carac.find(x=> x.g === gId); if(!c) return;
+    const g = (l.caracDefs || []).find(x=> x.id === gId);
+    const chave = chkValChave(l, "carac"), d = __chkVal.decid[chave] || (__chkVal.decid[chave] = { st: "ok", hist: [] });
+    if(!d.hist) d.hist = [];
+    d.hist.push({ c, antes: ((l.carac || {})[gId] || []).slice(), aceito: !!aceitar });
+    if(aceitar && g){
+      if(!l.carac || typeof l.carac !== "object" || Array.isArray(l.carac)) l.carac = {};
+      l.carac[gId] = c.ops.filter(o=> (g.opcoes || []).some(x=> x.id === o));
+      if(!l.carac[gId].length) delete l.carac[gId];
+    }
+    p.carac = p.carac.filter(x=> x.g !== gId);
+    if(!p.carac.length) delete p.carac;
+    if(!(p.itens || []).length && !p.carac) delete l.revisaoPendente;
+    d.st = d.hist.some(h=> h.aceito) ? "ok" : "no";
+    l.atualizadoEm = agoraSync();
+    if(emLote) return;
+    if(chkValPendente(l, "carac")){ marcarAlterado(); __lclPaginas = []; __lclHtml = ""; __lclParaLinha = null; render(); }
+    else App.chkValDepois(aceitar ? "Característica marcada na linha" : "Proposta recusada");
+  },
+  chkValCaracTodas(aceitar){
+    const l = chkValLinha(), p = chkValPendente(l, "carac"); if(!p) return;
+    const n = p.carac.length;
+    p.carac.slice().forEach(c=> App.chkValCaracUma(c.g, aceitar, true));
+    App.chkValDepois(aceitar ? (n === 1 ? "Característica marcada na linha" : n + " características marcadas na linha") : "Propostas recusadas");
+  },
   chkValAplicar(){
     const l = chkValLinha(), id = STATE.ui.chkValSecId; if(!l || !id) return;
+    if(id === "carac"){ App.chkValCaracTodas(true); return; }
     const chave = chkValChave(l, id), x = chkValPendente(l, id); if(!x) return;
     const fonte = __chkVal.editando === chave ? "edit" : (__chkVal.fonte[chave] || (__chkVal.rascunho[chave] != null ? "edit" : "ia"));
     if(fonte === "atual"){ App.chkValManter(); return; }
@@ -44693,6 +45323,7 @@ Devolver agora?`)) return;
   },
   chkValManter(){
     const l = chkValLinha(), id = STATE.ui.chkValSecId; if(!l || !id || !chkValPendente(l, id)) return;
+    if(id === "carac"){ App.chkValCaracTodas(false); return; }
     lclRevisaoDescartarPendente(l, [id]);
     __chkVal.decid[chkValChave(l, id)] = { st: "no" };
     App.chkValDepois("Mantido o texto atual (a sugestão fica no histórico)");
@@ -44702,6 +45333,18 @@ Devolver agora?`)) return;
     const l = chkValLinha(), id = STATE.ui.chkValSecId; if(!l || !id) return;
     const chave = chkValChave(l, id), d = __chkVal.decid[chave], inf = (__chkVal.info[l.id] || {})[id];
     if(!d || !inf) return;
+    if(id === "carac"){
+      (d.hist || []).slice().reverse().forEach(h=>{
+        if(h.aceito){ if(!l.carac || typeof l.carac !== "object") l.carac = {}; if(h.antes.length) l.carac[h.c.g] = h.antes.slice(); else delete l.carac[h.c.g]; }
+        if(!l.revisaoPendente) l.revisaoPendente = { id: uid(), em: agoraSync(), itens: [], notas: "" };
+        const p = l.revisaoPendente; p.carac = (p.carac || []).filter(x=> x.g !== h.c.g).concat([h.c]);
+      });
+      delete __chkVal.decid[chave];
+      l.atualizadoEm = agoraSync(); marcarAlterado();
+      __lclPaginas = []; __lclHtml = ""; __lclParaLinha = null;
+      toast("Decisões desfeitas: as propostas voltaram a aguardar");
+      render(); return;
+    }
     if(d.rev && !lclRevisaoDesfazer(l, d.rev)){ toast("Essa decisão não pode ser desfeita", false); return; }
     lclRevisaoGuardarPendente(l, [{ tipo: inf.tipo, id: inf.id, num: inf.num, titulo: inf.titulo, antes: chkValTextoAtual(l, id), depois: inf.depois, avisos: lclRevisaoAvisosDoTexto(chkValTextoAtual(l, id), inf.depois), igual: false }], "");
     delete __chkVal.decid[chave];
@@ -44830,7 +45473,7 @@ Devolver agora?`)) return;
     Object.keys(out.porLinha).forEach(id=>{
       const l = chkAcharLinhaPorId(STATE, id); if(!l) return;
       const r = out.porLinha[id];
-      const n = lclRevisaoGuardarPendente(l, r.itens, r.notas);
+      const n = lclRevisaoGuardarPendente(l, r.itens, r.notas, r.carac) + ((r.carac || []).length ? 1 : 0);
       if(n){ textos += n; nLinhas++; }
       if((r.itens || []).length){ __chkRev.respondidas[id] = { n }; lidas.push(id); }   // o Claude respondeu esta linha, mesmo que não tenha mudado nada (n = textos que ficaram para validar)
     });
