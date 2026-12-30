@@ -64,6 +64,28 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 30/12/2026 15:45
+
+**Linhas de vida: revisão com edição completa, fotos para o Claude e checklist de campo
+aberto também nas linhas finalizadas.**
+
+- Tela inicial com "Abrir checklists" e, em cada linha finalizada, o botão "Checklist":
+  abre o que foi preenchido em campo sem precisar de revisão. A linha continua finalizada.
+- No preenchimento, os botões do rodapé não ficam mais cobertos pela faixa dos botões
+  de foto. O voltar do resumo de linha finalizada passou a funcionar.
+- Na validação dá para editar respostas, motivos, notas, características, fotos e
+  texto da seção, e pedir nova revisão só dela. As notas do Claude mostram em vermelho
+  os trechos da seção aberta, e o nome da seção fica ao lado do nome da linha.
+- Fotos na validação: navegar, girar, recortar na mesma proporção, duplicar, excluir e
+  copiar de outra seção.
+- O pedido ao Claude leva as fotos. Ele pode propor características da linha (material,
+  fixação, terminais); só valem depois de aceitas.
+- Oxidação superficial não reprova: o item atende, com recomendação de manutenção.
+- Textos: saiu "RRT", saiu o torque marcado com testemunho, e a linha vertical sempre
+  tem ancoragem inferior. Modelos e linhas já criadas são acertados sozinhos.
+
+---
+
 ## 30/12/2026 14:53
 
 **Aviso de PLr em aberto, HRN corrigido pela IA e plaquetas no mesmo envio dos riscos.**
