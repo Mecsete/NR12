@@ -64,6 +64,27 @@ antigo, feche e abra o app novamente.
 
 ---
 
+## 30/12/2026 14:53
+
+**Aviso de PLr em aberto, HRN corrigido pela IA e plaquetas no mesmo envio dos riscos.**
+
+- Na Revisão, sair de um risco com o PLr em aberto mostra um aviso, com "Preencher
+  agora" e "Seguir sem preencher". Avisa uma vez por risco. A lista mostra a etiqueta
+  "PLr em aberto". Vale quando a medida depende do comando da máquina e falta uma
+  resposta, ou quando a Solução fala em intertravamento ou emergência e nenhum
+  dispositivo foi marcado. O dispositivo pode ser escolhido só para o PLr, sem mudar
+  a medida nem o texto da Solução.
+- Quando o Grau do dano ou a Probabilidade está claramente errado, a IA já deixa o
+  valor certo selecionado e escreve o motivo. O risco mostra o que mudou, com "Está
+  certo" e "Voltar ao que estava". HRN que você já decidiu nunca é trocado: aparece
+  só como sugestão.
+- As instruções enviadas à IA ganharam, no fim, os critérios do HRN. O texto de
+  instruções que você editou não muda.
+- "Enviar para o Claude" nos textos do laudo leva junto as plaquetas que faltam. Dá
+  para desmarcar. A conferência com a foto continua obrigatória antes de gravar.
+- Risco antigo com o nome "Corte" ou "Arranhão" passou a ir para a IA com o nome
+  atual do grau.
+
 ## 29/12/2026 00:32
 
 **Plaquetas: dúvida em vermelho, foto grande com os campos ao lado e mais de uma

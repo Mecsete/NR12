@@ -566,6 +566,13 @@ del.rev-sai{color:#c62828;text-decoration:line-through;}
 .laudo-card.laudo-card-fora .laudo-card-in{opacity:.45;}
 .laudo-card.laudo-card-fora::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 1.5px),rgba(198,40,40,.45) calc(50% - 1.5px),rgba(198,40,40,.45) calc(50% + 1.5px),transparent calc(50% + 1.5px));}
 .laudo-fora-tag{font-size:10.5px;font-weight:800;color:#B3261E;margin-left:2px;}
+.laudo-aviso-tag{font-size:10.5px;font-weight:800;color:#8A5B00;background:#FFF3D6;border:1px solid #E9C46A;border-radius:6px;padding:1px 6px;}
+.laudo-hrn-ia{background:#FFF3D6;border:1px solid #E9C46A;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;color:#5C3D00;}
+.laudo-hrn-ia .lhi-tit{display:flex;align-items:center;gap:6px;font-weight:800;color:#8A5B00;margin-bottom:4px;}
+.laudo-hrn-ia .lhi-tit svg{width:16px;height:16px;flex-shrink:0;}
+.laudo-hrn-ia .lhi-motivo{margin-top:4px;font-size:12.5px;}
+.laudo-hrn-ia .lhi-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;}
+.plr-destaque{outline:3px solid #E9A23B;outline-offset:2px;}
 .laudo-hrn-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .laudo-copia-item{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--bg-soft);padding:10px 6px;color:var(--ink);}
 .laudo-copia-item:active{background:var(--bg-soft);}
@@ -2166,6 +2173,42 @@ function valorPorClassificacaoHRN(tabela, classificacao){
     if(c !== classificacao) item = tabela.find(x=>x.classificacao===c);
   }
   return item? item.valor : null;
+}
+/* LESÕES DENTRO DE CADA GRAU DO DANO (30/12/2026) — os 7 graus, os valores e o que
+   sai no laudo e no Excel NÃO mudam. A lesão só diz qual dano daquele grau se espera,
+   para o risco ficar específico ("Corte leve", "Queimadura leve") sem criar pontuação
+   fora do método. Mora em risco.gpdLesao, ao lado de risco.gpd, e só vale enquanto
+   for uma lesão do grau atual: grau trocado por outro caminho deixa a lesão sem efeito.
+   LISTA VAZIA DE PROPÓSITO: o engenheiro ainda vai decidir quais lesões entram e com que
+   fonte aparecem no laudo. Vazia, o seletor, a planilha e as instruções ficam só com os graus. */
+const HRN_GPD_LESOES = {};
+/* "Corte leve" → grau "Corte / Laceração" + lesão "Corte leve"; nome de grau → só o grau. */
+function gpdDoValor(v){
+  const s = String(v || "").trim(), igual = (x)=> x.toLowerCase() === s.toLowerCase();
+  for(const g in HRN_GPD_LESOES){ const l = HRN_GPD_LESOES[g].find(igual); if(l) return { gpd:g, lesao:l }; }
+  return { gpd:gpdCanonico(s), lesao:"" };
+}
+function gpdLesaoDe(r){
+  const l = String((r && r.gpdLesao) || "").trim();
+  return l && (HRN_GPD_LESOES[gpdCanonico(r.gpd)] || []).indexOf(l) >= 0 ? l : "";
+}
+function gpdGravar(r, v){
+  const x = gpdDoValor(v);
+  r.gpd = x.gpd;
+  if(x.lesao || r.gpdLesao) r.gpdLesao = x.lesao;   // risco que nunca teve lesão não ganha campo vazio
+}
+function gpdOpcoesHtml(r){
+  const atual = gpdLesaoDe(r) || gpdCanonico(r && r.gpd);
+  return HRN_GPD_TABELA.map(x=>{
+    const op = (v)=> `<option value="${escapeHtml(v)}" ${v===atual?'selected':''}>${escapeHtml(v)} (${x.valor})</option>`, l = HRN_GPD_LESOES[x.classificacao];
+    return l ? `<optgroup label="${escapeHtml(x.classificacao)}">${op(x.classificacao)}${l.map(op).join("")}</optgroup>` : op(x.classificacao);
+  }).join("");
+}
+/* Com a lesão escolhida, diz em que grau ela está: é o grau que vale no HRN e no laudo. */
+function gpdGrauHtml(r){ return gpdLesaoDe(r) ? `<div class="field-hint" style="margin-top:3px">Grau: ${escapeHtml(gpdCanonico(r.gpd))}</div>` : ""; }
+function gpdInfoHtml(){
+  return `<div class="info-box">${HRN_GPD_TABELA.map(x=>`<div style="padding:5px 0;border-bottom:1px solid var(--line)"><b style="color:var(--ink)">${escapeHtml(x.classificacao)} (${x.valor})</b><br>${escapeHtml(x.desc||"")}${HRN_GPD_LESOES[x.classificacao] ? `<br><b>Lesões:</b> ${escapeHtml(HRN_GPD_LESOES[x.classificacao].join("; "))}` : ""}</div>`).join("")}
+    ${Object.keys(HRN_GPD_LESOES).length ? `<div style="margin-top:6px">Escolher a lesão é opcional: o valor do HRN é o do grau, e o laudo continua mostrando o grau. <b>Exemplo:</b> respingo quente que só avermelha a pele = Queimadura leve (0.5).</div>` : ""}</div>`;
 }
 // Usadas nos dropdowns/formatação condicional do Excel exportado. Mostram apenas
 // o nome da classificação (sem o valor numérico junto) — o valor fica em uma
@@ -4148,7 +4191,7 @@ const SUBPASTA_DOWNLOADS = "Downloads das exportações";
 
    Continua servindo para saber se o aparelho atualizou: quando o arquivo é
    antigo, TUDO nele é antigo, inclusive este texto. */
-const APP_BUILD = "29/12/2026 00:32";
+const APP_BUILD = "30/12/2026 14:53";
 const ONEDRIVE_CLIENT_ID = "67530dc0-81e8-41c7-a6b9-5246cda5a01e";
 const ONEDRIVE_PASTA_APP = "Apps/APR_Campo_NR12"; // pasta fixa dentro do OneDrive do usuário
 let __msalInstance = null;
@@ -5729,7 +5772,7 @@ function voltaramHtml(){
 }
 /* TEXTOS GUARDADOS PARA CONFERIR (24/12/2026) — o mesmo campo mexido em dois
    aparelhos: um valor ficou no item, o outro está aqui. Ver JUNTAR AS EDIÇÕES. */
-const GUARDADOS_ROTULO = { nome:"Nome", descricao:"Descrição", local:"Local", tarefa:"Nome da tarefa", frequencia:"Frequência", numPessoas:"Nº de pessoas", gpd:"Grau do dano", po:"Probabilidade", fe:"Frequência (HRN)", np:"Nº de pessoas (HRN)", evitar:"Possibilidade de evitar", sugestaoMitigacao:"Solução proposta em campo",
+const GUARDADOS_ROTULO = { nome:"Nome", descricao:"Descrição", local:"Local", tarefa:"Nome da tarefa", frequencia:"Frequência", numPessoas:"Nº de pessoas", gpd:"Grau do dano", gpdLesao:"Lesão do grau do dano", po:"Probabilidade", fe:"Frequência (HRN)", np:"Nº de pessoas (HRN)", evitar:"Possibilidade de evitar", sugestaoMitigacao:"Solução proposta em campo",
   "laudoIA.escopo":"Laudo · Escopo", "laudoIA.tarefa":"Laudo · Tarefa", "laudoIA.nome":"Laudo · Nome do risco", "laudoIA.risco":"Laudo · Descrição do risco", "laudoIA.existente":"Laudo · Mitigação existente", "laudoIA.solucao":"Laudo · Solução" };
 function guardadosRotulo(c){
   if(GUARDADOS_ROTULO[c]) return GUARDADOS_ROTULO[c];
@@ -15672,7 +15715,7 @@ let __draftEntity = null;
 let __draftParent = null;
 let __draftTipo = null;
 let __modalOnSaved = null;
-let __infoHrnPOAberto = false;
+let __infoHrnPOAberto = false, __infoHrnGPDAberto = false;
 let __infoEventosAberto = false; // popover de ajuda da Probabilidade, no formulário de Risco
 let __extrasProjetoAberto = false; // seção "informações adicionais" no formulário de Projeto
 let __extrasMaquinaAberto = false; // seção "dados de inventário" no formulário de Máquina
@@ -17275,6 +17318,8 @@ const PLR_P_OPCOES = [
    critério de mais de dois dias afastado da mesma tarefa. */
 const PLR_GPD_S1 = ["Arranhão / Escoriação / Contusão", "Corte / Laceração"];
 const PLR_GPD_FRONTEIRA = ["Fratura osso menor"];
+/* Manual da NR-12 (ISO/TR 14121-2): ferida que exige sutura é lesão grave, S2. */
+const PLR_LESAO_S2 = ["Corte profundo com sutura"];
 /* GRÁFICO DE RISCO — conferido contra as normas em 11/08/2026.
 
    São DOIS gráficos diferentes, e é por isso que as duas colunas não andam
@@ -17327,10 +17372,11 @@ const PLR_CORES = {
 function plrSeveridade(r){
   const gpd = gpdCanonico(r && r.gpd);
   if(!gpd) return "";
+  if(PLR_LESAO_S2.indexOf(gpdLesaoDe(r)) >= 0) return "S2";
   return PLR_GPD_S1.indexOf(gpd) >= 0 ? "S1" : "S2";
 }
 function plrSeveridadeFronteira(r){
-  return PLR_GPD_FRONTEIRA.indexOf(gpdCanonico(r && r.gpd)) >= 0;
+  return PLR_GPD_FRONTEIRA.indexOf(gpdCanonico(r && r.gpd)) >= 0 || PLR_LESAO_S2.indexOf(gpdLesaoDe(r)) >= 0;
 }
 /* Ponte entre a frequencia da tarefa e a Exposicao a zona de perigo (F).
 
@@ -17370,7 +17416,26 @@ function plrMedidaDoRisco(r){
   if(prop && prop.pl) return prop;
   const ex = medidaPorChave(String(r && r.medidaExistenteTipo || ""));
   if(ex && ex.pl) return ex;
+  /* 30/12/2026: a solução fala em intertravamento ou emergência, mas a medida não está marcada.
+     Fica num campo só do PLr: a medida e o texto da Solução não mudam. */
+  const so = medidaPorChave(String(r && r.plrMedidaTipo || ""));
+  if(so && so.pl) return so;
   return null;
+}
+/* Seletor do dispositivo de comando, na Revisão. Some quando a medida marcada já responde. */
+function plrMedidaComandoHtml(r, prefixo){
+  if(prefixo === "draft") return "";
+  const ja = [r.medidaPropostaTipo, r.medidaExistenteTipo].some(k=>{ const m = medidaPorChave(String(k || "")); return m && m.pl; });
+  if(ja) return "";
+  const v = String(r.plrMedidaTipo || "");
+  return `<div class="field" style="margin:10px 0 0">
+      <label>Dispositivo de comando para o PLr</label>
+      <select class="sp-select-sm" onchange="App.laudoSetPLr('${r.id}','plrMedidaTipo', this.value)">
+        <option value="" ${!v?'selected':''}>Nenhum: a solução não depende do comando</option>
+        ${BIBLIOTECA_MEDIDAS.filter(m=> m.pl).map(m=>`<option value="${m.k}" ${v===m.k?'selected':''}>${escapeHtml(m.rot)}</option>`).join("")}
+      </select>
+      <div class="field-hint" style="margin-top:3px">Serve só para o cálculo. O texto da Solução não muda.</div>
+    </div>`;
 }
 function plrExigido(r, tarefa){
   const m = plrMedidaDoRisco(r);
@@ -17458,6 +17523,7 @@ function blocoPLrHtml(r, prefixo, tarefa){
     return `<div class="plr-box">
       <div class="plr-head">${ic('cog')} Função de segurança</div>
       <div class="field-hint" style="margin:0">A medida escolhida é mecânica ou organizacional — não depende do sistema de comando e, por isso, <b>não tem PLr a classificar</b>. Escolha uma medida com intertravamento, sensor, emergência ou bimanual para o app calcular.</div>
+      ${plrMedidaComandoHtml(r, prefixo)}
     </div>`;
   }
   const frase = plrFraseFuncao(r);
@@ -17481,6 +17547,7 @@ function blocoPLrHtml(r, prefixo, tarefa){
     <div class="field-hint" style="margin-top:6px">Severidade (S) vem do Grau do Dano: <b>${escapeHtml(res.s || "não preenchido")}</b>${res.s? " — " + escapeHtml(gpdCanonico(r.gpd)) : ""}. ${escapeHtml((PLR_P_OPCOES.find(o=>o.v===r.evitar)||{}).desc || "P1 só vale quando há chance real de escapar.")}</div>
     ${herdado? `<div class="field-hint" style="margin-top:6px">A exposição veio da <b>frequência da tarefa</b>: ${escapeHtml(herdado)}. Se a pessoa fica <b>muito tempo</b> dentro da zona de perigo, troque acima — o F também depende da duração, não só de quantas vezes.</div>`:""}
     ${plrResultadoHtml(res)}
+    ${plrMedidaComandoHtml(r, prefixo)}
     ${prefixo !== "draft" ? plrAvisoPrevisaoHtml(r, tarefa) : ""}
   </div>`;
 }
@@ -17751,7 +17818,6 @@ function formRiscoSHtml(){
   const hrnPrev = tarefaCtx ? hrnDoItem({tarefa:tarefaCtx, risco:r}) : null;
   const hrnPrevMeta = hrnPrev ? NIVEL_HRN_META[hrnPrev.nivel] : null;
   const opcoesPO = HRN_PO_TABELA.map(x=>x.classificacao);
-  const opcoesGPD = HRN_GPD_TABELA.map(x=>x.classificacao);
   return `<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.cancelarDraftEntidade()"><div class="modal-card">
     <h3>Risco</h3>
     ${blocoMontadorRiscoHtml(r)}
@@ -17779,11 +17845,15 @@ function formRiscoSHtml(){
           <select onchange="App.onDraftSelectChange('po', this.value)">${selectOptions(opcoesPO, r.po, false)}</select>
         </div>
         <div class="field" style="margin-bottom:0">
-          <label>Grau do Dano</label>
-          <select onchange="App.onDraftSelectChange('gpd', this.value)">${selectOptions(opcoesGPD, gpdCanonico(r.gpd), false)}</select>
+          <label style="display:flex;align-items:center;gap:4px">Grau do Dano
+            <button type="button" class="info-btn" onclick="App.toggleInfoHrnGPD()" title="O que significa cada opção?">${ic('info')}</button>
+          </label>
+          <select onchange="App.onDraftGPD(this.value)">${opt("", "Selecionar…", r.gpd||"")}${gpdOpcoesHtml(r)}</select>
+          ${gpdGrauHtml(r)}
         </div>
       </div>
       ${__infoHrnPOAberto? `<div class="info-box">${HRN_PO_TABELA.map(x=>`<div class="info-row"><b>${escapeHtml(x.classificacao)} (${x.valor})</b><span>${escapeHtml(x.desc)}</span></div>`).join("")}</div>` : ""}
+      ${__infoHrnGPDAberto? gpdInfoHtml() : ""}
       <div class="field-hint" style="display:flex;align-items:center;justify-content:space-between;margin-top:6px">
         <span>Opcionais — se não preencher, o app estima automaticamente.</span>
         ${hrnPrev? `<span style="display:inline-block;padding:2px 10px;border-radius:6px;font-weight:800;font-size:12px;white-space:nowrap;margin-left:8px;background:${hrnPrevMeta.cor};color:${hrnPrevMeta.texto}">${hrnPrev.nivel} — ${hrnPrev.hrn}</span>` : ""}
@@ -29710,7 +29780,27 @@ function baseIAProjetosSelecionados(){
 /* O texto que SAI (aba do arquivo e botao de copiar): o atual, com a linha
    PROJETO: preenchida. */
 function basePlanilhaPromptExportado(){
-  return baseIAPreencherProjeto(basePlanilhaPromptAtual(), baseIAProjetosSelecionados()) + "\n\n" + baseIAListasRespostaTexto();
+  return baseIAPreencherProjeto(basePlanilhaPromptAtual(), baseIAProjetosSelecionados()) + "\n\n" + baseIAListasRespostaTexto() + "\n\n" + baseIACriteriosHrnTexto();
+}
+/* 30/12/2026: como a IA decide o HRN. Sai sozinho no fim das instruções, também quando o
+   texto é o do engenheiro, que continua como está: antes, sem critério nenhum, a IA mantinha
+   o grau errado e escrevia "confirme o grau" na pendência. */
+function baseIACriteriosHrnTexto(){
+  return [
+    "CRITÉRIOS DO HRN (gerados pelo aplicativo). Se algo acima disser outra coisa sobre corrigir o HRN, vale o que está aqui.",
+    "1. Valor claramente errado: responda o valor CERTO na coluna e diga o motivo na Origem do HRN, em uma frase. Não mantenha o errado pedindo para confirmar o grau, nem na Pendência nem no chat: o aplicativo mostra a troca ao engenheiro, que desfaz com um toque. Ex.: campo diz Corte / Laceração, mas o pistão pode prensar o dedo: responda Fratura osso menor; Origem: \"GPD corrigido de Corte / Laceração: o pistão pode prensar e fraturar o dedo\".",
+    "2. Dúvida real entre dois graus vizinhos, que nem a foto nem a descrição resolvem: mantenha o gravado e escreva a dúvida na Pendência.",
+    "3. Grau do dano é a lesão mais grave que é razoável esperar daquele evento naquela parte do corpo: nem a pior imaginável, nem a mais leve. Guia:",
+    "   - Batida leve em peça parada, raspão: Arranhão / Escoriação / Contusão.",
+    "   - Aresta viva, rebarba ou chapa parada: Corte / Laceração.",
+    "   - Dedo ou mão prensado por pistão, garra, tampa ou porta: no mínimo Fratura osso menor.",
+    "   - Queda do mesmo nível ou de pequena altura, queda de peça sobre a pessoa: Fratura osso maior.",
+    "   - Mão, braço ou roupa puxados por correia, corrente, engrenagem, rolete, eixo ou rosca em movimento, e contato com lâmina em movimento: Perda de membro, visão ou audição. Corpo puxado para dentro da máquina: Perda de Vários membros.",
+    "   - Choque elétrico, queda de mais de 2 m, soterramento em grãos, asfixia, incêndio, explosão: Fatalidade.",
+    "4. Probabilidade, Frequência e Nº de pessoas seguem a mesma regra: corrija só o que o campo ou a foto contradiz de forma clara. Ex.: Altamente Improvável com a transmissão aberta ao lado da passagem.",
+    "5. Linha com \"hrn: decidido por você\": deixe GPD, PO e Origem do HRN em branco. Só se o valor decidido estiver claramente errado, responda os que mudariam e a Origem com o motivo: o aplicativo não troca, mostra como sugestão.",
+    "6. Nome do risco, Descrição do risco e Grau do dano falam da MESMA lesão. Corrigiu o grau, confira os textos da linha.",
+  ].join("\n");
 }
 /* 15/12/2026: valores aceitos nas colunas de resposta do HRN e da tarefa,
    montados das listas do app (nunca copiados a mao). Saem tambem com
@@ -29938,7 +30028,7 @@ function baseIACamposDaLinha(ctx){
   const maquina = ctx.maquina, tarefa = ctx.tarefa || null, risco = ctx.risco || null;
   const it = { proj:ctx.proj, area:ctx.area, maquina:maquina, tarefa:tarefa || {id:""}, risco:risco || {id:""} };
   const po = risco ? HRN_PO_TABELA.find(x=> x.classificacao === String(risco.po||"").trim()) : null;
-  const gpdInfo = risco ? HRN_GPD_TABELA.find(x=> x.classificacao === String(risco.gpd||"").trim()) : null;
+  const gpdInfo = risco ? HRN_GPD_TABELA.find(x=> x.classificacao === gpdCanonico(risco.gpd)) : null, lesao = risco ? gpdLesaoDe(risco) : "";
   const h = (tarefa && risco) ? hrnDoItem({ tarefa:tarefa, risco:risco }) : null;
   const marcadas = risco
     ? medidasExistentesDe(risco).map(k=> (medidaPorChave(k)||{}).rot || k).concat(outrosExistentesDe(risco))
@@ -29988,8 +30078,8 @@ function baseIACamposDaLinha(ctx){
     "Risco: parte do corpo": risco ? (risco.parteCorpo || "") : "",
     "Probabilidade": risco ? (risco.po || "") : "",
     "O que a probabilidade significa": po ? po.desc : "",
-    "Grau do dano": risco ? (risco.gpd || "") : "",
-    "O que o grau do dano significa": gpdInfo ? gpdInfo.desc : "",
+    "Grau do dano": risco ? gpdCanonico(risco.gpd) : "",
+    "O que o grau do dano significa": gpdInfo ? gpdInfo.desc + (lesao ? ". Lesão escolhida: " + lesao : "") : "",
     "HRN": h ? String(h.hrn) : "",
     "Nível de risco": h ? h.nivel : "",
     "Estimado pelo app (GPD · PO)": baseIAEstimadoTexto(risco),
@@ -30280,7 +30370,8 @@ function baseIAListasValores(){
     tarefa: baseIAListaNomesTarefa(),
     fe: FREQUENCIA_TAREFA.slice(),
     np: NUM_PESSOAS.slice(),
-    gpd: HRN_GPD_TABELA.map(x=> ({ v:x.classificacao, d:x.desc })),
+    gpd: HRN_GPD_TABELA.map(x=> ({ v:x.classificacao, d:x.desc }))
+      .concat(Object.keys(HRN_GPD_LESOES).reduce((l, g)=> l.concat(HRN_GPD_LESOES[g].map(v=> ({ v:v, d:"lesão do grau " + g }))), [])),   // 30/12/2026
     po:  HRN_PO_TABELA.map(x=> ({ v:x.classificacao, d:x.desc })),
   };
 }
@@ -30550,7 +30641,7 @@ function laudoHrnNotasHtml(item){
   const partes = [];
   if(baseIAHrnDecidido(r)) partes.push("<b>Probabilidade e Grau do dano decididos por você</b> — a planilha da IA não altera.");
   if(baseIAHrnDecidido(item.tarefa)) partes.push("<b>Frequência e Nº de pessoas da tarefa decididos por você</b> — a planilha da IA não altera.");
-  if(l.hrnOrigemPlanilha) partes.push("<b>Origem do HRN (planilha da IA):</b> " + escapeHtml(l.hrnOrigemPlanilha));
+  if(l.hrnOrigemPlanilha && !laudoHrnTrocaDe(r)) partes.push("<b>Origem do HRN (planilha da IA):</b> " + escapeHtml(l.hrnOrigemPlanilha));
   if(!partes.length) return "";
   return `<div class="field-hint" style="margin-top:8px">${partes.join("<br>")} ${laudoAjudaBtn("hrnDecidido", r.id, "Sobre o HRN e a planilha", "vertical-align:middle")}</div>${laudoAjudaCaixa("hrnDecidido", r.id)}`;
 }
@@ -30569,7 +30660,8 @@ function marcarHrnDecididoNaEdicao(tipo, lista, ent){
   } else if(tipo === "riscoS"){
     const gA = gpdCanonico(antes.gpd), gN = gpdCanonico(ent.gpd);
     const gpdAuto = !gA && !!gN && gN === sugerirGPDPorSelecao(ent);
-    mudou = String(antes.po || "").trim() !== String(ent.po || "").trim() || (gA !== gN && !gpdAuto);
+    mudou = String(antes.po || "").trim() !== String(ent.po || "").trim() || (gA !== gN && !gpdAuto) || gpdLesaoDe(antes) !== gpdLesaoDe(ent);
+    if(mudou) laudoHrnLimparAvisos(ent);
   }
   if(mudou) ent.hrnDecididoEm = new Date().toISOString();
 }
@@ -31173,7 +31265,11 @@ function baseIAValorNP(v){
 }
 function baseIAValorGPD(v){
   const c = gpdCanonico(baseIAValorLista(v, HRN_GPD_TABELA.map(x=> x.classificacao).concat(Object.keys(GPD_RENOMEADOS))));
-  return c || "";
+  return c || gpdDoValor(baseIALesaoGPD(v)).gpd;
+}
+/* A resposta pode ser uma lesão da lista ("Queimadura leve"): devolve o nome dela, ou "". */
+function baseIALesaoGPD(v){
+  return baseIAValorLista(v, Object.keys(HRN_GPD_LESOES).reduce((l, g)=> l.concat(HRN_GPD_LESOES[g]), [])) || "";
 }
 /* Le as colunas de resposta do HRN de uma aba. Null quando a aba nao e nossa. */
 function baseIAHrnDaAba(linhas){
@@ -31216,7 +31312,7 @@ function baseIAHrnDaAba(linhas){
    Em simulacao nao faz nada (a pergunta de antes da importacao e so sobre
    textos ja aplicados). */
 function importarHrnDaPlanilha(abas, opts){
-  const res = { riscos:[], tarefas:[], nomes:[], recusadas:[], ignoradas:0, decididos:0, pendencias:0, pendSemRisco:[], naoAchados:0, arquivados:0, gravou:false };
+  const res = { riscos:[], tarefas:[], nomes:[], recusadas:[], ignoradas:0, decididos:0, sugeridos:0, pendencias:0, pendSemRisco:[], naoAchados:0, arquivados:0, gravou:false };
   if(opts && opts.simular) return res;
   const tarefasIdx = new Map(), riscosIdx = new Map();
   (STATE.projetosSimples || []).forEach(proj=> (proj.areas || []).forEach(area=> (area.maquinas || []).forEach(maquina=> (maquina.tarefas || []).forEach(tarefa=>{
@@ -31286,17 +31382,30 @@ function importarHrnDaPlanilha(abas, opts){
       const r = ri.risco;
       let tocouR = false;
       if(L.gpd || L.po){
-        if(baseIAHrnDecidido(r)) res.decididos++;
-        else{
+        const g = baseIAValorGPD(L.gpd), les = baseIALesaoGPD(L.gpd), p = baseIAValorLista(L.po, HRN_PO_TABELA.map(x=> x.classificacao));
+        if(baseIAHrnDecidido(r)){
+          /* Decidido por você: não troca. O que a IA acha diferente fica como sugestão no cartão. */
+          res.decididos++;
+          const sug = {};
+          if(g && g !== gpdCanonico(r.gpd)) sug.gpd = les || g;
+          if(p && p !== String(r.po || "").trim()) sug.po = p;
+          if(sug.gpd || sug.po){ getLaudoRisco(r).hrnSug = Object.assign(sug, { origem:L.origem, em:agora }); res.sugeridos++; tocouR = true; }
+          else if(r.laudoIA && r.laudoIA.hrnSug){ r.laudoIA.hrnSug = null; tocouR = true; }
+        }else{
           if(L.gpd){
-            const g = baseIAValorGPD(L.gpd);
             if(!g) recusa(L, "Grau do dano (GPD)", L.gpd);
-            else if(g !== gpdCanonico(r.gpd)){ guarda(ri, "GPD " + (gpdCanonico(r.gpd) || "estimado") + " → " + g); r.gpd = g; tocouR = true; }
+            else if(g !== gpdCanonico(r.gpd)){
+              const de = laudoHrnAtual(r, "gpd");
+              guarda(ri, "GPD " + (de || "estimado") + " → " + (les || g)); gpdGravar(r, les || g); laudoHrnAnotarTroca(r, "gpd", de, les || g, agora); tocouR = true;
+            }
+            else if(les && !gpdLesaoDe(r)){ gpdGravar(r, les); tocouR = true; }   // mesmo grau, só ficou mais específico: o HRN não muda
           }
           if(L.po){
-            const p = baseIAValorLista(L.po, HRN_PO_TABELA.map(x=> x.classificacao));
             if(!p) recusa(L, "Probabilidade (PO)", L.po);
-            else if(p !== String(r.po || "").trim()){ guarda(ri, "PO " + (r.po || "estimado") + " → " + p); r.po = p; tocouR = true; }
+            else if(p !== String(r.po || "").trim()){
+              const de = laudoHrnAtual(r, "po");
+              guarda(ri, "PO " + (de || "estimado") + " → " + p); r.po = p; laudoHrnAnotarTroca(r, "po", de, p, agora); tocouR = true;
+            }
           }
         }
       }
@@ -31324,7 +31433,7 @@ function baseIAMensagemHrn(h){
   if(h.nomes.length)        p.push(h.nomes.length + " nome(s) de tarefa trocado(s)");
   if(h.recusadas.length)    p.push(h.recusadas.length + " célula(s) recusada(s) por valor fora da lista");
   if(h.ignoradas)           p.push(h.ignoradas + " linha(s) com nome, FE ou NP fora da primeira linha da tarefa (ignorados)");
-  if(h.decididos)           p.push(h.decididos + " valor(es) de HRN decididos por você mantidos");
+  if(h.decididos)           p.push(h.decididos + " valor(es) de HRN decididos por você mantidos" + (h.sugeridos ? " (" + h.sugeridos + " com sugestão da IA no cartão)" : ""));
   if(h.pendencias)          p.push(h.pendencias + " pendência(s) anotada(s) nos cartões");
   if(h.pendSemRisco.length) p.push(h.pendSemRisco.length + " pendência(s) em linha sem risco (no relatório)");
   return p.length ? " HRN e tarefas: " + p.join("; ") + "." : "";
@@ -33962,6 +34071,8 @@ function laudoAbaRevisao(){
             ${nFotos>0? `<span style="font-size:10.5px;font-weight:700;color:var(--ink-faint);margin-left:2px">${nFotos} foto${nFotos>1?'s':''}</span>`:""}
             ${r.duv>0? `<span style="font-size:10.5px;font-weight:700;color:#B26A00;margin-left:2px">${r.duv} dúvida${r.duv>1?'s':''}</span>` : ""}
             ${riscoForaDoLaudo(it.risco)? `<span class="laudo-fora-tag">Fora do laudo</span>` : ""}
+            ${laudoPlrPendente(it)? `<span class="laudo-aviso-tag">PLr em aberto</span>` : ""}
+            ${laudoHrnTrocaDe(it.risco)? `<span class="laudo-aviso-tag">IA mudou o HRN</span>` : ""}
           </div>
           ${laudoPendPlanilhaNota(it.risco)}
         </div>
@@ -34762,6 +34873,77 @@ function laudoBlocoCampo(item, campo){
     ${campo==="existente" && !editando ? laudoAjudaCaixa("naoExiste", rid) : ""}
   </div>`;
 }
+/* ---------- PLr em aberto (30/12/2026) ----------
+   O risco depende do comando da máquina e o nível requerido ainda não saiu. Duas formas:
+   "falta" (há medida de comando, falta S, F ou P) e "medida" (o texto da Solução fala em
+   dispositivo de comando, mas nenhum está marcado). Fora do laudo e arquivado não cobram. */
+const PLR_FALA_DE_COMANDO = /intertrav|cortina de luz|bimanual|parada de emerg|bot(ão|ões|oeira) de emerg|cabo de emerg|rel[ée] de seguran|sensor(es)? de seguran|chaves? de seguran/i;
+let __laudoPlrAvisados = new Set(), __laudoPlrContinuar = null;
+function laudoPlrPendente(item){
+  const r = item && item.risco;
+  if(!r || riscoForaDoLaudo(r) || projetoArquivado((item.proj || {}).id)) return null;
+  const falta = plrFaltando(r, item.tarefa);
+  if(falta.length) return { tipo:"falta", falta:falta };
+  if(!plrMedidaDoRisco(r) && PLR_FALA_DE_COMANDO.test(String(laudoTextoFinal(item, "solucao") || ""))) return { tipo:"medida", falta:[] };
+  return null;
+}
+function laudoPlrAvisoHtml(item, p){
+  const m = plrMedidaDoRisco(item.risco);
+  return `<div class="sheet-overlay center" id="overlayInner" onclick="if(event.target===this)App.laudoPlrPreencher()"><div class="modal-card">
+    <h3>${ic('warn')} PLr em aberto neste risco</h3>
+    <p style="font-size:13.5px;color:var(--ink-dim);margin:6px 0 14px">${p.tipo === "falta"
+      ? `A solução depende do comando da máquina${m ? ` (${escapeHtml(m.rot)})` : ""}, mas falta escolher: <b>${escapeHtml(p.falta.join(", "))}</b>. Sem isso o app não calcula o nível requerido.`
+      : `A Solução fala em intertravamento, emergência ou outro dispositivo de comando, mas nenhum foi marcado. Sem isso o app não calcula o nível requerido.`}</p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="App.laudoPlrSeguir('${item.risco.id}')">Seguir sem preencher</button>
+      <button class="btn btn-primary" onclick="App.laudoPlrPreencher()">Preencher agora</button>
+    </div>
+  </div></div>`;
+}
+/* ---------- O que a IA mudou no HRN (30/12/2026) ----------
+   A IA grava o valor certo quando o do campo está claramente errado. A troca fica à vista
+   no bloco do HRN, com o motivo, e volta num toque. HRN já decidido pelo engenheiro nunca
+   é trocado: ali a resposta da IA fica guardada só como sugestão. */
+const HRN_ROT_IA = { gpd:"Grau do dano", po:"Probabilidade" };
+function laudoHrnAtual(r, c){ return c === "gpd" ? (gpdLesaoDe(r) || gpdCanonico(r.gpd)) : String(r.po || "").trim(); }
+function laudoHrnPor(r, c, v){ if(c === "gpd") gpdGravar(r, v); else r.po = v || ""; }
+function laudoHrnTrocaDe(r){
+  const t = r && r.laudoIA && r.laudoIA.hrnTroca, out = {};
+  if(t) ["gpd", "po"].forEach(c=>{ if(Array.isArray(t[c]) && t[c][0] && t[c][1] === laudoHrnAtual(r, c)) out[c] = t[c]; });
+  return out.gpd || out.po ? out : null;
+}
+function laudoHrnSugDe(r){
+  const t = r && r.laudoIA && r.laudoIA.hrnSug, out = {};
+  if(t) ["gpd", "po"].forEach(c=>{ const v = String(t[c] || ""); if(v && v !== laudoHrnAtual(r, c)) out[c] = v; });
+  return out.gpd || out.po ? Object.assign(out, { origem:String(t.origem || "") }) : null;
+}
+/* Troca em cima de troca ainda não conferida guarda o valor do começo, que é o do engenheiro. */
+function laudoHrnAnotarTroca(r, c, de, para, em){
+  if(!de) return;                              // estava vazio: a IA preencheu, não trocou
+  const l = getLaudoRisco(r), t = Object.assign({}, l.hrnTroca || {}), v = t[c];
+  const inicio = Array.isArray(v) && v[1] === de ? v[0] : de;
+  if(inicio === para) delete t[c]; else t[c] = [inicio, para];
+  t.em = em;
+  l.hrnTroca = t.gpd || t.po ? t : null;
+}
+function laudoHrnLimparAvisos(r){ const l = r && r.laudoIA; if(l){ if(l.hrnTroca) l.hrnTroca = null; if(l.hrnSug) l.hrnSug = null; } }
+function laudoHrnAvisoHtml(item){
+  const r = item.risco, l = r.laudoIA || {}, t = laudoHrnTrocaDe(r), s = t ? null : laudoHrnSugDe(r);
+  if(!t && !s) return "";
+  const linhas = ["gpd", "po"].filter(c=> (t || s)[c]).map(c=> t
+    ? `<div><b>${HRN_ROT_IA[c]}:</b> ${escapeHtml(t[c][0])} → <b>${escapeHtml(t[c][1])}</b></div>`
+    : `<div><b>${HRN_ROT_IA[c]}:</b> a IA sugere <b>${escapeHtml(s[c])}</b> (o seu: ${escapeHtml(laudoHrnAtual(r, c) || "estimado pelo app")})</div>`).join("");
+  const motivo = t ? l.hrnOrigemPlanilha : s.origem;
+  return `<div class="laudo-hrn-ia">
+      <div class="lhi-tit">${ic('warn')} ${t ? "A IA mudou o HRN" : "Sugestão da IA para o HRN"}${laudoAjudaBtn("hrnIA", r.id, "Como funciona", "margin-left:auto")}</div>
+      ${linhas}
+      ${motivo ? `<div class="lhi-motivo">${escapeHtml(motivo)}</div>` : ""}
+      ${laudoAjudaCaixa("hrnIA", r.id)}
+      <div class="lhi-acoes">${t
+        ? `<button type="button" class="btn btn-secondary btn-sm" onclick="App.laudoHrnIA('${r.id}','certo')">${ic('check')} Está certo</button><button type="button" class="btn btn-ghost btn-sm" onclick="App.laudoHrnIA('${r.id}','voltar')">Voltar ao que estava</button>`
+        : `<button type="button" class="btn btn-secondary btn-sm" onclick="App.laudoHrnIA('${r.id}','usar')">${ic('check')} Usar a sugestão</button><button type="button" class="btn btn-ghost btn-sm" onclick="App.laudoHrnIA('${r.id}','manter')">Manter o meu</button>`}</div>
+    </div>`;
+}
 /* AJUDAS DA REVISÃO DO LAUDO (10/12/2026) — ícone "i" discreto ao lado de
    cada controle da revisão que não se explicava sozinho na tela (antes, parte
    disso só aparecia passando o mouse, o que não existe no celular).
@@ -34801,6 +34983,7 @@ function laudoAjudaHtml(tipo){
       <p>Mostra o nível que a parte do comando ligada à segurança precisa ter: o <b>PLr</b> (NBR ISO 13849-1) e a <b>Categoria</b> (NBR 14153).</p>
       <p>O app calcula com três respostas: <b>S</b> (gravidade — vem do Grau do Dano do HRN), <b>F</b> (exposição — vem da frequência da tarefa e pode ser trocada) e <b>P</b> (possibilidade de evitar).</p>
       <p>Só há cálculo quando a Solução escolhida depende do comando: intertravamento, sensor, emergência, bimanual. Proteção fixa, guarda-corpo e medidas organizacionais não têm PLr.</p>
+      <p><b>PLr em aberto</b> — a solução depende do comando e falta uma das respostas, ou o texto da Solução fala em intertravamento ou emergência e nenhum dispositivo foi marcado. O app avisa antes de abrir outro risco, uma vez por risco, e a lista mostra a etiqueta.</p>
       <p>É o nível <b>exigido</b>. Dizer que o sistema instalado atinge esse nível depende de dados dos componentes, fora do alcance da inspeção.</p>
       ${ex("Ex.: Solução “Proteção móvel com intertravamento” numa limpeza diária — confira F e P e o resultado aparece logo abaixo.")}`,
     celular: `<div class="rep-ajuda-tit">Revisar pelo celular</div>
@@ -34836,6 +35019,11 @@ function laudoAjudaHtml(tipo){
       <p>O que a IA não conseguiu decidir ao preencher a planilha: dado de campo contraditório, foto que contradiz o campo ou citação de norma que não se confirmou. A importação não para por causa dela.</p>
       <p>Confira o ponto indicado, ajuste o texto ou o cadastro se precisar e toque em <b>Marcar como resolvida</b>. Importar de novo a mesma linha também troca ou limpa a pendência.</p>
       ${ex("Ex.: “A foto mostra proteção fixa, mas o campo diz que não há proteção” — confira a foto e corrija a Mitigação existente.")}`,
+    hrnIA: `<div class="rep-ajuda-tit">HRN corrigido pela IA</div>
+      <p>Quando o Grau do dano ou a Probabilidade está claramente errado para o que o campo e as fotos mostram, a IA já deixa o valor certo selecionado e escreve o motivo.</p>
+      <p><b>Está certo</b> confirma. <b>Voltar ao que estava</b> desfaz. Nos dois casos o HRN passa a ser decisão sua e a IA não mexe mais nele.</p>
+      <p>HRN que você já decidiu nunca é trocado: aparece só como sugestão.</p>
+      ${ex("Ex.: “Corte / Laceração → Fratura osso menor”, porque o pistão pode prensar e quebrar o dedo.")}`,
     hrnDecidido: `<div class="rep-ajuda-tit">HRN e planilha da IA</div>
       <p><b>Decidido por você</b> — você mudou a Probabilidade ou o Grau do dano aqui, ou a Frequência ou o Nº de pessoas na tarefa. A partir daí a planilha da IA não altera esses valores, só os lê.</p>
       <p><b>Origem do HRN</b> — a frase que a IA escreveu na planilha dizendo de onde veio cada valor.</p>
@@ -34904,6 +35092,7 @@ function laudoBlocoHRN(item){
         <span style="display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${meta.cor};color:${meta.texto}">${escapeHtml(h.nivel)}</span>
       </div>
     </div>
+    ${laudoHrnAvisoHtml(item)}
     <div class="laudo-hrn-grid">
       <div class="field" style="margin-bottom:0">
         <label style="display:flex;align-items:center;gap:4px">Probabilidade (PO) ${laudoInfoBtnHrn("po")}</label>
@@ -34918,8 +35107,8 @@ function laudoBlocoHRN(item){
       </div>
       <div class="field" style="margin-bottom:0">
         <label style="display:flex;align-items:center;gap:4px">Grau do dano (GPD) ${laudoInfoBtnHrn("gpd")}</label>
-        ${laudoSelectHRN(rid,"gpd",HRN_GPD_TABELA,gpdCanonico(r.gpd),autoGPD,"Estimado")}
-        ${laudoInfoBoxHrn("gpd", HRN_GPD_TABELA)}
+        <select class="sp-select-sm" onchange="App.laudoSetHRN('${rid}','gpd',this.value)"><option value="" ${!r.gpd?'selected':''}>Estimado: ${escapeHtml(autoGPD)}</option>${gpdOpcoesHtml(r)}</select>
+        ${gpdGrauHtml(r)}
       </div>
       <div class="field" style="margin-bottom:0">
         <label style="display:flex;align-items:center;gap:4px">${!npTarefa? `<span style="color:#B3261E">Nº de pessoas (NP)</span>` : "Nº de pessoas (NP)"} ${laudoInfoBtnHrn("np")}</label>
@@ -34928,6 +35117,7 @@ function laudoBlocoHRN(item){
         ${laudoInfoBoxHrn("np", HRN_NP_TABELA)}
       </div>
     </div>
+    ${__laudoInfoHrn.gpd ? gpdInfoHtml() : ""}
     <div class="field-hint" style="margin-top:10px">HRN = PO × FE × GPD × NP. <b>Frequência</b> e <b>Nº de pessoas</b> vêm sempre do que você cadastrou na tarefa — são os mesmos para todos os riscos dela, sem exceção. <b>Probabilidade</b> e <b>Grau do dano</b> são estimados pelo app, mas podem ser trocados aqui; a escolha vale só para este risco.</div>
     ${laudoHrnNotasHtml(item)}
     <div style="font-size:12px;color:var(--ink-dim);margin-top:8px">${escapeHtml(acaoHRN(h.nivel))}</div>
@@ -35083,7 +35273,7 @@ function screenSimplesLaudoItem(){
                          + (c.k==="solucao"? laudoBlocoCampo(item,"existente") : "")
                          + laudoBlocoCampo(item, c.k)).join("")}
     ${laudoBlocoHRN(item)}
-    <div class="card card-pad laudo-bloco">
+    <div class="card card-pad laudo-bloco" id="laudoPlrCard">
       <div style="font-weight:800;font-size:14.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px">Nível de desempenho requerido${laudoAjudaBtn("plr", item.risco.id, "O que é o nível de desempenho requerido")}</div>
       ${laudoAjudaCaixa("plr", item.risco.id)}
       ${blocoPLrHtml(item.risco, "laudo", item.tarefa)}
@@ -36343,7 +36533,7 @@ function screenSimplesConfigIA(){
   return `
   <div class="ia-subnav">${nav}</div>
   ${aba==="textos" ? `
-  ${iaFilaCardHtml("nr12", getAreasSelecionadasExport().length)}
+  ${iaFilaCardHtml("nr12", getAreasSelecionadasExport().length, iaPlacaJuntoHtml())}
   <div class="card card-pad">
     <div class="ia-tit">Textos do laudo pela planilha</div>
     <p class="ia-sub">Exporte o que foi levantado em campo, responda em qualquer IA (ou à mão) e importe de volta. Tudo entra como <b>sugestão aguardando sua decisão</b> na aba Revisão.</p>
@@ -39076,9 +39266,9 @@ function iaNuvemFotosQueFaltam(grupos){
   return faltam.size;
 }
 /* Fotos gastam dados e tempo: no celular, e sempre que faltar foto, pergunta antes de enviar. */
-function iaNuvemConfirmar(bytes, faltam){
+function iaNuvemConfirmar(bytes, faltam, placas){
   if(!faltam && ehComputadorDeMesa()) return true;
-  return confirm("Enviar cerca de " + fmtBytes(Math.round(bytes * 4 / 3)) + " para o Claude na nuvem?" + (faltam ? "\n\n" + faltam + (faltam === 1 ? " item tem foto que não está" : " itens têm foto que não está") + " neste aparelho: o Claude vai responder sem ver. Para ele ver, baixe as fotos da área antes." : ""));
+  return confirm("Enviar cerca de " + fmtBytes(Math.round(bytes * 4 / 3)) + " para o Claude na nuvem?" + (placas ? "\n\nVai junto a leitura de " + placas + (placas === 1 ? " plaqueta" : " plaquetas") + ". Para enviar só os textos, cancele e desmarque as plaquetas no cartão." : "") + (faltam ? "\n\n" + faltam + (faltam === 1 ? " item tem foto que não está" : " itens têm foto que não está") + " neste aparelho: o Claude vai responder sem ver. Para ele ver, baixe as fotos da área antes." : ""));
 }
 async function iaFilaProntoParaNuvem(){
   if(iaNuvemCfg().ligada) return navigator.onLine ? "" : "Sem internet agora";
@@ -39255,9 +39445,11 @@ async function iaFilaEnviarNR12(aoAndar){
   const nuvem = iaNuvemCfg().ligada, leve = !nuvem && celularSoEnvia();
   if(aoAndar) aoAndar("Preparando a planilha" + (leve ? "" : " e as fotos") + "…");
   const fotos = leve ? await iaFilaFotosLeves(grupos) : await baseIAFotosDosGrupos(grupos);
+  /* Uma pergunta só, com o tamanho dos textos e das plaquetas somados. */
+  const placas = __iaPlacaJunto ? await iaPlacaPreparar(true) : null;
   if(nuvem){
     const faltam = iaNuvemFotosQueFaltam(grupos);
-    if(!iaNuvemConfirmar(fotos.files.reduce((t, f)=> t + f.data.length, 0) + 100000 * grupos.length, faltam)) return { n:0, bytes:0, cancelado:true };
+    if(!iaNuvemConfirmar(fotos.files.reduce((t, f)=> t + f.data.length, 0) + 100000 * grupos.length + (placas ? placas.bytes : 0), faltam, placas ? placas.itens : 0)) return { n:0, bytes:0, cancelado:true };
   }
   const lotes = iaFilaLotes(grupos, IA_FILA_MAX_LINHAS), quando = new Date(), iR = iaFilaColuna("ID_Risco"), iM = iaFilaColuna("ID_Maquina");
   let bytes = 0;
@@ -39280,7 +39472,11 @@ async function iaFilaEnviarNR12(aoAndar){
     }, blob, arqs.length ? "zip" : "xlsx");
     bytes += blob.size;
   }
-  return { n:lotes.length, bytes:bytes };
+  if(!placas || !placas.lotes.length) return { n:lotes.length, bytes:bytes };
+  try{
+    const p = await iaPlacaGravarLotes(placas, aoAndar);
+    return { n:lotes.length + p.n, bytes:bytes + p.bytes };
+  }catch(e){ throw new Error("Os textos foram enviados, mas as plaquetas não: " + ((e && e.message) || "erro no envio") + ". Envie as que faltarem em IA › Plaqueta"); }
 }
 /* ---- Linhas de Vida: um pedido por pacote (o tamanho é o de Configurações › Revisão com IA) ---- */
 /* Fotos de uma linha para o pedido do Claude (30/12/2026): reduzidas (800 px), com o número do laudo no nome.
@@ -39380,6 +39576,7 @@ let __iaPlacaReler = false;
 /* Segunda foto da placa costuma ficar em "Outras fotos" (29/12/2026): elas entram na busca, e o Claude
    só abre em tamanho grande as que mostram plaqueta. Desligar serve para poupar dados no envio à nuvem. */
 let __iaPlacaOutras = true, __iaPlacaOutrasAjuda = false;
+let __iaPlacaJunto = true, __iaPlacaJuntoAjuda = false;   // 30/12/2026: enviar os riscos já leva as plaquetas que faltam
 const IA_NUVEM_MAX_BYTES = 9 * 1024 * 1024;   // fotos por pedido da nuvem: acima disto a área vai em partes
 /* As fotos do equipamento, sem repetir, com a da plaqueta na frente. */
 function iaPlacaFotos(m, soPlaca){
@@ -39400,8 +39597,10 @@ function iaPlacaLidas(){
 }
 /* O que há para ler nas áreas marcadas. Foto que este aparelho ainda não baixou
    entra como "conferir na nuvem": quem procura é o computador. */
-function iaPlacaLevantar(){
-  const ids = new Set(getAreasSelecionadasExport()), lida = iaPlacaLidas(), r = { grupos:[], areas:0, ler:0, naNuvem:0, lidas:0, completos:0, semFoto:0, arquivados:0, soOutras:0, denovo:0 };
+function iaPlacaLevantar(junto){
+  const ids = new Set(getAreasSelecionadasExport()), lida = iaPlacaLidas(), r = { grupos:[], areas:0, ler:0, naNuvem:0, lidas:0, completos:0, semFoto:0, arquivados:0, soOutras:0, denovo:0, naFila:0 };
+  /* Junto com os riscos: área com pedido de plaqueta em aberto e placa já lida ficam de fora, sem perguntar. */
+  const naFila = new Set(junto ? iaFilaAbertos("plaqueta").map(x=> x.ped.areaId) : []);
   (STATE.projetosSimples || []).forEach(proj=>{
     const areas = (proj.areas || []).filter(a=> ids.has(a.id));
     if(!areas.length || baseIAExcluidoPorLapide("projeto", proj)) return;
@@ -39409,12 +39608,13 @@ function iaPlacaLevantar(){
     areas.forEach(area=>{
       if(baseIAExcluidoPorLapide("area", area)) return;
       const itens = []; r.areas++;
+      if(naFila.has(area.id)){ r.naFila++; return; }
       (area.maquinas || []).forEach(m=>{
         if(baseIAExcluidoPorLapide("maquina", m)) return;
         if(PLAQUETA_CAMPOS_PLACA.every(c=> String(m[c] || "").trim())){ r.completos++; return; }
         const tem = iaPlacaFotos(m, !__iaPlacaOutras).length > 0;
         if(!tem && !onedriveItemIncompletoDeFotos("maquina", m)){ r.semFoto++; return; }
-        if(lida(m)){ r.lidas++; if(!__iaPlacaReler) return; }
+        if(lida(m)){ r.lidas++; if(junto || !__iaPlacaReler) return; }
         else if(m.fotoPlaqueta && lida(m, true)) r.denovo++;
         if(!tem) r.naNuvem++; else if(!m.fotoPlaqueta) r.soOutras++;
         itens.push(m); r.ler++;
@@ -39425,12 +39625,21 @@ function iaPlacaLevantar(){
   return r;
 }
 async function iaFilaEnviarPlacas(aoAndar){
+  const p = await iaPlacaPreparar(false);
+  if(!p.ler) throw new Error("Nenhuma plaqueta para ler nas áreas marcadas na aba Áreas");
+  if(!p.lotes.length) throw new Error("As fotos destas plaquetas não estão neste aparelho: baixe as fotos da área antes de enviar para a nuvem");
+  if(p.nuvem && !iaNuvemConfirmar(p.bytes, p.faltam)) return { n:0, bytes:0, cancelado:true };
+  const r = await iaPlacaGravarLotes(p, aoAndar);
+  __iaPlacaReler = false;
+  return r;
+}
+/* O que vai, em que partes e com que tamanho. Não envia nada: é daqui que sai a pergunta de tamanho. */
+async function iaPlacaPreparar(junto){
   const nuvem = iaNuvemCfg().ligada, maxPlacas = nuvem ? IA_NUVEM_MAX_PLACAS : IA_FILA_MAX_PLACAS, tam = new Map(), comOutras = __iaPlacaOutras;
-  const lev = iaPlacaLevantar(), leve = !nuvem && celularSoEnvia(), quando = new Date(), lotes = [], ass = STATE.oneDriveAssinaturasSimples || {};
-  if(!lev.ler) throw new Error("Nenhuma plaqueta para ler nas áreas marcadas na aba Áreas");
+  const lev = iaPlacaLevantar(junto), lotes = [];
+  let bytesF = 0, faltam = 0;
   if(nuvem){
     /* Lá não há a cópia do OneDrive: só vai a placa cuja foto está neste aparelho. */
-    let bytesF = 0, faltam = 0;
     for(const g of lev.grupos){
       const tem = [];
       for(const m of g.itens){
@@ -39442,8 +39651,6 @@ async function iaFilaEnviarPlacas(aoAndar){
       g.itens = tem;
     }
     lev.grupos = lev.grupos.filter(g=> g.itens.length);
-    if(!lev.grupos.length) throw new Error("As fotos destas plaquetas não estão neste aparelho: baixe as fotos da área antes de enviar para a nuvem");
-    if(!iaNuvemConfirmar(bytesF, faltam)) return { n:0, bytes:0, cancelado:true };
   }
   lev.grupos.forEach(g=>{
     const n = Math.ceil(g.itens.length / maxPlacas), por = Math.ceil(g.itens.length / n), partes = [];
@@ -39457,10 +39664,14 @@ async function iaFilaEnviarPlacas(aoAndar){
     }
     partes.forEach((itens, p)=> lotes.push({ proj:g.proj, area:g.area, itens:itens, parte:p + 1, partes:partes.length }));
   });
+  return { lotes:lotes, bytes:bytesF, faltam:faltam, ler:lev.ler, nuvem:nuvem, comOutras:comOutras, itens:lotes.reduce((t, l)=> t + l.itens.length, 0) };
+}
+async function iaPlacaGravarLotes(prep, aoAndar){
+  const lotes = prep.lotes, nuvem = prep.nuvem, comOutras = prep.comOutras, leve = !nuvem && celularSoEnvia(), quando = new Date(), ass = STATE.oneDriveAssinaturasSimples || {};
   let bytes = 0;
   for(let i = 0; i < lotes.length; i++){
     const lt = lotes[i], num = numeracaoDoProjeto(lt.proj).maq, files = [], maquinas = [], pistas = {};
-    if(aoAndar) aoAndar("Enviando " + (i + 1) + " de " + lotes.length + "…");
+    if(aoAndar) aoAndar("Enviando as plaquetas, " + (i + 1) + " de " + lotes.length + "…");
     for(const m of lt.itens){
       const chave = "maquina:" + m.id, a = ass[chave], porSubir = !a || !!(a.fotosPendentes || a.fotosSemBase || a.fotosOutroEndereco), noApp = {};
       let arq = "";
@@ -39490,7 +39701,6 @@ async function iaFilaEnviarPlacas(aoAndar){
     }, blob, "zip");
     bytes += blob.size;
   }
-  __iaPlacaReler = false;
   return { n:lotes.length, bytes:bytes };
 }
 /* "380" e "380 V", "2013" e "08/2013", "5580 m³/h" e "5580m3/h" são o mesmo dado. */
@@ -39667,6 +39877,13 @@ function iaPlacaTelaHtml(pv, t){
       <p class="field-hint" id="ptSalvo">O que você digita já fica salvo neste aparelho e vai para o cadastro quando você tocar em Importar.</p>
     </div>`;
 }
+/* Linha do cartão dos textos: as plaquetas que faltam vão no mesmo envio. */
+function iaPlacaJuntoHtml(){
+  const v = iaPlacaLevantar(true);
+  if(!v.ler) return v.naFila ? "Plaquetas: já há pedido em aberto." : "";
+  return `<label class="placa-outras" style="margin-top:0"><input type="checkbox" ${__iaPlacaJunto ? "checked" : ""} onchange="App.iaPlacaJunto(this.checked)"><span>Ler também as plaquetas que faltam (${v.ler === 1 ? "1 equipamento" : v.ler + " equipamentos"})</span> <button type="button" class="info-btn" onclick="event.preventDefault();App.iaPlacaJuntoAjuda()" title="Como funciona">${ic('info')}</button></label>
+    ${__iaPlacaJuntoAjuda ? `<div class="info-box" style="margin:6px 0;color:var(--ink)">No mesmo envio vai um pedido separado com a foto dos equipamentos que ainda têm campo de plaqueta vazio. Plaqueta já lida ou já preenchida não vai de novo. A resposta aparece aqui, e você confere com a foto ao lado antes de gravar. <b>Exemplo:</b> a área tem 12 riscos em 4 equipamentos, e 3 estão sem nº de série: vão os 12 riscos e as 3 plaquetas.</div>` : ""}`;
+}
 function iaPlacaCartaoHtml(){
   const v = iaPlacaLevantar(), p = [];
   if(v.areas){
@@ -39784,7 +40001,7 @@ function iaFilaPreviaHtml(itens){
   const lista = (arr)=> arr.slice(0, 30).map(t=> `<li>${escapeHtml(String(t))}</li>`).join("") + (arr.length > 30 ? `<li>e mais ${arr.length - 30}</li>` : "");
   return `<div class="sheet-overlay center" id="overlayInner" ${placas ? "" : `onclick="if(event.target===this)App.iaFilaFecharPrevia()"`}><div class="modal-card" style="max-width:${placas ? 980 : 640}px;width:calc(100vw - 32px);max-height:88vh;overflow:auto">
     <h3>${ic('check')} ${itens.length === 1 ? "Resposta do Claude" : itens.length + " respostas do Claude"}</h3>
-    <p class="sheet-sub">Nada foi gravado ainda.${placas ? " Os dados de plaqueta marcados vão direto para o cadastro do equipamento, só nos campos vazios. Toque na foto ou no campo em vermelho para abrir a foto grande com os campos ao lado. O que ficar em vermelho não é gravado." : ""}${textos ? " Os textos entram como sugestão, e a decisão continua sua." : ""}${itens.some(x=> x.ped.modulo === "nr12") ? " Já nome da tarefa, frequência, nº de pessoas, grau do dano e probabilidade são gravados direto, como na planilha; o que você já decidiu não muda, e o relatório mostra cada troca." : ""}</p>
+    <p class="sheet-sub">Nada foi gravado ainda.${placas ? " Os dados de plaqueta marcados vão direto para o cadastro do equipamento, só nos campos vazios. Toque na foto ou no campo em vermelho para abrir a foto grande com os campos ao lado. O que ficar em vermelho não é gravado." : ""}${textos ? " Os textos entram como sugestão, e a decisão continua sua." : ""}${itens.some(x=> x.ped.modulo === "nr12") ? " Já nome da tarefa, frequência, nº de pessoas, grau do dano e probabilidade são gravados direto, como na planilha; o que você já decidiu não muda, e cada troca do HRN aparece no cartão do risco, com o motivo e o botão de voltar." : ""}</p>
     ${itens.map(x=>{
       const resumo = Array.isArray(x.resp.resumo) ? x.resp.resumo : [], pend = Array.isArray(x.resp.pendencias) ? x.resp.pendencias : [], av = Array.isArray(x.resp.avisos) ? x.resp.avisos : [];
       return `<div class="card card-pad" style="margin-top:8px"><b>${escapeHtml(x.ped.titulo || x.id)}</b><div class="field-hint">${escapeHtml(x.ped.projeto || "")}</div>
@@ -39828,7 +40045,8 @@ async function iaFilaImportarItens(itens){
 /* ---- Tela: o mesmo cartão nos dois módulos ---- */
 function iaFilaHa(ts){ const t = tempoRelativoCurto(ts); return !t || t === "agora" ? "agora" : /^\d+(min|h|d)$/.test(t) ? "há " + t : t; }
 function iaFilaCardHtml(modulo, nSel, info){
-  const ab = iaFilaAbertos(modulo), prontas = ab.filter(x=> x.sit === "pronta"), d = iaFilaDados(), ocup = __iaFila.ocupado, linhas = modulo === "linhas", placa = modulo === "plaqueta";
+  /* As plaquetas vão junto com os textos: os pedidos delas aparecem também neste cartão. */
+  const ab = iaFilaAbertos(modulo).concat(modulo === "nr12" ? iaFilaAbertos("plaqueta") : []), prontas = ab.filter(x=> x.sit === "pronta"), d = iaFilaDados(), ocup = __iaFila.ocupado, linhas = modulo === "linhas", placa = modulo === "plaqueta";
   const ROT = { aguardando:"Na fila", em_analise:"Em análise", parado:"Parou, será retomado", pronta:"Resposta pronta", erro:"Não deu certo" };
   const nv = iaNuvemCfg(), nuvem = nv.ligada, onde = nuvem ? "na nuvem" : "do seu computador", config = __iaFila.nuvemAberta;
   const velho = (x)=> x.sit === "aguardando" && Date.now() - (Number(x.ped.criadoEm) || 0) > IA_FILA_RECENTE_MS;
@@ -40514,7 +40732,7 @@ Devolver agora?`)) return;
   },
   async iaFilaVer(qual){
     const prontas = iaFilaAbertos().filter(x=> x.sit === "pronta"), d = iaFilaDados();
-    const ids = (qual === "avisadas" ? prontas.filter(x=> !d.avisados[x.id]) : String(qual).startsWith("todas:") ? prontas.filter(x=> x.ped.modulo === qual.slice(6)) : prontas.filter(x=> x.id === qual)).map(x=> x.id);
+    const ids = (qual === "avisadas" ? prontas.filter(x=> !d.avisados[x.id]) : String(qual).startsWith("todas:") ? prontas.filter(x=> x.ped.modulo === qual.slice(6) || (qual === "todas:nr12" && x.ped.modulo === "plaqueta")) : prontas.filter(x=> x.id === qual)).map(x=> x.id);
     if(!ids.length){ toast("Esta resposta já foi importada ou não está mais na fila", false); render(); return; }
     App.iaFilaDepois();
     await App.iaFilaTrabalhar("Abrindo a resposta…", async ()=>{
@@ -40602,6 +40820,8 @@ Devolver agora?`)) return;
     __iaPlacaTela = null; __lvZoom = null;
     App.iaPlacaRedesenhar();
   },
+  iaPlacaJunto(v){ __iaPlacaJunto = !!v; render(); },
+  iaPlacaJuntoAjuda(){ __iaPlacaJuntoAjuda = !__iaPlacaJuntoAjuda; render(); },
   iaPlacaOutras(v){ __iaPlacaOutras = !!v; render(); },
   iaPlacaOutrasAjuda(){ __iaPlacaOutrasAjuda = !__iaPlacaOutrasAjuda; render(); },
   iaPlacaRedesenhar(){
@@ -41281,6 +41501,8 @@ Devolver agora?`)) return;
   onDraftMedidaChange(value){ __draftEntity.medidaImplementada=value; renderModalEntidade(); },
   toggleInfoEventos(){ __infoEventosAberto = !__infoEventosAberto; renderModalEntidade(); },
   toggleInfoHrnPO(){ __infoHrnPOAberto = !__infoHrnPOAberto; renderModalEntidade(); },
+  toggleInfoHrnGPD(){ __infoHrnGPDAberto = !__infoHrnGPDAberto; renderModalEntidade(); },
+  onDraftGPD(valor){ if(!__draftEntity) return; gpdGravar(__draftEntity, valor); renderModalEntidade(); },
   toggleExtrasProjeto(){ __extrasProjetoAberto = !__extrasProjetoAberto; renderModalEntidade(); },
   toggleExtrasMaquina(){ __extrasMaquinaAberto = !__extrasMaquinaAberto; renderModalEntidade(); },
   confirmarGerarMesmoAssim(){ if(__acaoGerarPendente) __acaoGerarPendente(); __acaoGerarPendente = null; },
@@ -41435,7 +41657,7 @@ Devolver agora?`)) return;
     tarefa.riscos = tarefa.riscos.filter(r=>r.id!==__draftEntity.id);
     marcarAlterado();
     App.fecharModal();
-    __draftEntity=null; __draftParent=null; __draftTipo=null; __modalOnSaved=null; __infoHrnPOAberto=false; __extrasProjetoAberto=false; __extrasMaquinaAberto=false;
+    __draftEntity=null; __draftParent=null; __draftTipo=null; __modalOnSaved=null; __infoHrnPOAberto=false; __infoHrnGPDAberto=false; __extrasProjetoAberto=false; __extrasMaquinaAberto=false;
     render(); toast("Risco removido");
   },
   cancelarDraftEntidade(){
@@ -41463,7 +41685,7 @@ Devolver agora?`)) return;
       const semMudanca = listaAlvo && conteudoIgualAoSalvo(listaAlvo, __draftEntity);
       if(!semMudanca){ App.salvarDraftEntidade(); return; }
     }
-    __draftEntity=null; __draftParent=null; __draftTipo=null; __modalOnSaved=null; __infoHrnPOAberto=false; __extrasProjetoAberto=false; __extrasMaquinaAberto=false;
+    __draftEntity=null; __draftParent=null; __draftTipo=null; __modalOnSaved=null; __infoHrnPOAberto=false; __infoHrnGPDAberto=false; __extrasProjetoAberto=false; __extrasMaquinaAberto=false;
     limparDraftPersistente(); // nada para salvar (nada mudou) — o rascunho de emergência também não faz falta
     App.fecharModal();
   },
@@ -41487,7 +41709,7 @@ Devolver agora?`)) return;
     marcarAlterado();
     limparDraftPersistente(); // salvo de verdade no STATE — o rascunho de emergência não é mais necessário
     App.fecharModal();
-    __draftEntity=null; __draftParent=null; __draftTipo=null; __modalOnSaved=null; __infoHrnPOAberto=false; __extrasProjetoAberto=false; __extrasMaquinaAberto=false;
+    __draftEntity=null; __draftParent=null; __draftTipo=null; __modalOnSaved=null; __infoHrnPOAberto=false; __infoHrnGPDAberto=false; __extrasProjetoAberto=false; __extrasMaquinaAberto=false;
     if(cb){ cb(ent.id); } else { render(); toast("Salvo"); }
   },
 
@@ -43189,10 +43411,32 @@ Devolver agora?`)) return;
   laudoAbrirItem(id){ STATE.ui.laudoRiscoId = id; STATE.ui.laudoEditandoCampo = null; __laudoRascunho = null; __laudoInfoHrn = { po:false, fe:false, gpd:false, np:false }; __laudoGrupoExistenteAberto = {}; __laudoChecklistExistenteAberto = false;
     __laudoListaVolta = (STATE.ui.screen === "simples-laudo" && getLaudoAba() === "revisao") ? { rid:id, y:(window.scrollY || 0), busca:__buscaAtual } : null;
     STATE.ui.screen = "simples-laudo-item"; render(); window.scrollTo(0,0); },
+  /* PLr em aberto: avisa antes de abrir outro risco. Quem escolhe seguir não é
+     avisado de novo sobre o mesmo risco enquanto o app estiver aberto. */
+  laudoPlrBarrar(seguir){
+    const item = STATE.ui.screen === "simples-laudo-item" ? laudoItemPorId(STATE.ui.laudoRiscoId) : null;
+    const p = item && !__laudoPlrAvisados.has(item.risco.id) ? laudoPlrPendente(item) : null;
+    if(!p) return false;
+    __laudoPlrContinuar = seguir;
+    abrirOverlay(laudoPlrAvisoHtml(item, p));
+    return true;
+  },
+  laudoPlrPreencher(){
+    __laudoPlrContinuar = null; App.fecharModal();
+    const el = document.getElementById("laudoPlrCard"); if(!el) return;
+    el.scrollIntoView({ block:"center", behavior:"smooth" });
+    el.classList.add("plr-destaque"); setTimeout(()=> el.classList.remove("plr-destaque"), 3500);
+  },
+  laudoPlrSeguir(rid){
+    __laudoPlrAvisados.add(rid); App.fecharModal();
+    const f = __laudoPlrContinuar; __laudoPlrContinuar = null;
+    if(typeof f === "function") f();
+  },
   laudoIrPara(pos){
     const lista = laudoListaAtual();
     const alvo = lista[pos];
     if(!alvo) return;
+    if(alvo.risco.id !== STATE.ui.laudoRiscoId && App.laudoPlrBarrar(()=> App.laudoIrParaId(alvo.risco.id))) return;
     STATE.ui.laudoRiscoId = alvo.risco.id; STATE.ui.laudoEditandoCampo = null; __laudoRascunho = null;
     __laudoInfoHrn = { po:false, fe:false, gpd:false, np:false };
     __laudoGrupoExistenteAberto = {};
@@ -43636,13 +43880,26 @@ Devolver agora?`)) return;
   /* ---- HRN editável na própria linha ---- */
   laudoSetHRN(rid, chave, valor){
     const item = laudoItemPorId(rid); if(!item) return;
-    item.risco[chave] = valor || "";
+    if(chave === "gpd") gpdGravar(item.risco, valor); else item.risco[chave] = valor || "";
+    laudoHrnLimparAvisos(item.risco);
     /* 15/12/2026: decisao do engenheiro — a planilha da IA nao altera mais.
        Voltar as duas para a estimativa tira a marca. */
     item.risco.hrnDecididoEm = valor ? new Date().toISOString() : ((item.risco.po || item.risco.gpd) ? (item.risco.hrnDecididoEm || "") : "");
     item.risco.atualizadoEm = agoraSync();
     marcarAlterado(); render();
     toast(valor? "HRN atualizado" : "Voltou para a estimativa automática");
+  },
+  /* Resposta ao aviso "A IA mudou o HRN" ou "Sugestão da IA": sempre vira decisão do engenheiro. */
+  laudoHrnIA(rid, acao){
+    const item = laudoItemPorId(rid); if(!item) return;
+    const r = item.risco, t = laudoHrnTrocaDe(r), s = laudoHrnSugDe(r);
+    if(acao === "voltar" && t) ["gpd", "po"].forEach(c=>{ if(t[c]) laudoHrnPor(r, c, t[c][0]); });
+    if(acao === "usar" && s) ["gpd", "po"].forEach(c=>{ if(s[c]) laudoHrnPor(r, c, s[c]); });
+    laudoHrnLimparAvisos(r);
+    r.hrnDecididoEm = new Date().toISOString();
+    r.atualizadoEm = agoraSync();
+    marcarAlterado(); render();
+    toast(acao === "voltar" ? "Voltou ao que estava" : acao === "usar" ? "Sugestão aplicada ao HRN" : "HRN confirmado por você");
   },
   laudoResolverPendPlanilha(rid){
     const item = laudoItemPorId(rid); if(!item) return;
