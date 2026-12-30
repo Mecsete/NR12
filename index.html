@@ -1562,6 +1562,17 @@ del.rev-sai{color:#c62828;text-decoration:line-through;}
 .cv-decidido{display:flex;align-items:center;gap:6px;font-weight:800;color:#2E7D32;margin-bottom:8px}
 .cv-fontes{font-size:12.5px;line-height:1.5;white-space:pre-wrap;background:#fff8e6;padding:6px 8px;border-radius:8px;margin-top:6px}
 .cv-topo{position:sticky;top:calc(var(--lcl-topo,72px) + 6px);z-index:12;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 4px 12px rgba(30,33,72,.06)}
+/* Botões redondos de foto do preenchimento: a faixa que os segura ocupa a largura toda e ficava, invisível, por cima do rodapé
+   ("Revisar e finalizar", "Voltar à revisão"). Só os dois botões recebem o toque, e só quando aparecem. */
+.chk-fab-stack.show{pointer-events:none}
+.chk-fab-stack:not(.show) .chk-fab-cam,.chk-fab-stack:not(.show) .chk-fab-gal{pointer-events:none;visibility:hidden}
+.chk-fab-espaco{height:126px}
+/* etiquetas que também são botão: mesmo tamanho das outras */
+.stat-pill.chk-rev-pill,.stat-pill.chk-nuvem-pill,.stat-pill.chk-alt-pill{font-size:11px;font-weight:700}
+.chk-campo-fin{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:#E9F3EA;border:1px solid #BFDCC1;border-radius:10px;font-size:13px;line-height:1.45;color:#1E3B20}
+.chk-campo-fin span{flex:1;min-width:220px}
+.chk-rec-aviso{margin:8px 0;font-size:12.5px;line-height:1.4;color:#1E5B24}
+.chk-linha-acoes{display:flex;flex-wrap:wrap;gap:0 8px}
 </style>
 <script>
 /*! @azure/msal-browser v2.38.3 2023-10-27 */
@@ -14207,8 +14218,15 @@ function lclExec(linha, itemModelo){
   return Object.assign({}, ie, { conforme: resto.length ? "naoAtende" : "atende", motivosSelecionados: resto, recomendacoes: rec });
 }
 function chkContarStatus(linha){
-  const out = { atende:0, naoAtende:0, na:0, pendente:0, total:linha.itens.length };
-  linha.itens.forEach(i=>{ if(i.conforme===null) out.pendente++; else out[i.conforme]++; });
+  // só recomendação (ex.: oxidação superficial) conta como atende, igual ao laudo; `rec` diz quantos itens têm recomendação
+  const out = { atende:0, naoAtende:0, na:0, pendente:0, total:linha.itens.length, rec:0 };
+  const modelo = new Map((linha.modeloSnapshot || []).flatMap(s=> (s.itens || []).map(it=> [it.id, it])));
+  linha.itens.forEach(i=>{
+    if(i.conforme===null){ out.pendente++; return; }
+    const e = i.conforme === "naoAtende" && modelo.has(i.itemId) ? (lclExec(linha, modelo.get(i.itemId)) || i) : i;
+    out[e.conforme]++;
+    if((e.recomendacoes || []).length) out.rec++;
+  });
   return out;
 }
 function chkProgresso(linha){
@@ -18933,13 +18951,15 @@ function chkResumoHtml(linha){
   const linhasHtml = linha.modeloSnapshot.flatMap((s,si)=>{
     const isNA = linha.secoesNA.includes(s.id);
     return s.itens.map((it,ii)=>{
-      const ie = chkItemExec(linha, it.id) || {conforme:null, motivosSelecionados:[], observacao:""};
+      const ie = lclExec(linha, it) || {conforme:null, motivosSelecionados:[], observacao:""};
+      const rec = isNA ? [] : (ie.recomendacoes || []);
       const status = isNA ? "na" : ie.conforme;
       const meta = status ? CHK_STATUS_META[status] : {label:"Sem resposta", cor:"#999"};
       const nota = [(ie.motivosSelecionados||[]).join(", "), ie.observacao].filter(Boolean).join(" — ");
       return `<div class="chk-resumo-linha" style="border-left-color:${meta.cor}">
         <div class="chk-resumo-desc">${escapeHtml(it.descricao)}</div>
         ${status === "naoAtende" ? chkMotivosCritHtml(linha, it, ie) : (nota ? `<div class="chk-resumo-motivo">${escapeHtml(nota)}</div>` : "")}
+        ${rec.length ? `<div class="chk-resumo-motivo">Recomendação: ${escapeHtml(rec.join(", "))}</div>` : ""}
         <span class="chk-resumo-status" style="color:${meta.cor}">${meta.label}</span>
       </div>`;
     });
@@ -19181,7 +19201,7 @@ function chkAcoesCartao(tipo, id){
     modelo:  btn('edit', 'Editar modelo', `App.chkAbrirModelo('${id}')`),
     projeto: btn('edit', 'Editar dados do projeto', `App.chkEditarProjeto('${id}')`) + (chkEhCampo() ? "" : btn('print', 'Laudos em PDF', `App.chkLaudosProjeto('${id}')`)),
     setor:   btn('edit', 'Editar setor', `App.chkEditarSetor('${id}')`) + btn('copy', 'Duplicar setor', `App.chkDuplicarAbrir('setor','${id}')`) + (chkEhCampo() ? "" : btn('print', 'Laudos em PDF', `App.chkLaudosSetor('${id}')`)),
-    linha:   btn('edit', 'Abrir o checklist da linha', `App.chkAbrirLinha('${id}')`),
+    linha:   btn('edit', 'Abrir o checklist da linha', `App.chkAbrirCampo('','${id}')`),
   }[tipo] || "";
   // cartão de setor: só os ícones (a exclusão fica dentro da edição do setor)
   return extra + (tipo === "setor" ? "" : chkBotaoMenu(tipo, id));
@@ -19207,7 +19227,7 @@ function chkPainelLinhaHtml(proj, s, l){
   const situacao = st === "finalizado" ? `<span class="stat-pill" style="color:${CHK_STATUS_META.atende.cor}">Finalizada</span>`
     : st === "andamento" ? `<span class="stat-pill alert">Em andamento · ${pct}%</span>` : `<span class="stat-pill">Não iniciada</span>`;
   const rev = nRev && escritorio ? `<button type="button" class="stat-pill chk-rev-pill" onclick="event.stopPropagation();App.chkRevValidarLinha('${l.id}')" title="O Claude revisou os textos desta linha; falta você conferir">${ic('edit')} ${nRev} para validar</button>` : "";
-  const continuar = st === "finalizado" ? "" : `<button type="button" class="btn btn-sm ${st === "andamento" ? "btn-primary" : "btn-secondary"}" onclick="event.stopPropagation();App.chkIrParaLinha('${s.id}','${l.id}')">${st === "pendente" ? "Começar" : "Continuar"}</button>`;
+  const continuar = st === "finalizado" ? `<button type="button" class="btn btn-sm btn-secondary" onclick="event.stopPropagation();App.chkAbrirCampo('${s.id}','${l.id}')" title="Abrir o checklist preenchido em campo">${ic('table')} Checklist</button>` : `<button type="button" class="btn btn-sm ${st === "andamento" ? "btn-primary" : "btn-secondary"}" onclick="event.stopPropagation();App.chkIrParaLinha('${s.id}','${l.id}')">${st === "pendente" ? "Começar" : "Continuar"}</button>`;
   const laudo = escritorio ? `<button type="button" class="btn btn-sm btn-secondary" onclick="event.stopPropagation();App.chkLaudoDaLinha('${s.id}','${l.id}')" title="Abrir o laudo desta linha">${ic('print')} Laudo</button>` : "";
   return `<div class="chk-painel-linha" role="button" tabindex="0" onclick="App.chkIrParaLinha('${s.id}','${l.id}')" onkeydown="if(event.key==='Enter'){App.chkIrParaLinha('${s.id}','${l.id}')}">
       <div class="chk-painel-linha-t"><b>${escapeHtml(nome)}</b>${num ? `<small>${escapeHtml(num)}</small>` : ""}</div>
@@ -19291,13 +19311,32 @@ function chkMotivosCritHtml(linha, it, ie){
   const prioDe = (m)=>{ const mp = ((it && it.motivosPadrao) || []).find(x=> x.motivo === m); return mp && chkPrioridadeValida(mp.prioridade) ? mp.prioridade : lclPrioridade(linha, it); };
   return `<div class="chk-nc-mots">${mots.map(m=> `<div class="chk-nc-mot">${lclPrioChip(prioDe(m))}<span>${escapeHtml(m)}</span></div>`).join("")}</div>${obs ? `<div class="chk-resumo-motivo">${escapeHtml(obs)}</div>` : ""}`;
 }
+/* Recomendações de manutenção (ex.: oxidação superficial): não são não conformidade e não mudam o parecer. */
+function chkRecomendacoesHtml(l){
+  const itens = [];
+  l.modeloSnapshot.forEach((s, si)=>{
+    if(l.secoesNA.includes(s.id)) return;
+    s.itens.forEach((it, ii)=>{ const ie = lclExec(l, it); if(ie && (ie.recomendacoes || []).length) itens.push({ si, it, ii, ie }); });
+  });
+  if(!itens.length) return "";
+  const cor = CHK_STATUS_META.atende.cor;
+  return `<div class="card card-pad" style="margin-bottom:14px;border-left:4px solid ${cor}">
+    <div class="section-title" style="margin-top:0">Recomendações de manutenção (${itens.length})</div>
+    <p class="chk-rec-aviso">Não são não conformidades e não mudam o parecer.</p>
+    ${itens.map(({ si, it, ii, ie })=> `<div class="chk-resumo-linha" style="border-left-color:${cor}">
+      <div class="chk-resumo-desc"><b>${si + 1}.${ii + 1}</b> ${escapeHtml(it.descricao)}</div>
+      ${chkMotivosCritHtml(l, it, { motivosSelecionados: ie.recomendacoes, observacao: ie.conforme === "atende" ? ie.observacao : "" })}
+      <button class="btn btn-ghost" style="margin-top:6px;padding:4px 10px;font-size:12px;border:1px solid var(--line)" onclick="App.chkIrDaRevisao(${si},'${it.id}')">Abrir</button>
+    </div>`).join("")}
+  </div>`;
+}
 /* Itens que NÃO atendem, para conferir (motivo e fotos) e corrigir antes de finalizar. */
 function chkNaoConformesHtml(l){
   const itens = [];
   l.modeloSnapshot.forEach((s, si)=>{
     if(l.secoesNA.includes(s.id)) return;
     s.itens.forEach((it, ii)=>{
-      const ie = chkItemExec(l, it.id);
+      const ie = lclExec(l, it);
       if(ie && ie.conforme === "naoAtende") itens.push({ si, it, ii, ie });
     });
   });
@@ -19644,6 +19683,7 @@ function screenChkProjetos(){
           ${nPend>0? `<span class="stat-pill alert pend">${ic('warn')} ${nPend} ${nPend===1?'pendência':'pendências'} para responder</span>`:''}
           ${lclRevisaoContagem(p.setores.flatMap(s=> s.linhas)).linhas ? `<span class="stat-pill chk-rev-pill">${ic('edit')} ${lclRevisaoContagem(p.setores.flatMap(s=> s.linhas)).linhas} para validar (Claude)</span>` : ""}
         </div>
+        ${chkEhCampo() || !nLinhas ? "" : `<button type="button" class="chk-linha-laudo chk-linha-campo" onclick="event.stopPropagation();App.chkAbrirProjeto('${p.id}')" title="Ver os setores e abrir o checklist preenchido em cada linha">${ic('table')} Abrir checklists</button>`}
       </div>
       <div class="list-actions">${chkAcoesCartao('projeto', p.id)}</div>
     </div>`;
@@ -19997,10 +20037,10 @@ function chkBuscarTudo(estado, termo, filtro){
         if(!q || chkBuscaNorm([l.nome, l.modeloNome, l.descricao].join(" ")).includes(q)) res.linhas.push({ id:l.id, setorId:s.id, projetoId:p.id, nome:l.nome || "Linha", sub:(p.empresa || "") + " / " + (s.nome || ""), pend:c.pendente, nc:c.naoAtende });
         if(!q) return;
         (l.modeloSnapshot || []).forEach((sec, si)=> (sec.itens || []).forEach((it, ii)=>{
-          const ex = chkItemExec(l, it.id) || {};
+          const ex = lclExec(l, it) || {};
           if(filtro === "pendencia" && ex.conforme !== null && ex.conforme !== undefined) return;
           if(filtro === "nc" && ex.conforme !== "naoAtende") return;
-          const txt = [it.descricao, it.normativo, ex.observacao, (ex.motivosSelecionados || []).join(" ")].join(" ");
+          const txt = [it.descricao, it.normativo, ex.observacao, (ex.motivosSelecionados || []).concat(ex.recomendacoes || []).join(" ")].join(" ");
           if(chkBuscaNorm(txt).includes(q)) res.itens.push({ linhaId:l.id, setorId:s.id, projetoId:p.id, si, itemId:it.id, ref:(si + 1) + "." + (ii + 1), nome:it.descricao || "", sub:(l.nome || "") + " · " + (s.nome || ""), status: ex.conforme === undefined ? null : ex.conforme });
         }));
       });
@@ -20131,7 +20171,7 @@ function screenChkLinhas(){
           <span class="stat-pill chk-status-pill st-${st}">${statusLabel}</span>
           ${st==="andamento" ? `<span class="stat-pill">${pct}% preenchido</span>` : ""}
           ${c.pendente>0 ? `<span class="stat-pill alert pend">${ic('warn')} ${c.pendente} ${c.pendente===1?'pendência':'pendências'} para responder</span>` : ""}
-          ${lclRevPendN(l) ? `<button class="stat-pill chk-rev-pill" onclick="event.stopPropagation();App.chkRevValidarLinha('${l.id}')" title="O Claude revisou os textos desta linha; falta você conferir antes e depois. Nada mudou no laudo.">${ic('edit')} Revisão do Claude: validar (${l.revisaoPendente.itens.length})</button>` : ""}
+          ${lclRevPendN(l) ? `<button class="stat-pill chk-rev-pill" onclick="event.stopPropagation();App.chkRevValidarLinha('${l.id}')" title="O Claude revisou os textos desta linha; falta você conferir antes e depois. Nada mudou no laudo.">${ic('edit')} Revisão do Claude: validar (${lclRevPendN(l)})</button>` : ""}
           ${l.responsavelId && chkNomeInspetor(l.responsavelId) ? `<span class="stat-pill ${chkDonoDaLinhaOutro(l) ? 'chk-nao-enviada' : ''}" title="Inspetor responsável por esta linha">Responsável: ${escapeHtml(chkNomeInspetor(l.responsavelId))}</span>` : ""}
           ${chkFotosPendentesIds(l).size ? `<button class="stat-pill chk-nuvem-pill" onclick="event.stopPropagation();App.chkBaixarFotosPendentes()" title="Estas fotos ainda estão só na nuvem; toque para baixar">${ic('download')} ${chkFotosPendentesIds(l).size} ${chkFotosPendentesIds(l).size === 1 ? 'foto na nuvem' : 'fotos na nuvem'}: baixar</button>` : ""}
           ${naoEnviadas.has(l.id) ? `<span class="stat-pill chk-nao-enviada" title="Esta linha tem alteração que ainda não subiu para a nuvem; os outros aparelhos só enxergam depois que subir. Mantenha o app aberto.">${ic('upload')} não enviada à nuvem</span>` : ""}
@@ -20147,7 +20187,7 @@ function screenChkLinhas(){
           <span class="stat-pill" title="Fotos do laudo em itens que atendem">${ic('camera')} ${r.fotosOk} ${r.fotosOk === 1 ? "foto" : "fotos"} de conformidade</span>
           <span class="stat-pill" title="Fotos do laudo em itens que não atendem">${ic('camera')} ${r.fotosNc} ${r.fotosNc === 1 ? "foto" : "fotos"} de não conformidade</span>
         </div>`}
-        ${chkEhCampo() ? "" : `<button class="chk-linha-laudo" onclick="event.stopPropagation();App.chkAbrirLaudoLinha('${l.id}')" title="Abrir o laudo desta linha de vida (não precisa finalizar)">${ic('print')} Laudo</button>`}
+        ${chkEhCampo() ? "" : `<div class="chk-linha-acoes"><button type="button" class="chk-linha-laudo chk-linha-campo" onclick="event.stopPropagation();App.chkAbrirCampo('','${l.id}')" title="Abrir o checklist preenchido em campo">${ic('table')} Checklist</button><button class="chk-linha-laudo" onclick="event.stopPropagation();App.chkAbrirLaudoLinha('${l.id}')" title="Abrir o laudo desta linha de vida (não precisa finalizar)">${ic('print')} Laudo</button></div>`}
       </div>
       <div class="list-actions">${chkAcoesCartao('linha', l.id)}</div>
     </div>`;
@@ -20292,8 +20332,8 @@ function chkRodapeSecaoHtml(l, idx, totalAbas){
     const t = l.modeloSnapshot[prox].titulo || ("Seção " + (prox + 1));
     html += `<button class="btn btn-primary btn-block chk-proxima" onclick="App.chkIrParaSecao(${prox})">Próxima seção com pendência: ${escapeHtml(t)} ${ic('chevR')}</button>`;
   }
-  if(ultima || prox < 0){
-    html += `<button class="btn ${prox >= 0 ? "" : "btn-primary "}btn-block chk-proxima" onclick="App.go('checklist-finalizar')">Revisar e finalizar ${ic('chevR')}</button>`;
+  if((ultima || prox < 0) && !__chkDaRevisao){   // vindo do resumo já há "Voltar à revisão", que leva à mesma tela
+    html += `<button class="btn ${prox >= 0 ? "" : "btn-primary "}btn-block chk-proxima" onclick="App.go('checklist-finalizar')">${l.status === "finalizado" ? "Ver o resumo da linha" : "Revisar e finalizar"} ${ic('chevR')}</button>`;
   }
   return html;
 }
@@ -20365,12 +20405,13 @@ function chkRenderItem(linha, item, secaoIdx, itemIdx){
     </div>
     ${respostaRapida}
     ${detalheHtml}
+    ${ie.conforme === "naoAtende" && (lclExec(linha, item) || {}).conforme === "atende" ? `<p class="chk-rec-aviso">Só recomendação: no laudo este item sai como Atende, com a recomendação de manutenção.</p>` : ""}
   </div>`;
 }
 function screenChkPreencher(){
   const l = getCurrentChkLinha();
   if(!l){ go("checklist-linhas"); return ""; }
-  if(l.status==="finalizado"){ go("checklist-finalizar"); return ""; }
+  const fin = l.status === "finalizado";
   const secoes = l.modeloSnapshot;
   const totalAbas = chkTotalAbas(l);
   let idx = STATE.ui.chkSecaoAtual||0;
@@ -20383,6 +20424,7 @@ function screenChkPreencher(){
   const isNA = !!secao && l.secoesNA.includes(secao.id); // na aba do memorial não há seção
   const pct = chkProgresso(l);
   const voltarRev = __chkDaRevisao ? `<div class="chk-voltar-revisao"><button class="btn btn-primary btn-block" onclick="App.chkVoltarRevisao()">${ic('back')} Voltar à revisão</button></div>` : "";
+  const avisoFin = fin ? `<div class="chk-campo-fin"><span><b>Linha finalizada.</b> Este é o checklist preenchido em campo. O que você mudar aqui já vale no laudo e a linha continua finalizada.${totalAbas > secoes.length ? " Para mudar as medidas do memorial, reabra a linha." : ""}</span><button type="button" class="btn btn-sm btn-secondary" onclick="App.chkReabrirLinha()">Reabrir a linha</button></div>` : "";
   const tabsHtml = secoes.map((s,si)=>{
     const st = chkStatusAbaSecao(l, s);
     const nFs = (((l.fotosSecao || {})[s.id]) || []).length;
@@ -20394,15 +20436,15 @@ function screenChkPreencher(){
     return `
   <div class="chk-progress-bar"><div class="chk-progress-fill" style="width:${pct}%"></div></div>
   <div class="chk-tabs">${tabsHtml}${tabMemorial}</div>
-  ${chkMemorialCampoHtml(l)}
-  <button class="btn btn-primary btn-block" style="margin-top:14px" onclick="App.go('checklist-finalizar')">Revisar e finalizar ${ic('chevR')}</button>
+  ${avisoFin}${chkMemorialCampoHtml(l)}
+  ${__chkDaRevisao ? "" : `<button class="btn btn-primary btn-block" style="margin-top:14px" onclick="App.go('checklist-finalizar')">${fin ? "Ver o resumo da linha" : "Revisar e finalizar"} ${ic('chevR')}</button>`}
   ${voltarRev}`;
   }
   const itensHtml = secao.itens.map((it,ii)=>chkRenderItem(l, it, idx, ii)).join("");
   return `
   <div class="chk-progress-bar"><div class="chk-progress-fill" style="width:${pct}%"></div></div>
   <div class="chk-tabs">${tabsHtml}${tabMemorial}</div>
-  ${idx === 0 ? chkCaracCardHtml(l) : ""}
+  ${avisoFin}${idx === 0 ? chkCaracCardHtml(l) : ""}
   <div class="chk-secao-head">
     <h2 style="margin:2px 0">${escapeHtml(secao.titulo||'Sem título')}</h2>
     <button class="chk-switch ${isNA?'off':'on'}" onclick="App.chkToggleSecaoNA('${secao.id}')">${isNA? ic('check')+' Aplicar seção' : 'Esta seção não aplica'}</button>
@@ -20416,6 +20458,7 @@ function screenChkPreencher(){
     <button class="chk-fab-gal" onclick="App.chkTirarFoto(STATE.ui.chkItemAberto,true)" title="Escolher da galeria">${ic('gallery')}</button>
     <button class="chk-fab-cam" onclick="App.chkTirarFoto(STATE.ui.chkItemAberto,false)" title="Tirar foto">${ic('camera')}</button>
   </div>
+  ${STATE.ui.chkItemAberto ? '<div class="chk-fab-espaco" aria-hidden="true"></div>' : ""}
   `;
 }
 /* Incoerências que fariam o laudo sair sem explicar uma não conformidade (ou com texto/ação genéricos), para a pessoa
@@ -20479,10 +20522,12 @@ function screenChkFinalizar(){
       <span class="stat-pill" style="color:${CHK_STATUS_META.atende.cor}">${c.atende} atende</span>
       <span class="stat-pill" style="color:${CHK_STATUS_META.naoAtende.cor}">${c.naoAtende} não atende</span>
       <span class="stat-pill">${c.na} N/A</span>
+      ${c.rec ? `<span class="stat-pill">${c.rec} ${c.rec === 1 ? "com recomendação" : "com recomendações"}</span>` : ""}
       ${c.pendente>0? `<span class="stat-pill alert">${c.pendente} pendente${c.pendente===1?'':'s'}</span>`:''}
     </div>
   </div>
   ${chkNaoConformesHtml(l)}
+  ${chkRecomendacoesHtml(l)}
   <details class="chk-det" open><summary>Resumo do checklist</summary>
   ${chkResumoHtml(l)}
   </details>
@@ -20492,7 +20537,8 @@ function screenChkFinalizar(){
   <div class="field"><label>Conclusão da linha</label><textarea placeholder="Parecer sobre esta linha de vida (opcional) — aparece no laudo" oninput="App.chkSetConclusao(this.value)">${escapeHtml(l.conclusaoTexto)}</textarea></div>
   <button class="btn btn-block" style="margin-bottom:8px" onclick="App.lclAbrir()">${ic('print')} Laudo da linha</button>
   ${l.status==="finalizado"
-    ? `<button class="btn btn-block" onclick="App.chkReabrirLinha()">${ic('edit')} Reabrir para editar</button>`
+    ? `<button class="btn btn-primary btn-block" style="margin-bottom:8px" onclick="App.chkAbrirCampo('','${l.id}')">${ic('table')} Abrir o checklist preenchido em campo</button>
+    <button class="btn btn-block" onclick="App.chkReabrirLinha()">${ic('edit')} Reabrir para editar</button>`
     : `<button class="btn btn-primary btn-block" onclick="App.chkFinalizar()">${ic('check')} Finalizar checklist</button>`}
   `;
 }
@@ -44620,15 +44666,17 @@ Devolver agora?`)) return;
     marcarAlterado();
     go("checklist-preencher");
   },
-  chkAbrirLinha(id){
+  /* Abre o checklist preenchido em campo, em qualquer situação da linha (a finalizada continua finalizada). */
+  chkAbrirCampo(setorId, id){ if(setorId) STATE.ui.chkSetorId = setorId; App.chkAbrirLinha(id, true); },
+  chkAbrirLinha(id, campo){
     const setor = getCurrentChkSetor(); if(!setor) return;
     const l0 = setor.linhas.find(x=>x.id===id); if(!l0) return;
     const dono = l0.status === "finalizado" ? "" : chkDonoDaLinhaOutro(l0);
     if(dono){
-      chkAbrirConfirmacao("Esta linha é de " + dono, "Outro inspetor é o responsável por ela. Se ele também estiver editando, podem surgir versões em conflito. Abrir mesmo assim?", "Abrir mesmo assim", ()=> App.chkAbrirLinhaLiberada(id));
+      chkAbrirConfirmacao("Esta linha é de " + dono, "Outro inspetor é o responsável por ela. Se ele também estiver editando, podem surgir versões em conflito. Abrir mesmo assim?", "Abrir mesmo assim", ()=> App.chkAbrirLinhaLiberada(id, campo));
       return;
     }
-    App.chkAbrirLinhaLiberada(id);
+    App.chkAbrirLinhaLiberada(id, campo);
   },
   chkAssumirLinha(id){
     const l = chkAcharLinhaPorId(STATE, id), eu = chkEuInspetorId();
@@ -44652,7 +44700,7 @@ Devolver agora?`)) return;
     try{ if(v) localStorage.setItem("chkEuInspetor", v); else localStorage.removeItem("chkEuInspetor"); }catch(e){}
     render();
   },
-  chkAbrirLinhaLiberada(id){
+  chkAbrirLinhaLiberada(id, campo){
     const setor = getCurrentChkSetor(); if(!setor) return;
     const l0 = setor.linhas.find(x=>x.id===id); if(!l0) return;
     const abrir = ()=>{
@@ -44662,7 +44710,7 @@ Devolver agora?`)) return;
       STATE.ui.chkSecaoAtual = 0;
       // Laudo agora é do projeto inteiro (laudo em capítulos) — uma linha
       // finalizada abre na revisão dela mesma, com opção de reabrir para editar.
-      go(l.status==="finalizado" ? "checklist-finalizar" : "checklist-preencher");
+      go(l.status==="finalizado" && !campo ? "checklist-finalizar" : "checklist-preencher");
     };
     let conta = null; try{ conta = getOneDriveConta(); }catch(e){}
     if(!conta || celularSoEnvia() || !chkDevePuxarAntesDeAbrir(conta, podeSincronizarAutomaticoAgora(), __chkSyncEmAndamento, Date.now() - __chkSyncUltima) || __chkAbrindoLinha){ abrir(); return; }

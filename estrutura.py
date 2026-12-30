@@ -6270,7 +6270,8 @@ chk("menus dos cartoes (com Excluir) intocados",
 chk("arrastar com uma coluna usa a mesma conta de antes",
     "const meio = ds.rects[i].rect.top + ds.rects[i].rect.height/2;\n    if(finalY < meio){ novoIndex = i; break; }" in _corpoDe(novo, "finalizarDragGenerico"))
 chk("Linhas de vida intocado: chkAcoesCartao, chkLarguraTela e screenChkSetores byte a byte",
-    all(_semValidar(_corpoDe(novo, n)) == _semValidar(_corpoDe(orig, n)) for n in ["chkAcoesCartao", "chkLarguraTela", "screenChkSetores"]))
+    # 30/12/2026: o lapis da linha abre o checklist de campo tambem na finalizada (chkAbrirCampo); fora isso, igual
+    all(_semValidar(_corpoDe(novo, n)).replace("App.chkAbrirCampo('','${id}')", "App.chkAbrirLinha('${id}')") == _semValidar(_corpoDe(orig, n)).replace("App.chkAbrirCampo('','${id}')", "App.chkAbrirLinha('${id}')") for n in ["chkAcoesCartao", "chkLarguraTela", "screenChkSetores"]))
 
 print("\n=== 195. LAYOUT DA APRECIACAO DE RISCO -- LAUDO A4 (26/10/2026) ===")
 _mi = novo.find("INÍCIO DO MÓDULO DE IMPRESSÃO DO LAUDO — BLOCO REMOVÍVEL"); _mf = novo.find("FIM DO MÓDULO DE IMPRESSÃO DO LAUDO")
@@ -7695,6 +7696,12 @@ chk("as fotos do pedido sao lidas e reduzidas, nunca gravadas de volta",
 _car3012 = _so_funcao(novo, "lclRevisaoLerCarac")
 chk("caracteristica proposta pelo Claude nao marca nada sozinha: so entra na pendencia",
     "linha.carac[" not in _car3012 and "marcarAlterado" not in _car3012 and "carac: kc" in _so_funcao(novo, "lclRevisaoGuardarPendente"))
+
+print("\n=== 273. BOTOES DE FOTO DO CAMPO NAO COBREM O RODAPE; LINHA FINALIZADA ABRE O CHECKLIST (30/12/2026) ===")
+chk("a faixa dos botoes de foto nao segura o toque, e os botoes escondidos nao recebem toque",
+    novo.rindex(".chk-fab-stack.show{pointer-events:none}") > novo.index(".chk-fab-stack.show{opacity:1;pointer-events:auto") and ".chk-fab-stack:not(.show) .chk-fab-cam" in novo)
+chk("o preenchimento nao desvia mais a linha finalizada para o resumo",
+    'go("checklist-finalizar")' not in _so_funcao(novo, "screenChkPreencher") and "chkAbrirCampo(setorId, id)" in novo)
 
 print("\n=== 271. PLr EM ABERTO, HRN PELA IA, LESOES E PLAQUETAS JUNTO (30/12/2026) ===")
 _nomes271 = sorted(set(re.findall(r"^(?:async )?function (\w+)\(", novo, re.M)) & set(re.findall(r"^(?:async )?function (\w+)\(", orig, re.M)))
