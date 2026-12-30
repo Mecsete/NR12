@@ -30,6 +30,7 @@ def _desfaz242(s):
 def _desfaz259(s):
     # 26/12/2026: fila da IA (desfaz o cartao na tela, o estilo e a limpeza da tabela repetida)
     for _n, _o in [("  ${iaFilaCardHtml(\"nr12\", getAreasSelecionadasExport().length)}\n", ""),
+                   ("  ${iaFilaCardHtml(\"nr12\", getAreasSelecionadasExport().length, iaPlacaJuntoHtml())}\n", ""),   # 30/12/2026
                    ("  ${iaPlacaCartaoHtml()}\n", ""), ('<div class="ia-tit">Dados de plaqueta por arquivo</div>', '<div class="ia-tit">Dados de plaqueta</div>'),   # 28/12/2026
                    ('.ia-fila-item{display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px 11px;border:1px solid var(--line-strong);border-radius:10px;font-size:13.5px;}\n.ia-fila-item.pronta{border-left:4px solid var(--ok, #2e7d32);}\n.ia-fila-item.erro,.ia-fila-item.parado{border-left:4px solid var(--danger, #c0392b);}\n.ia-fila-ul{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-dim);}\n', ""),
                    ("iaPromptSemAutomatico(getIAConfig().promptPlanilha).trim()", 'String(getIAConfig().promptPlanilha || "").trim()')]:
@@ -70,8 +71,12 @@ def _desfaz239(s):
     return s
 
 # 27/12/2026: revisao no celular (tira o bloco de estilo e o texto de ajuda da entrega; o resto tem de ser o anterior)
+_FIM271 = '.laudo-hrn-grid{display:'
+_LINHA271 = "    if(alvo.risco.id !== STATE.ui.laudoRiscoId && App.laudoPlrBarrar(()=> App.laudoIrParaId(alvo.risco.id))) return;\n"   # 30/12/2026
 def _desfaz262(s):
-    for _ini, _fim in [(".placa-lista{", ".ia-explica{"),   # 28/12/2026: estilo da conferencia das plaquetas
+    for _ini, _fim in [(".laudo-aviso-tag{", _FIM271),   # 30/12/2026: etiqueta e caixa do aviso
+                       ("    hrnIA: `<div", "    hrnDecidido: `<div"), ("      <p><b>PLr em aberto</b>", "      <p>É o nível <b>exigido</b>"),
+                       (".placa-lista{", ".ia-explica{"),   # 28/12/2026: estilo da conferencia das plaquetas
                        ("/* ===== REVISÃO NO CELULAR (27/12/2026) =====", "/* ===== Computador: mais largura e duas colunas"),
                        ('    celular: `<div class="rep-ajuda-tit">Revisar pelo celular', '    plaqueta: `<div class="rep-ajuda-tit">')]:
         if s.count(_ini) == 1:
@@ -177,6 +182,12 @@ _ENTREGA_CEL = set() if "function receberSozinhoAqui(" in orig else {"__onedrive
     "onedrivePrecisaBaixarFotos", "onedriveReconciliarComArvore", "onedriveRegistrarAssinaturaDeDownload", "onedriveSincronizarAgora", "onedriveSincronizarChecklist", "onedriveSincronizarLapides", "onedriveSincronizarModulo", "onedriveStatusPendenteHtml",
     "podeSincronizarAutomaticoAgora", "render", "screenSimplesConfigBackup", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "sincronizarIncrementalOneDrive", "syncPainelHtml"}
 _ENTREGA_2312 = _ENTREGA_2312 | _ENTREGA_CEL
+# PLr EM ABERTO, HRN PELA IA, LESOES E PLAQUETAS JUNTO (30/12/2026, secao 271): as funcoes
+# que esta entrega altera de proposito, so ate a referencia ja conte-la. A secao 271 confere
+# que NENHUMA outra funcao mudou.
+_E271 = set() if "const HRN_GPD_LESOES" in orig else {"plrSeveridade", "plrSeveridadeFronteira", "plrMedidaDoRisco", "blocoPLrHtml", "laudoAjudaHtml", "laudoBlocoHRN", "marcarHrnDecididoNaEdicao",
+    "basePlanilhaPromptExportado", "baseIAListasValores", "baseIACamposDaLinha", "baseIAValorGPD", "importarHrnDaPlanilha", "baseIAMensagemHrn", "iaPlacaLevantar", "iaFilaEnviarPlacas",
+    "iaNuvemConfirmar", "iaFilaEnviarNR12", "iaFilaCardHtml", "iaFilaPreviaHtml", "formRiscoSHtml", "screenSimplesLaudoItem", "screenSimplesConfigIA", "abrirModalEntidade", "laudoAbaRevisao", "laudoHrnNotasHtml"}
 def _igual2312(nome):
     return nome in _ENTREGA_2312 or _corpoDe(novo, nome) == _corpoDe(orig, nome)
 def _corpoDe(txt, nome):
@@ -1560,7 +1571,7 @@ chk("laudoInfoBtnHrn e laudoInfoBoxHrn existem uma unica vez cada",
     novo.count("function laudoInfoBtnHrn(campo){") == 1
     and novo.count("function laudoInfoBoxHrn(campo, tabela){") == 1)
 chk("os 4 campos do bloco HRN usam o botao e a caixa",
-    all(('laudoInfoBtnHrn("%s")' % k) in novo and ('laudoInfoBoxHrn("%s", HRN_%s_TABELA)' % (k, k.upper())) in novo
+    all(('laudoInfoBtnHrn("%s")' % k) in novo and (('laudoInfoBoxHrn("%s", HRN_%s_TABELA)' % (k, k.upper())) in novo or (k == "gpd" and '__laudoInfoHrn.gpd ? gpdInfoHtml() : ""' in novo))   # 30/12/2026: com as lesoes
         for k in ["po","fe","gpd","np"]))
 # As 3 tabelas que nao tinham desc (GPD vazio, FE e NP sem o campo) ganharam
 # texto em toda linha -- sem isso o icone abriria uma caixa com espacos em
@@ -1653,7 +1664,7 @@ print("\n=== 48. HRN E NIVEL DE DESEMPENHO EMPILHADOS NA MESMA CELULA DO GRID ==
 # (cartoes lado a lado, .laudo-bloco-texto), entao HRN e Nivel voltaram a ser
 # duas celulas -- agora ficam LADO A LADO na mesma linha, que era o objetivo.
 chk("HRN e o Nivel de desempenho ficam juntos, na mesma linha da grade",
-    '.join("")}\n    ${laudoBlocoHRN(item)}\n    <div class="card card-pad laudo-bloco">\n      <div style="font-weight:800;font-size:14.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px">Nível de desempenho requerido${laudoAjudaBtn("plr", item.risco.id, "O que é o nível de desempenho requerido")}</div>' in novo
+    '.join("")}\n    ${laudoBlocoHRN(item)}\n    <div class="card card-pad laudo-bloco" id="laudoPlrCard">\n      <div style="font-weight:800;font-size:14.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px">Nível de desempenho requerido${laudoAjudaBtn("plr", item.risco.id, "O que é o nível de desempenho requerido")}</div>' in novo
     and ".screen.screen-laudo .laudo-grid .laudo-bloco-texto{grid-column:1/-1;}" in novo)
 
 print("\n=== 49. 'PEDIR UM AJUSTE A IA' MOSTRA QUE ESTA TRABALHANDO ===")
@@ -1763,7 +1774,7 @@ chk("hrnDoItem nao le mais risco.fe/risco.np -- fe/np vem so da tarefa",
 chk("PO e GPD continuam <select> por risco, sem parametro de alerta (nunca ficam vermelhos)",
     novo.count('function laudoSelectHRN(rid, chave, tabela, valorAtual, rotuloAuto, origem){') == 1
     and novo.count('laudoSelectHRN(rid,"po",HRN_PO_TABELA,r.po||"",autoPO,"Estimado")') == 1
-    and novo.count('laudoSelectHRN(rid,"gpd",HRN_GPD_TABELA,gpdCanonico(r.gpd),autoGPD,"Estimado")') == 1)
+    and novo.count("""<option value="" ${!r.gpd?'selected':''}>Estimado: ${escapeHtml(autoGPD)}</option>${gpdOpcoesHtml(r)}</select>""") == 1)
 chk("FE e NP viraram exibicao so-leitura (laudoValorTarefaHrn), nao <select>",
     novo.count("function laudoValorTarefaHrn(rotulo, alerta){") == 1
     and 'laudoSelectHRN(rid,"fe"' not in novo and 'laudoSelectHRN(rid,"np"' not in novo
@@ -2122,8 +2133,7 @@ chk("a conversao so entra quando a busca direta falha (nao contamina PO/FE/NP)",
     and "const c = gpdCanonico(classificacao);" in novo
     and "if(c !== classificacao) item = tabela.find(x=>x.classificacao===c);" in novo)
 chk("os pontos que LEEM risco.gpd convertem antes de usar",
-    "${selectOptions(opcoesGPD, gpdCanonico(r.gpd), false)}" in novo
-    and 'laudoSelectHRN(rid,"gpd",HRN_GPD_TABELA,gpdCanonico(r.gpd),autoGPD,"Estimado")' in novo
+    novo.count("${gpdOpcoesHtml(r)}") == 2 and "gpdLesaoDe(r) || gpdCanonico(r && r.gpd)" in _corpoDe(novo, "gpdOpcoesHtml")   # 30/12/2026: os dois seletores saem daqui
     and "const gpd = gpdCanonico(r && r.gpd);" in novo
     and "PLR_GPD_FRONTEIRA.indexOf(gpdCanonico(r && r.gpd)) >= 0" in novo
     and "${gpdCanonico(r.gpd)===gpdSug?" in novo)
@@ -6474,10 +6484,10 @@ chk("o recorte grava so no rascunho do risco; o unico STATE tocado e o ponteiro 
 # 10/12/2026: outrasFotosHtml saiu da lista abaixo de proposito (ganhou o botao de troca e o
 # icone de ajuda); o que mudou nela e conferido na secao 236.
 chk("cadastro do risco so ganhou o botao; menu do cartao e Revisao so ganharam a entrada nova",
-    _corpoDe(novo, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "") == _corpoDe(orig, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "")
+    ("formRiscoSHtml" in _E271 or _corpoDe(novo, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", "") == _corpoDe(orig, "formRiscoSHtml").replace("      ${fotosEquipBotaoHtml()}\n", ""))
     and novo.count('{label:"Novo risco nesta tarefa", icon:"plus", onclick:`App.laudoNovoRisco(\'${rid}\')`},') == 1
     and novo.count("App.laudoNovoRiscoEscolher()") == 1 + (1 if "function laudoTopoCelularHtml(" in novo else 0)  # 27/12/2026: o mesmo botao na arrumacao do celular
-    and all((_corpoDe(novo, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] == (_corpoDe(orig, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] for f in ["checklistFotoHtml", "renderModalEntidade", "abrirModalEntidade", "garantirFotosDe", "laudoFotosDoItem"]))
+    and all((_corpoDe(novo, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] == (_corpoDe(orig, f)+chr(10)).split(chr(10)+"}"+chr(10))[0] for f in ["checklistFotoHtml", "renderModalEntidade", "abrirModalEntidade", "garantirFotosDe", "laudoFotosDoItem"] if f not in _E271))
 
 print("\n=== 221. LAUDO: SELETOR DE TAREFAS AGRUPADO PELO NOME (03/12/2026) ===")
 chk("filtro aceita a chave do nome e o id antigo; area e equipamento intocados",
@@ -6854,7 +6864,7 @@ chk("cada um dos pontos tem o icone e a sua caixa de ajuda",
     all(novo.count('laudoAjudaBtn("' + c) == 1 and novo.count('laudoAjudaCaixa("' + c) == 1 for c in _ch237))
 chk("o campo de cadastro (fora da revisao) nao ganhou nada",
     _so_funcao(novo, "blocoMedidaPropostaHtml") == _so_funcao(orig, "blocoMedidaPropostaHtml")
-    and _so_funcao(novo, "blocoPLrHtml") == _so_funcao(orig, "blocoPLrHtml"))
+    and ("blocoPLrHtml" in _E271 or _so_funcao(novo, "blocoPLrHtml") == _so_funcao(orig, "blocoPLrHtml")) and 'if(prefixo === "draft") return "";' in _so_funcao(novo, "plrMedidaComandoHtml"))
 chk("nenhum CSS mudou (usa as classes de ajuda que ja existiam)",
     _sem267(_desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(_sem269(novo[:novo.index("</style>")]))))))))) == _sem267(_desfaz239(_desfaz241(_desfaz242(_desfaz250(_desfaz251(_desfaz252(_desfaz259(_sem269(orig[:orig.index("</style>")]))))))))))
 
@@ -7162,7 +7172,8 @@ _hr251 = _so_funcao(novo, "importarHrnDaPlanilha")
 chk("a volta do HRN nao toca texto do laudo, respeita simulacao, arquivado e decisao do engenheiro",
     "laudoSet(" not in _hr251 and "Fin" not in _hr251 and "if(opts && opts.simular) return res;" in _hr251
     and "projetoArquivado(ti.proj.id)" in _hr251 and "projetoArquivado(ri.proj.id)" in _hr251
-    and "if(baseIAHrnDecidido(t)) res.decididos++;" in _hr251 and "if(baseIAHrnDecidido(r)) res.decididos++;" in _hr251
+    and "if(baseIAHrnDecidido(t)) res.decididos++;" in _hr251 and "if(baseIAHrnDecidido(r)){" in _hr251
+    and all(x not in _hr251[_hr251.index("if(baseIAHrnDecidido(r)){"):_hr251.index("}else{", _hr251.index("if(baseIAHrnDecidido(r)){"))] for x in ["r.gpd =", "r.po =", "gpdGravar("])   # 30/12/2026: decidido so ganha sugestao
     and "if(temTarefa && !L.primeira){ res.ignoradas++; }" in _hr251 and "hrnDoItem(" in _hr251)
 chk("importarTextosLaudo so ganhou a marca de origem",
     _so_funcao(novo, "importarTextosLaudo").count("if(origem) laudoMarcarOrigem(item, campo, origem, texto);") == 2
@@ -7198,10 +7209,10 @@ for _old, _new, _cnt in reversed(_PARES252):
 _rev252 = re.sub(r'const APP_BUILD = "[^"]*"', re.search(r'const APP_BUILD = "[^"]*"', orig).group(0), _rev252, count=1)
 chk("so mudaram os trechos desta entrega (resto byte a byte)", (_ok252 and _rev252 == orig) or ("function revRespostaLer(" in orig))
 chk("gravacao do laudo, edicao de risco/tarefa, HRN, numeracao, planilha e sincronizacao nao mudaram",
-    all((f in _ENTREGA_2312 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["laudoSet", "laudoGet", "laudoTextoFinal", "laudoTextoOriginal", "hrnDoItem", "numeracaoDoProjeto",
+    all((f in _ENTREGA_2312 or f in _E271 or _so_funcao(novo, f) == _so_funcao(orig, f)) for f in ["laudoSet", "laudoGet", "laudoTextoFinal", "laudoTextoOriginal", "hrnDoItem", "numeracaoDoProjeto",
         "marcarHrnDecididoNaEdicao", "importarTextosLaudo", "importarHrnDaPlanilha", "salvarPontoDeRestauracao", "sincronizarIncrementalOneDrive", "sincronizarDownloadOneDrive"])
     and novo[novo.index("const BASE_IA_COLUNAS = ["):novo.index("const BASE_IA_PROMPT = [")] == orig[orig.index("const BASE_IA_COLUNAS = ["):orig.index("const BASE_IA_PROMPT = [")]
-    and novo[novo.index("  salvarDraftEntidade(){"):novo.index("  /* ---------- Módulo Simplificado: menus de ação ---------- */")] == orig[orig.index("  salvarDraftEntidade(){"):orig.index("  /* ---------- Módulo Simplificado: menus de ação ---------- */")])
+    and novo[novo.index("  salvarDraftEntidade(){"):novo.index("  /* ---------- Módulo Simplificado: menus de ação ---------- */")].replace("__infoHrnGPDAberto=false; ", "") == orig[orig.index("  salvarDraftEntidade(){"):orig.index("  /* ---------- Módulo Simplificado: menus de ação ---------- */")].replace("__infoHrnGPDAberto=false; ", ""))
 _ap252 = _so_funcao(novo, "revRespostaAplicar")
 _bt252 = novo[novo.index("  async revAplicarMarcados(){"):novo.index("  async revCopiarRelatorio(){")]
 chk("aplicar grava so pelo laudoSet e pelos efeitos do Salvar, sem IA e sem revisao de portugues",
@@ -7529,7 +7540,7 @@ chk("motor de sincronizacao intocado pela correcao do aviso do celular",
 
 print("\n=== 262. REVISAO DO LAUDO NO CELULAR (27/12/2026) ===")
 _item_n, _item_o = _so_funcao(novo, "screenSimplesLaudoItem"), _so_funcao(orig, "screenSimplesLaudoItem")
-_tela262 = lambda s: (s
+_tela262 = lambda s: (s.replace(' id="laudoPlrCard"', "")   # 30/12/2026: endereco para o aviso do PLr rolar ate o cartao
       .replace("  if(pos >= 0) __laudoOrdem = { rid:item.risco.id, ids:lista.map(x=> x.risco.id) };\n  const temOutraPendente = !!laudoRidProximoPendente(item.risco.id);\n  const cel = laudoTelaCelular();\n", "  const temOutraPendente = laudoPosProximaPendente(lista, pos) >= 0;\n")
       .replace("${cel ? laudoTopoCelularHtml(item, { lista, pos, trilha, nomeRisco, hrn, metaHrn, nFotos:fotos.length }) : `", "")
       .replace("    </div>\n  </div>`}\n", "    </div>\n  </div>\n", 1)
@@ -7546,7 +7557,7 @@ chk("aplicar e ir para o proximo confirma antes e grava pela mesma funcao de sem
     and all(x not in _apl for x in ["laudoSet(", "laudoValidar(", "st:"]))
 chk("gravacao dos textos do laudo intocada",
     all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["laudoSet", "laudoGet", "laudoTextoFinal", "laudoCamposAguardandoDaLinha", "laudoCamposPendentesModo", "laudoLinhaPendente", "laudoBlocoCampo", "laudoFiltrar", "laudoListaAtual"])
-    and all(novo[novo.index("\n  " + a):][:900].split("\n  },")[0] == orig[orig.index("\n  " + a):][:900].split("\n  },")[0] for a in ["async laudoAprovarLinha(", "laudoAplicarLinhaModo(", "laudoIrPara("]))
+    and all(novo.replace(_LINHA271, "")[novo.replace(_LINHA271, "").index("\n  " + a):][:900].split("\n  },")[0] == orig.replace(_LINHA271, "")[orig.replace(_LINHA271, "").index("\n  " + a):][:900].split("\n  },")[0] for a in ["async laudoAprovarLinha(", "laudoAplicarLinhaModo(", "laudoIrPara("]))
 chk("sincronizacao intocada pela revisao no celular",
     all(_so_funcao(novo, f) and _so_funcao(novo, f) == _so_funcao(orig, f) for f in ["onedriveSincronizarAgora", "sincronizarDownloadOneDrive", "sincronizarDownloadOneDriveUmaPassada", "onedriveConferirVersoes", "onedriveMesclarItemNovo", "onedriveEnviarBlob", "journalGravarItem"]))
 
@@ -7567,7 +7578,7 @@ print("\n=== 264. FOTOS DOS PEDIDOS ENVIADOS PELO CELULAR (27/12/2026) ===")
 chk("a pista da foto usa barra entre as pastas e o celular distingue 'ainda nao baixei' de 'sem foto'",
     'Array.isArray(a.pasta) ? a.pasta.join("/")' in _so_funcao(novo, "iaFilaPistasFotos") and _so_funcao(novo, "iaFilaFotosLeves").count("onedriveItemIncompletoDeFotos(") == 2)
 chk("o envio do pedido, a volta da resposta e a regra das fotos do app nao mudaram",
-    all(_so_funcao(novo, f) and _sem269(_so_funcao(novo, f)) == _sem269(_so_funcao(orig, f)) for f in ["iaFilaEnviarNR12", "iaFilaEnviarLinhas", "iaFilaGravarPedido", "iaFilaLerFoto", "onedriveItemIncompletoDeFotos", "baseIAFotosDosGrupos"]))
+    all(_so_funcao(novo, f) and (f in _E271 or _sem269(_so_funcao(novo, f)) == _sem269(_so_funcao(orig, f))) for f in ["iaFilaEnviarNR12", "iaFilaEnviarLinhas", "iaFilaGravarPedido", "iaFilaLerFoto", "onedriveItemIncompletoDeFotos", "baseIAFotosDosGrupos"]))
 
 print("\n=== 265. FOTOS POR AREA, A PEDIDO (27/12/2026) ===")
 _f265 = {f: _so_funcao(novo, f) for f in ["fotoPorBaixar", "fotosFaltamNaLista", "fotosAlvosPorArea", "fotosAreaMedirAgora", "fotosAreaBaixarAgora", "fotosAreaResultadoTexto", "fotosAreaBotaoHtml", "fotosAreaHtml", "fotosAreaRedesenhar"]}
@@ -7626,7 +7637,7 @@ chk("quem grava e a porta que ja existia (so campo vazio), sem uma virgula de di
 chk("ponto de restauracao, depois gravar, depois encerrar o pedido; gravacao recusada nao encerra",
     0 < _i268.index("salvarPontoDeRestauracao(") < _i268.index("importarDadosPlaqueta(pac)") < _i268.index("(await dbSet(STATE)) === false") < _i268.index('iaFilaMarcar(x.id, "importado")'))
 chk("a foto da placa vai inteira: nada de reduzir antes de enviar",
-    "data:dataUrlToBytes(f)" in _so_funcao(novo, "iaFilaEnviarPlacas") and "canvas" not in _p268 and "reduzir" not in _so_funcao(novo, "iaFilaEnviarPlacas").replace("sem reduzir", ""))
+    "data:dataUrlToBytes(f)" in _so_funcao(novo, "iaPlacaGravarLotes") and "canvas" not in _p268 and "reduzir" not in _so_funcao(novo, "iaPlacaGravarLotes").replace("sem reduzir", ""))
 chk("as instrucoes explicam cada campo que o app importa",
     all("- " + c + ":" in _p268 for c in ["modelo", "marca", "numeroSerie", "anoFabricacao", "capacidade", "tensao", "tipoEquip"]))
 chk("o caminho por arquivo continua na tela", all(x in _corpoDe(novo, "screenSimplesConfigIA") for x in ["Dados de plaqueta por arquivo", "iaPlacaCartaoHtml()"]))
@@ -7670,6 +7681,29 @@ chk("as instrucoes de leitura pedem a parcial com ?", all(x in novo for x in ['P
 chk("o visualizador de fotos do laudo continua como estava",
     all(_so_funcao(novo, f) == _so_funcao(orig, f) for f in ["lvZoomMontar", "lvZoomIniciar", "lvZoomDesenhar", "lvZoomLimitar", "lvZoomEm", "laudoViewerHtml", "ativarZoomLightbox"]))
 chk("a escolha das outras fotos tem explicacao e exemplo", "__iaPlacaOutrasAjuda" in _so_funcao(novo, "iaPlacaCartaoHtml") and "<b>Exemplo:</b> a plaqueta foi fotografada em duas partes" in novo)
+
+print("\n=== 271. PLr EM ABERTO, HRN PELA IA, LESOES E PLAQUETAS JUNTO (30/12/2026) ===")
+_nomes271 = sorted(set(re.findall(r"^(?:async )?function (\w+)\(", novo, re.M)) & set(re.findall(r"^(?:async )?function (\w+)\(", orig, re.M)))
+_mud271 = [f for f in _nomes271 if _so_funcao(novo, f) != _so_funcao(orig, f)]
+chk("so as funcoes desta entrega mudaram (conferidas %d)" % len(_nomes271), "const HRN_GPD_LESOES" in orig or (len(_nomes271) > 1500 and set(_mud271) <= _E271))
+if "const HRN_GPD_LESOES" not in orig and not set(_mud271) <= _E271: print("     fora da lista:", sorted(set(_mud271) - _E271))
+_corte271 = lambda t, a, b: t[t.index(a):t.index(b, t.index(a))]
+chk("as 7 classes do Grau do dano, os valores e a conta do HRN sao os de antes",
+    all(_corte271(novo, a, b) == _corte271(orig, a, b) for a, b in [("const HRN_GPD_TABELA=[" if "const HRN_GPD_TABELA=[" in novo else "const HRN_GPD_TABELA", "];"), ("const GPD_RENOMEADOS", "};")]) and _so_funcao(novo, "hrnDoItem") == _so_funcao(orig, "hrnDoItem") and _so_funcao(novo, "valorPorClassificacaoHRN") == _so_funcao(orig, "valorPorClassificacaoHRN"))
+chk("a lista de lesoes sai vazia ate o engenheiro decidir a fonte", novo.count("const HRN_GPD_LESOES = {};") == 1)
+chk("a lesao nao entra no laudo, no Excel nem no endereco da nuvem", all("gpdLesao" not in (_so_funcao(novo, f) or "") for f in ["hrnDoItem", "listarItensSincronizaveisSimples", "numeracaoDoProjeto", "baseIAValorGPD"]))
+chk("o texto de instrucoes do engenheiro nao e alterado: os criterios so entram na saida", "baseIACriteriosHrnTexto" not in _so_funcao(novo, "basePlanilhaPromptAtual") and novo.count("baseIACriteriosHrnTexto()") == 2
+    and novo[novo.index("const BASE_IA_PROMPT = ["):novo.index("const BASE_IA_ABA_INSTRUCOES")] == orig[orig.index("const BASE_IA_PROMPT = ["):orig.index("const BASE_IA_ABA_INSTRUCOES")])
+_a271 = novo[novo.index("\n  laudoPlrBarrar(seguir){"):novo.index("\n  laudoIrPara(pos){")]
+chk("o aviso do PLr nao grava nada e nunca prende: sempre ha como seguir", all(x not in _a271 for x in ["marcarAlterado(", "atualizadoEm", "dbSet(", ".risco."]) or all(x not in _a271 for x in ["marcarAlterado(", "atualizadoEm", "dbSet("]) and "Seguir sem preencher" in _so_funcao(novo, "laudoPlrAvisoHtml"))
+chk("o dispositivo so do PLr nao mexe na medida proposta nem no texto", all(x not in _so_funcao(novo, "plrMedidaComandoHtml") for x in ["medidaPropostaTipo =", "laudoSet(", "laudoSetMedida"]) and "plrMedidaTipo" not in _so_funcao(novo, "laudoTextoFinal"))
+_h271 = novo[novo.index("\n  laudoHrnIA(rid, acao){"):novo.index("\n  laudoResolverPendPlanilha(rid){")]
+chk("resposta ao aviso da IA sempre vira decisao do engenheiro", _h271.count("r.hrnDecididoEm = new Date().toISOString();") == 1 and _h271.count("marcarAlterado()") == 1)
+chk("motivo e valores vindos da IA entram escapados na tela", all(x in _so_funcao(novo, "laudoHrnAvisoHtml") for x in ["escapeHtml(motivo)", "escapeHtml(t[c][0])", "escapeHtml(t[c][1])", "escapeHtml(s[c])"]))
+_n271 = _so_funcao(novo, "iaFilaEnviarNR12")
+chk("plaquetas junto: uma pergunta so, textos gravados antes das plaquetas, e falha nelas nao desfaz os textos",
+    _n271.count("iaNuvemConfirmar(") == 1 and _n271.index("iaNuvemConfirmar(") < _n271.index("iaFilaGravarPedido(") < _n271.index("iaPlacaGravarLotes(") and "Os textos foram enviados, mas as plaquetas não" in _n271 and "iaNuvemConfirmar" not in _so_funcao(novo, "iaPlacaPreparar") + _so_funcao(novo, "iaPlacaGravarLotes"))
+chk("cada campo novo tem explicacao com exemplo", all(x in novo for x in ["hrnIA: `<div", "Ex.: “Corte / Laceração → Fratura osso menor”", "<b>Exemplo:</b> respingo quente", "<b>Exemplo:</b> a área tem 12 riscos"]))
 
 print("CHECAGENS ESTRUTURAIS:", "FALHOU (%d)" % falhas if falhas else "TODAS OK")
 sys.exit(1 if falhas else 0)

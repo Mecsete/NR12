@@ -198,6 +198,9 @@ vm.createContext(ctx);
 }
 vm.runInContext("const HRN_PO_OPTS=HRN_PO_TABELA.map(x=>x.classificacao);const HRN_GPD_OPTS=HRN_GPD_TABELA.map(x=>x.classificacao);const HRN_FE_OPTS=HRN_FE_TABELA.map(x=>x.classificacao);const HRN_NP_OPTS=HRN_NP_TABELA.map(x=>x.classificacao);", ctx);
 vm.runInContext(constante("GPD_RENOMEADOS"), ctx);
+/* 30/12/2026: lesoes dentro de cada grau do dano */
+vm.runInContext(constante("HRN_GPD_LESOES"), ctx);
+[ "gpdDoValor", "gpdLesaoDe", "gpdGravar", "gpdOpcoesHtml", "gpdGrauHtml", "gpdInfoHtml" ].forEach(n=> vm.runInContext(funcao(n), ctx));
 [ "sugerirGPD","sugerirFE","sugerirNP","sugerirPO","calcHRN","nivelHRN","faixaHRN","acaoHRN","hrnNumeroBR","gpdCanonico","valorPorClassificacaoHRN","labelHRN","hrnDoItem" ]
   .forEach(n=> vm.runInContext(funcao(n), ctx));
 /* A formula de Excel do nivel e montada a partir de HRN_FAIXAS desde
@@ -5624,8 +5627,8 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
   t("nenhum ponto da tela ficou lendo risco.gpd sem converter", ()=>{
     /* Se um destes voltar a ler o valor cru, o risco antigo aparece com o
        seletor em branco ou com o aviso errado de "já aplicado". */
-    ok(HTML.indexOf("${selectOptions(opcoesGPD, gpdCanonico(r.gpd), false)}") > 0, "seletor do cadastro em campo");
-    ok(HTML.indexOf('laudoSelectHRN(rid,"gpd",HRN_GPD_TABELA,gpdCanonico(r.gpd),autoGPD,"Estimado")') > 0, "seletor da revisão do laudo");
+    ok(HTML.indexOf(`App.onDraftGPD(this.value)">${"$"}{opt("", "Selecionar…", r.gpd||"")}${"$"}{gpdOpcoesHtml(r)}</select>`) > 0, "seletor do cadastro em campo");   // 30/12/2026: com as lesoes
+    ok(HTML.indexOf("App.laudoSetHRN('${rid}','gpd',this.value)") > 0 && funcao("gpdOpcoesHtml").indexOf("gpdLesaoDe(r) || gpdCanonico(r && r.gpd)") > 0, "seletor da revisão do laudo");
     ok(HTML.indexOf("const gpd = gpdCanonico(r && r.gpd);") > 0, "severidade do PLr");
     ok(HTML.indexOf("${gpdCanonico(r.gpd)===gpdSug?") > 0, "aviso de 'já aplicado'");
   });
@@ -12698,7 +12701,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function fmtTamanhoTexto(){ return ""; }
         function conferirNormasHtml(){ return ""; }
         var __revResp = { texto:"" }; function revRespostaHtml(){ return ""; }   // 16/12/2026: bloco da resposta da revisao
-        function iaFilaCardHtml(){ return ""; } function getAreasSelecionadasExport(){ return []; } function iaPlacaCartaoHtml(){ return ""; }   // 26/12/2026: cartao da fila da IA
+        function iaFilaCardHtml(){ return ""; } function getAreasSelecionadasExport(){ return []; } function iaPlacaCartaoHtml(){ return ""; } function iaPlacaJuntoHtml(){ return ""; }   // 26/12/2026: cartao da fila da IA
       `, cx);
       vm.runInContext(constante("IA_SUBABAS"), cx);
       vm.runInContext("let __iaSubAba = 'textos'; let __iaComoAberto = { textos:false, plaqueta:false };", cx);
@@ -18215,7 +18218,7 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       vm.runInContext(`
         const ONEDRIVE_PASTA_APP = "Apps/X", APP_BUILD = "ensaio", FOTO_REF_PREFIXO = "idbfoto:";
         const localStorage = { getItem:k=> __ls.has(k) ? __ls.get(k) : null, setItem:(k, v)=>{ if(__o.lsCheio) throw new Error("cheio"); __ls.set(k, v); } };
-        let __ultimoMotivoFalhaEnvio = "", __ultimoImportePlanilhaIA = null, __uid = 0;
+        let __ultimoMotivoFalhaEnvio = "", __ultimoImportePlanilhaIA = null, __uid = 0, __iaPlacaJunto = false;   // ligado so nos ensaios de "plaquetas junto"
         const STATE = { ui:{}, oneDriveAssinaturasSimples:__o.ass || {}, checklists:{ projetos:__o.projs || [] } };
         const __log = { pontos:[], importados:[], pendentes:[], gravou:0 };
         function uid(){ return "u" + String(++__uid).padStart(4, "0") + (__o.nome || "a"); }
@@ -18381,9 +18384,9 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
         function ehFotoDataUrlPersist(v){ return typeof v === "string" && v.startsWith("data:"); } function fotoCalcularId(v){ return "id" + v.length; } function agoraSync(){ return 777; }
         function laudoFotoValida(v){ return v || null; } function imgReg(){ return 0; } function fotoPorBaixar(m){ return !!m.__fotosOmitidas; } function strToBytes(s){ return dataUrlToBytes(s); }
         buildZip = (fs)=> dataUrlToBytes(JSON.stringify(fs.map(f=> [f.name, f.name.endsWith(".json") ? new TextDecoder().decode(f.data) : f.data.length])));
-        STATE.projetosSimples = __o.simples || [];
+        STATE.projetosSimples = __o.simples || []; __iaPlacaJunto = !!__o.junto; let __iaPlacaJuntoAjuda = false;
       `, A.cx);
-      ["nomeMaquinaS","numeracaoDoProjeto","laudoIdDaFoto","maquinaSimplesGlobalPorId","projetoArquivadoDaMaquina","importarDadosPlaqueta","iaPlacaLidas","iaPlacaLevantar","iaFilaEnviarPlacas","iaPlacaMesmo","iaPlacaTag","iaPlacaMontar","iaPlacaPacote",
+      ["nomeMaquinaS","numeracaoDoProjeto","laudoIdDaFoto","maquinaSimplesGlobalPorId","projetoArquivadoDaMaquina","importarDadosPlaqueta","iaPlacaLidas","iaPlacaLevantar","iaFilaEnviarPlacas","iaPlacaPreparar","iaPlacaGravarLotes","iaPlacaJuntoHtml","iaPlacaMesmo","iaPlacaTag","iaPlacaMontar","iaPlacaPacote",
         "iaPlacaRotulo","iaPlacaDifereTexto","iaPlacaItemHtml","iaPlacaPreviaHtml","iaPlacaCartaoHtml",
         "iaPlacaResumo","iaPlacaFotos","iaPlacaCampos","iaPlacaVale","iaPlacaEstado","iaPlacaEmVermelho","iaPlacaRascunhos","iaPlacaGuardarRascunho","iaPlacaAplicarRascunho","iaPlacaMarcavel","iaPlacaPrincipal","iaPlacaFotosDaTela","iaPlacaOrdem","iaPlacaEstadoTexto","iaPlacaTelaHtml"].forEach(f=> vm.runInContext(funcao(f), A.cx));
       return A;
@@ -18958,9 +18961,148 @@ console.log("\n=== t17 · copiar descricao de outro item ===");
       ok(/Claude na nuvem lê/.test(A.r("iaFilaCardHtml('plaqueta', 3)"))); A.r("iaNuvemGuardarCfg('" + CHAVE + "', false)"); ok(/do seu computador lê/.test(A.r("iaFilaCardHtml('plaqueta', 3)")));
       A.o.banco = {}; A.r("iaNuvemGuardarCfg('" + CHAVE + "', true)"); ok(/baixe as fotos da área/.test(await erroDe(A.r("iaFilaEnviarPlacas()"))));
     });
+    /* ---------- plaquetas no mesmo envio dos riscos (30/12/2026) ---------- */
+    const pedJunto = (N)=> [...N.arq.keys()].filter(k=> /Pedidos\/.*\.json$/.test(k)).map(k=> JSON.parse(Buffer.from(N.arq.get(k).b).toString()));
+    await ta("plaquetas junto: textos primeiro, plaquetas depois, uma pergunta so com o tamanho somado e um chamado so", async ()=>{
+      const G = gitNovo(), banco = {}, ms = [maqP("m0", "A"), maqP("m1", "B"), maqP("m2", "C", { modelo:"x", marca:"x", numeroSerie:"x", anoFabricacao:"x", capacidade:"x", tensao:"x" }), maqP("m3", "D", { fotoPlaqueta:"" })]; ms.forEach(m=>{ banco["f" + m.id] = "data:" + "x".repeat(400) + m.id; });
+      const A = comNuvem(placas(nuvemNova(), { areas:["a"], simples:[projP("p", ms)], banco, celular:true, junto:true }), G); A.o.grupos = ()=> [areaDe(A, [2], true)];
+      ok(/plaquetas que faltam \(2 equipamentos\)/.test(A.r("iaPlacaJuntoHtml()"))); await enviar(A, "nr12"); eq(A.cx.__conf.length, 1); ok(/leitura de 2 plaquetas/.test(A.cx.__conf[0])); eq(A.r("iaFilaAbertos().map(x=> x.ped.modulo).join()"), "nr12,plaqueta"); eq(A.r("iaFilaAbertos('plaqueta')[0].ped.maquinas.join()"), "m0,m1"); eq(G.issues.length, 1);
+      const h = A.r("iaFilaCardHtml('nr12', 1)"); ok(/Plaquetas: Area 1/.test(h), "o pedido da plaqueta aparece no mesmo cartao"); ok(/já há pedido em aberto/.test(A.r("iaPlacaJuntoHtml()"))); await enviar(A, "nr12"); eq(A.r("iaFilaAbertos('plaqueta').length"), 1, "nao repete a plaqueta ja pedida");
+    });
+    await ta("plaquetas junto: desligado, sem nada para ler ou cancelado, os textos seguem a regra de sempre", async ()=>{
+      const mk = (o, ms)=>{ const G = gitNovo(), A = comNuvem(placas(nuvemNova(), Object.assign({ areas:["a"], simples:[projP("p", ms)], banco:{ fm0:"data:m0" }, celular:true }, o)), G); A.o.grupos = ()=> [areaDe(A, [1], true)]; return { A, G }; };
+      const d = mk({ junto:false }, [maqP("m0", "A")]); await enviar(d.A, "nr12"); eq(d.A.r("iaFilaAbertos().map(x=> x.ped.modulo).join()"), "nr12"); ok(!/plaqueta/.test(d.A.cx.__conf[0]));
+      const v = mk({ junto:true }, [maqP("m9", "Z")]); await enviar(v.A, "nr12"); eq(v.A.r("iaFilaAbertos().map(x=> x.ped.modulo).join()"), "nr12", "foto que nao esta aqui nao segura os textos");
+      const n = mk({ junto:true }, []); eq(n.A.r("iaPlacaJuntoHtml()"), ""); await enviar(n.A, "nr12"); eq(n.A.r("iaFilaAbertos().length"), 1);
+    });
+    await ta("plaquetas junto pelo computador (OneDrive) e falha no meio: os textos ficam e o recado diz o que faltou", async ()=>{
+      const N = nuvemNova(), A = placas(N, { areas:["a"], simples:[projP("p", [maqP("m0", "A")])], banco:{ fm0:"data:m0" }, junto:true }); A.o.grupos = ()=> [areaDe(A, [1], false)];
+      const r = await A.r("iaFilaEnviarNR12()"); eq(r.n, 2); eq(pedJunto(N).map(p=> p.modulo).join(), "nr12,plaqueta");
+      const M = nuvemNova(), B = placas(M, { areas:["a"], simples:[projP("p", [maqP("m0", "A")])], banco:{ fm0:"data:m0" }, junto:true }); B.o.grupos = ()=> [areaDe(B, [1], false)]; let k = 0; M.cai = (c)=> /Pedidos\/.*\.zip$/.test(c) && ++k > 0;
+      let e = ""; try{ await B.r("iaFilaEnviarNR12()"); }catch(x){ e = x.message; } ok(/Os textos foram enviados, mas as plaquetas não/.test(e), e); eq(B.r("iaFilaAbertos().map(x=> x.ped.modulo).join()"), "nr12");
+    });
     await ta("quem nao usa a nuvem nao muda nada: nenhuma chamada ao GitHub", async ()=>{
       const N = nuvemNova(), G = gitNovo(), A = comNuvem(aparelho(N, {}), G); A.r("iaNuvemGuardarCfg('', false)"); A.o.grupos = ()=> [areaDe(A, [1], true)]; await enviar(A, "nr12"); await A.r("iaFilaLer()"); await A.r("iaFilaLer('respostas')"); eq(G.chamadas.length, 0); eq(N.arq.size, 2);
     });
+  }
+
+  /* ================= t290 · PLr EM ABERTO, HRN PELA IA E LESOES (30/12/2026) ================= */
+  console.log("\n=== t290 · PLr em aberto, HRN corrigido pela IA e lesoes dentro do grau ===");
+  {
+    const g = (c)=> vm.runInContext(c, ctx), J = JSON.stringify;
+    const risco = (x)=> Object.assign({ id:"r1", nome:"Prensamento", gpd:"Corte / Laceração", po:"Possível", medidaImplementada:"nao" }, x || {});
+    const montar = (r, tarefa)=>{ const tf = Object.assign({ id:"t1", tarefa:"Limpeza", frequencia:"Diário", numPessoas:"2", riscos:[r] }, tarefa || {}), m = { id:"m1", nome:"Ensacadeira", tarefas:[tf] }, a = { id:"a1", nome:"Area", maquinas:[m] }, p = { id:"p1", empresa:"E", areas:[a] }; STATE.projetosSimples = [p]; return { proj:p, area:a, maquina:m, tarefa:tf, risco:r }; };
+    const COLS = g("BASE_IA_COLUNAS");
+    const importar = (campos, extra)=>{ const o = Object.assign({ "ID_Risco":"r1", "ID_Tarefa":"t1", "ID_Maquina":"m1" }, campos), hs = Object.keys(o), let_ = i=> String.fromCharCode(65 + i);
+      const cel = (vs)=> vs.reduce((c, v, i)=>{ c[let_(i)] = v; return c; }, {});
+      return C.importarHrnDaPlanilha([C.baseIAHrnDaAba([{ n:1, cells:cel(hs) }, { n:2, cells:cel(hs.map(h=> o[h])) }])], extra || {}); };
+    const GPD = "RESPOSTA - Grau do dano (GPD)", PO = "RESPOSTA - Probabilidade (PO)", ORI = "RESPOSTA - Origem do HRN";
+
+    t("lista de lesoes publicada vazia: seletor, planilha, ajuda e instrucoes so com os 7 graus", ()=>{
+      eq(Object.keys(g("HRN_GPD_LESOES")).length, 0); const h = C.gpdOpcoesHtml({ gpd:"Corte" }); eq((h.match(/<option/g) || []).length, 7); ok(!/optgroup/.test(h)); eq(C.baseIAListasValores().gpd.length, 7);
+      ok(!/les[ãa]o do grau|Queimadura leve|Lesões:|Escolher a lesão/i.test(C.baseIACriteriosHrnTexto() + C.baseIAListasRespostaTexto() + C.gpdInfoHtml())); eq(C.gpdLesaoDe({ gpd:"Corte / Laceração", gpdLesao:"Corte leve" }), ""); eq(C.baseIAValorGPD("Queimadura leve"), "");
+    });
+    /* A lista proposta entra so aqui, para o caminho das lesoes continuar ensaiado ate a decisao do engenheiro. */
+    vm.runInContext("Object.assign(HRN_GPD_LESOES, " + `{
+  "Arranhão / Escoriação / Contusão": ["Arranhão superficial", "Escoriação", "Contusão ou hematoma"],
+  "Corte / Laceração": ["Corte leve", "Corte profundo com sutura", "Laceração", "Queimadura leve"],
+  "Fratura osso menor": ["Fratura de dedo, mão ou pé", "Esmagamento de dedo sem perda", "Corte profundo com lesão de tendão", "Queimadura com cicatriz temporária"],
+  "Fratura osso maior": ["Fratura de braço, perna ou costela", "Luxação de ombro, quadril ou joelho", "Queimadura grave com cicatriz permanente", "Perda de consciência breve", "Intoxicação com tratamento"],
+  "Perda de membro, visão ou audição": ["Amputação de dedo", "Amputação de mão, braço, pé ou perna", "Perda da visão de um olho", "Perda da audição"],
+  "Perda de Vários membros": ["Perda de dois ou mais membros", "Perda total da visão", "Invalidez permanente"],
+}` + ")", ctx);
+    t("lesoes: nenhuma repete nome de grau, cada uma cai no grau dela e a tabela de 7 graus nao mudou", ()=>{
+      const L = g("HRN_GPD_LESOES"), T = g("HRN_GPD_TABELA"), todas = [].concat(...Object.values(L)), graus = T.map(x=> x.classificacao).concat(Object.keys(g("GPD_RENOMEADOS")));
+      eq(T.map(x=> x.valor).join(), "0.1,0.5,2,4,6,10,15"); eq(new Set(todas).size, todas.length); ok(todas.every(l=> graus.indexOf(l) < 0)); ok(Object.keys(L).every(k=> T.some(x=> x.classificacao === k)));
+      Object.keys(L).forEach(k=> L[k].forEach(l=> eq(C.gpdDoValor(l).gpd, k, l)));
+      eq(J(C.gpdDoValor("Corte")), J({ gpd:"Corte / Laceração", lesao:"" })); eq(J(C.gpdDoValor("")), J({ gpd:"", lesao:"" }));
+    });
+    t("lesao: o valor do HRN e o do grau; grau trocado por outro caminho deixa a lesao sem efeito; quem nunca teve nao ganha campo", ()=>{
+      const r = risco(), it = montar(r), antes = C.hrnDoItem(it).hrn; C.gpdGravar(r, "Queimadura leve");
+      eq(r.gpd, "Corte / Laceração"); eq(C.gpdLesaoDe(r), "Queimadura leve"); eq(C.hrnDoItem(it).hrn, antes);
+      r.gpd = "Fatalidade"; eq(C.gpdLesaoDe(r), ""); C.gpdGravar(r, "Fratura osso maior"); eq(r.gpdLesao, "");
+      const n = risco(); C.gpdGravar(n, "Fatalidade"); ok(!("gpdLesao" in n)); C.gpdGravar(n, ""); eq(n.gpd, "");
+    });
+    t("lesao no seletor: um grupo por grau, uma so opcao marcada, e o nome antigo continua achado", ()=>{
+      const h = C.gpdOpcoesHtml({ gpd:"Corte / Laceração", gpdLesao:"Corte leve" }); eq((h.match(/selected/g) || []).length, 1); ok(/value="Corte leve" selected/.test(h)); eq((h.match(/<optgroup/g) || []).length, 6);
+      ok(/value="Corte \/ Laceração" selected/.test(C.gpdOpcoesHtml({ gpd:"Corte" }))); eq((C.gpdOpcoesHtml({}).match(/selected/g) || []).length, 0); ok(/Grau: Corte \/ Laceração/.test(C.gpdGrauHtml({ gpd:"Corte", gpdLesao:"Corte leve" }))); eq(C.gpdGrauHtml({ gpd:"Corte" }), "");
+      const i = C.gpdInfoHtml(); g("HRN_GPD_TABELA").forEach(x=> ok(i.indexOf(x.classificacao + " (" + x.valor + ")") > 0, x.classificacao)); ok(i.indexOf("Queimadura leve") > 0 && i.indexOf("<b>Exemplo:</b>") > 0);
+    });
+    t("PLr: corte profundo com sutura e S2 com aviso de fronteira; as outras lesoes seguem o grau", ()=>{
+      eq(C.plrSeveridade({ gpd:"Corte", gpdLesao:"Corte profundo com sutura" }), "S2"); eq(C.plrSeveridadeFronteira({ gpd:"Corte / Laceração", gpdLesao:"Corte profundo com sutura" }), true);
+      eq(C.plrSeveridade({ gpd:"Corte / Laceração", gpdLesao:"Queimadura leve" }), "S1"); eq(C.plrSeveridade({ gpd:"Corte / Laceração" }), "S1"); eq(C.plrSeveridade({ gpd:"Fratura osso menor", gpdLesao:"Corte profundo com sutura" }), "S2");
+    });
+    t("PLr em aberto: falta resposta, falta a medida, completo, sem comando, fora do laudo e arquivado", ()=>{
+      const tipo = (r, tf)=>{ const p = C.laudoPlrPendente(montar(r, tf)); return p ? p.tipo + ":" + p.falta.join("+") : ""; }, pl = g("BIBLIOTECA_MEDIDAS.find(m=> m.pl).k"), sem = g("BIBLIOTECA_MEDIDAS.find(m=> !m.pl).k");
+      eq(tipo(risco({ medidaPropostaTipo:pl })), "falta:Possibilidade de evitar", "a exposicao vem da tarefa diaria"); eq(tipo(risco({ medidaPropostaTipo:pl }), { frequencia:"1 Turno" }), "falta:Exposição+Possibilidade de evitar");
+      eq(tipo(risco({ medidaPropostaTipo:pl, evitar:"Possível evitar" })), ""); eq(tipo(risco({ medidaPropostaTipo:sem, sugestaoMitigacao:"Instalar proteção fixa." })), "");
+      const fala = risco({ sugestaoMitigacao:"Instalar proteção móvel com intertravamento na tampa." }); eq(tipo(fala), "medida:");
+      fala.plrMedidaTipo = pl; fala.evitar = "Possível evitar"; eq(tipo(fala), "", "o dispositivo marcado so para o PLr resolve"); ok(!fala.medidaPropostaTipo);
+      ["Sinalização de emergência na rota de fuga", "Treinar a equipe"].forEach(x=> eq(tipo(risco({ sugestaoMitigacao:x })), "", x)); ["Instalar botões de emergência", "Prever relé de segurança", "Instalar cortina de luz"].forEach(x=> eq(tipo(risco({ sugestaoMitigacao:x })), "medida:", x));
+      eq(tipo(risco({ medidaPropostaTipo:pl, foraDoLaudo:true })), ""); const it = montar(risco({ medidaPropostaTipo:pl })); g('__projArquivados.add("p1")'); try{ eq(C.laudoPlrPendente(it), null); }finally{ g('__projArquivados.delete("p1")'); }
+    });
+    t("PLr: o seletor do dispositivo aparece so na Revisao e some quando a medida marcada ja responde", ()=>{
+      const pl = g("BIBLIOTECA_MEDIDAS.find(m=> m.pl).k"), n = g("BIBLIOTECA_MEDIDAS.filter(m=> m.pl).length");
+      const h = C.blocoPLrHtml(risco(), "laudo", {}); ok(h.indexOf("App.laudoSetPLr('r1','plrMedidaTipo'") > 0); eq((h.match(/<option/g) || []).length, n + 1);
+      ok(C.blocoPLrHtml(risco({ plrMedidaTipo:pl }), "laudo", {}).indexOf("plrMedidaTipo") > 0, "continua para poder tirar"); ok(C.blocoPLrHtml(risco({ medidaPropostaTipo:pl }), "laudo", {}).indexOf("plrMedidaTipo") < 0); ok(C.blocoPLrHtml(risco(), "draft", {}).indexOf("plrMedidaTipo") < 0);
+    });
+    const metodo = (cab)=>{ const i = HTML.indexOf("\n  " + cab); if(i < 0) throw new Error("nao achei " + cab); const f = HTML.indexOf("\n  },", i); return HTML.slice(i, f) + "\n  }"; };
+    t("PLr: trocar de risco avisa antes, uma vez por risco; seguir abre o risco pedido; o mesmo risco nao avisa", ()=>{
+      const reg = { foi:[], janela:0, fechou:0, destaque:0 }, itens = ["a", "b", "c"].map(id=> ({ risco:{ id }, pl:id !== "b" }));
+      const cx = vm.createContext({ Set, setTimeout:()=>{}, itens, reg, STATE:{ ui:{ screen:"simples-laudo-item", laudoRiscoId:"a" } }, window:{ scrollTo(){} }, document:{ getElementById:()=>({ scrollIntoView(){ reg.destaque++; }, classList:{ add(){}, remove(){} } }) },
+        laudoListaAtual:()=> itens, laudoItemPorId:id=> itens.find(x=> x.risco.id === id), laudoPlrPendente:x=> x.pl ? { tipo:"falta", falta:["x"] } : null, laudoPlrAvisoHtml:()=> "h", abrirOverlay:()=>{ reg.janela++; }, render:()=>{ reg.foi.push(cx.STATE.ui.laudoRiscoId); } });
+      vm.runInContext("let __laudoPlrAvisados = new Set(), __laudoPlrContinuar = null, __laudoRascunho, __laudoInfoHrn, __laudoGrupoExistenteAberto, __laudoChecklistExistenteAberto; var App = {" + ["laudoPlrBarrar(seguir){", "laudoPlrPreencher(){", "laudoPlrSeguir(rid){", "laudoIrPara(pos){", "laudoIrParaId(rid){"].map(metodo).join(",") + ", fecharModal(){ reg.fechou++; } };", cx);
+      const R = c=> vm.runInContext(c, cx);
+      R("App.laudoIrPara(2)"); eq(reg.janela, 1); eq(reg.foi.length, 0, "saiu sem avisar"); R("App.laudoPlrPreencher()"); eq(reg.destaque, 1); eq(reg.foi.length, 0);
+      R("App.laudoIrParaId('c')"); eq(reg.janela, 2, "ainda em aberto: avisa de novo"); R("App.laudoPlrSeguir('a')"); eq(reg.foi.join(), "c", "abre o risco pedido");
+      R("App.laudoIrPara(2)"); eq(reg.janela, 2, "mesmo risco nao avisa"); R("App.laudoPlrSeguir('c')"); R("App.laudoIrPara(0)"); R("App.laudoIrPara(1)"); eq(reg.janela, 2, "quem ja escolheu seguir nao e avisado de novo"); R("App.laudoIrPara(0)"); eq(reg.foi.join(), "c,c,a,b,a");
+    });
+    t("HRN pela IA: valor errado e trocado e a troca fica a vista com o motivo; campo vazio preenchido nao e troca", ()=>{
+      const r = risco(), it = montar(r), h = importar({ [GPD]:"Fratura osso menor", [PO]:"Possível", [ORI]:"o pistão pode prensar o <dedo>" });
+      eq(r.gpd, "Fratura osso menor"); eq(J(C.laudoHrnTrocaDe(r)), J({ gpd:["Corte / Laceração", "Fratura osso menor"] })); eq(h.riscos.length, 1); ok(!r.hrnDecididoEm, "quem decide e o engenheiro");
+      const b = C.laudoBlocoHRN(it); ok(/A IA mudou o HRN/.test(b) && /Corte \/ Laceração → <b>Fratura osso menor/.test(b) && b.indexOf("<dedo>") < 0 && /'r1','voltar'/.test(b));
+      const v = risco({ gpd:"", po:"" }); montar(v); importar({ [GPD]:"Fatalidade", [PO]:"Provável" }); eq(v.gpd + v.po, "FatalidadeProvável"); eq(C.laudoHrnTrocaDe(v), null);
+      const igual = risco({ gpd:"Corte" }); montar(igual); eq(importar({ [GPD]:"Corte / Laceração" }).riscos.length, 0); eq(igual.gpd, "Corte", "nome antigo igual nao e regravado");
+    });
+    t("HRN pela IA: duas trocas seguidas guardam o valor do engenheiro; voltar ao inicio some com o aviso; mexido por fora, o aviso nao vale", ()=>{
+      const r = risco(); montar(r); importar({ [GPD]:"Fratura osso menor" }); importar({ [GPD]:"Perda de membro, visão ou audição", [PO]:"Provável" });
+      eq(J(C.laudoHrnTrocaDe(r)), J({ gpd:["Corte / Laceração", "Perda de membro, visão ou audição"], po:["Possível", "Provável"] }));
+      importar({ [GPD]:"Corte / Laceração" }); eq(J(C.laudoHrnTrocaDe(r)), J({ po:["Possível", "Provável"] })); importar({ [PO]:"Possível" }); eq(r.laudoIA.hrnTroca, null);
+      importar({ [GPD]:"Fatalidade" }); r.gpd = "Fratura osso maior"; eq(C.laudoHrnTrocaDe(r), null);
+    });
+    t("HRN pela IA: a resposta pode ser a lesao; no mesmo grau so especifica, sem mexer no HRN nem por cima da escolhida", ()=>{
+      const r = risco({ gpd:"Fratura osso maior" }); montar(r); importar({ [GPD]:"queimadura leve" }); eq(r.gpd + "|" + r.gpdLesao, "Corte / Laceração|Queimadura leve"); eq(J(C.laudoHrnTrocaDe(r).gpd), J(["Fratura osso maior", "Queimadura leve"]));
+      const q = risco(); montar(q); eq(importar({ [GPD]:"Corte leve" }).riscos.length, 0); eq(C.gpdLesaoDe(q), "Corte leve"); eq(C.laudoHrnTrocaDe(q), null); importar({ [GPD]:"Laceração" }); eq(C.gpdLesaoDe(q), "Corte leve");
+      const m = risco(); montar(m); eq(importar({ [GPD]:"Queimadura gravíssima" }).recusadas.length, 1); eq(m.gpd, "Corte / Laceração");
+    });
+    t("HRN decidido pelo engenheiro: nada muda, a diferenca vira sugestao, e resposta igual limpa a sugestao velha", ()=>{
+      const r = risco({ hrnDecididoEm:"2026-12-01T00:00:00Z" }), it = montar(r), h = importar({ [GPD]:"Fratura osso menor", [ORI]:"pistão" });
+      eq(r.gpd + r.po, "Corte / LaceraçãoPossível"); eq(h.decididos + "," + h.sugeridos + "," + h.riscos.length, "1,1,0"); eq(C.laudoHrnTrocaDe(r), null); eq(C.laudoHrnSugDe(r).gpd, "Fratura osso menor"); ok(/Sugestão da IA para o HRN/.test(C.laudoBlocoHRN(it))); ok(/1 com sugestão da IA/.test(C.baseIAMensagemHrn(h)));
+      importar({ [GPD]:"Corte / Laceração", [PO]:"Possível" }); eq(r.laudoIA.hrnSug, null);
+    });
+    t("HRN pela IA: certo, voltar, usar e manter viram decisao do engenheiro; mexer a mao tira o aviso", ()=>{
+      const casos = { certo:["", "Fratura osso menor|Provável"], voltar:["", "Corte / Laceração|Possível"], usar:["2026", "Fratura osso menor|Provável"], manter:["2026", "Corte / Laceração|Possível"] };
+      Object.keys(casos).forEach(acao=>{
+        const r = risco({ hrnDecididoEm:casos[acao][0] }), it = montar(r); importar({ [GPD]:"Fratura osso menor", [PO]:"Provável" });
+        const cx = vm.createContext({ Date, laudoItemPorId:()=> it, laudoHrnTrocaDe:C.laudoHrnTrocaDe, laudoHrnSugDe:C.laudoHrnSugDe, laudoHrnPor:C.laudoHrnPor, laudoHrnLimparAvisos:C.laudoHrnLimparAvisos, gpdGravar:C.gpdGravar, agoraSync:()=> 7, marcarAlterado(){}, render(){}, toast(){} });
+        vm.runInContext("var App = {" + [metodo("laudoHrnIA(rid, acao){"), metodo("laudoSetHRN(rid, chave, valor){")].join(",") + "};", cx);
+        cx.__a = acao; vm.runInContext("App.laudoHrnIA('r1', __a)", cx); eq(r.gpd + "|" + r.po, casos[acao][1], acao); ok(r.hrnDecididoEm.length > 10, acao); eq(C.laudoHrnAvisoHtml(it), "", acao); eq(r.atualizadoEm, 7);
+        if(acao === "certo"){ delete r.hrnDecididoEm; importar({ [GPD]:"Fatalidade" }); ok(C.laudoHrnTrocaDe(r)); vm.runInContext("App.laudoSetHRN('r1','gpd','Corte leve')", cx); eq(r.gpd + "|" + r.gpdLesao, "Corte / Laceração|Corte leve"); eq(r.laudoIA.hrnTroca, null); }
+      });
+    });
+    t("instrucoes: os criterios saem no fim tambem com o texto do engenheiro, uma vez so, e nao entram no editor", ()=>{
+      const c = C.baseIACriteriosHrnTexto(); ok(funcao("basePlanilhaPromptExportado").indexOf("baseIACriteriosHrnTexto()") > 0); ok(funcao("basePlanilhaPromptAtual").indexOf("baseIACriteriosHrnTexto") < 0);
+      const graus = g("HRN_GPD_TABELA").map(x=> x.classificacao); ok(graus.every(x=> c.indexOf(x) > 0), "todo grau tem exemplo"); ok(!/NR-|NBR|ISO/.test(c), "nenhuma citacao de norma");
+      ok(/Queimadura leve \(lesão do grau Corte \/ Laceração\)/.test(C.baseIAListasRespostaTexto()));
+      const r = risco({ gpd:"Corte", gpdLesao:"Corte leve" }), v = C.baseIACamposDaLinha(montar(r)); eq(v["Grau do dano"], "Corte / Laceração", "nome antigo sai com o nome da lista"); ok(/Ferimento aberto.*Lesão escolhida: Corte leve/.test(v["O que o grau do dano significa"]));
+    });
+    t("lista da Revisao: etiqueta de PLr em aberto e de HRN trocado; formulario marca decisao quando a lesao muda", ()=>{
+      const f = funcao("screenSimplesLaudo").indexOf("PLr em aberto") > 0 || HTML.indexOf('laudoPlrPendente(it)? `<span class="laudo-aviso-tag">PLr em aberto') > 0; ok(f); ok(HTML.indexOf('laudoHrnTrocaDe(it.risco)? `<span class="laudo-aviso-tag">IA mudou o HRN') > 0);
+      const antes = risco(), dep = risco({ gpdLesao:"Corte leve", laudoIA:{ hrnTroca:{ gpd:["a", "b"] } } }); C.marcarHrnDecididoNaEdicao("riscoS", [antes], dep); ok(dep.hrnDecididoEm); eq(dep.laudoIA.hrnTroca, null);
+      const nada = risco({ laudoIA:{ hrnTroca:{ gpd:["a", "b"] } } }); C.marcarHrnDecididoNaEdicao("riscoS", [antes], nada); ok(!nada.hrnDecididoEm && nada.laudoIA.hrnTroca);
+    });
+    vm.runInContext("Object.keys(HRN_GPD_LESOES).forEach(k=> delete HRN_GPD_LESOES[k])", ctx);
+    STATE.projetosSimples = [];
   }
 
   console.log("TESTES: " + (total - falhas) + "/" + total + " ok, " + falhas + " falha(s)");
